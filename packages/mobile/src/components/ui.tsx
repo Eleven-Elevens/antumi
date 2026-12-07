@@ -239,12 +239,12 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 const RowIndex = createContext(0)
 
 // Rows in one rounded card, divided by hairlines that start where the text does.
-export function ListGroup({ children, title, count, footer }: { children: ReactNode; title?: string; count?: number; footer?: string }) {
+export function ListGroup({ children, title, count, footer, leading }: { children: ReactNode; title?: string; count?: number; footer?: string; leading?: ReactNode }) {
   const theme = useTheme()
   const rows = (Array.isArray(children) ? children : [children]).flat().filter(Boolean)
   return (
     <View style={styles.group}>
-      {title ? <SectionLabel title={title} count={count} /> : null}
+      {title ? <SectionLabel title={title} count={count} leading={leading} /> : null}
       <View style={[styles.groupCard, { backgroundColor: theme.surface }]}>
         {/* A row's own key keeps its state with it when the rows reorder. */}
         {rows.map((row, index) => <RowIndex.Provider key={isValidElement(row) && row.key !== null ? row.key : index} value={index}>{row}</RowIndex.Provider>)}
@@ -262,11 +262,15 @@ export function RowDivider({ inset }: { inset: number }) {
   return <View pointerEvents="none" style={[styles.divider, { left: inset, backgroundColor: theme.border }]} />
 }
 
-export function ListRow({ leading, title, subtitle, subtitleTone, subtitleLines = 1, trailing, onPress, onLongPress, chevron = Boolean(onPress) }: {
+// icon: a small tile at the left, as setting rows have, in place of a 40pt leading.
+export function ListRow({ leading, icon, iconTone = 'plain', title, titleTone, subtitle, subtitleTone, subtitleLines = 1, trailing, onPress, onLongPress, chevron = Boolean(onPress) }: {
   leading?: ReactNode
+  icon?: LucideIcon
+  iconTone?: 'plain' | 'danger' | 'accent'
   title: string
+  titleTone?: 'danger'
   subtitle?: string | null
-  subtitleTone?: 'muted' | 'waiting' | 'running' | 'danger'
+  subtitleTone?: 'muted' | 'waiting' | 'running' | 'success' | 'danger'
   subtitleLines?: number
   trailing?: ReactNode
   onPress?: () => void
@@ -274,7 +278,7 @@ export function ListRow({ leading, title, subtitle, subtitleTone, subtitleLines 
   chevron?: boolean
 }) {
   const theme = useTheme()
-  const tone = subtitleTone === 'waiting' ? theme.waiting : subtitleTone === 'running' ? theme.running : subtitleTone === 'danger' ? theme.danger : theme.textMuted
+  const tone = subtitleTone === 'waiting' ? theme.waiting : subtitleTone === 'running' ? theme.running : subtitleTone === 'success' ? theme.success : subtitleTone === 'danger' ? theme.danger : theme.textMuted
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
@@ -286,10 +290,10 @@ export function ListRow({ leading, title, subtitle, subtitleTone, subtitleLines 
       } : undefined}
       style={({ pressed }) => [styles.row, { backgroundColor: pressed ? theme.press : 'transparent' }]}
     >
-      <RowDivider inset={leading ? ROW_TEXT_INSET : ROW_PADDING} />
-      {leading ? <View style={styles.rowLeading}>{leading}</View> : null}
+      <RowDivider inset={icon ? ROW_TILE_INSET : leading ? ROW_TEXT_INSET : ROW_PADDING} />
+      {icon ? <RowTile icon={icon} tone={iconTone} /> : leading ? <View style={styles.rowLeading}>{leading}</View> : null}
       <View style={styles.rowMain}>
-        <Text style={[type.rowTitle, { color: theme.text }]} numberOfLines={1}>{title}</Text>
+        <Text style={[type.rowTitle, { color: titleTone === 'danger' ? theme.danger : theme.text }]} numberOfLines={1}>{title}</Text>
         {subtitle ? <Text style={[type.rowSub, { color: tone }]} numberOfLines={subtitleLines}>{subtitle}</Text> : null}
       </View>
       {trailing}
@@ -298,15 +302,40 @@ export function ListRow({ leading, title, subtitle, subtitleTone, subtitleLines 
   )
 }
 
+function RowTile({ icon: Icon, tone }: { icon: LucideIcon; tone: 'plain' | 'danger' | 'accent' }) {
+  const theme = useTheme()
+  const color = tone === 'danger' ? theme.danger : tone === 'accent' ? theme.accent : theme.text
+  const background = tone === 'danger' ? theme.dangerSoft : tone === 'accent' ? theme.accentSoft : theme.raised
+  return <View style={[styles.rowTile, { backgroundColor: background }]}><Icon size={16} color={color} strokeWidth={1.9} /></View>
+}
+
+// A chip that only tells (a task's status, an agent's model): not pressable, so not dimmed either.
+export function Tag({ icon: Icon, leading, label, value, background, small = false }: { icon?: LucideIcon; leading?: ReactNode; label?: string; value: string; background?: string; small?: boolean }) {
+  const theme = useTheme()
+  return (
+    <View accessible accessibilityLabel={label ? `${label} ${value}` : value} style={[styles.chip, small && styles.chipSmall, styles.tag, { backgroundColor: background ?? theme.raised }]}>
+      {Icon ? <Icon size={small ? 13 : 14} color={theme.textMuted} strokeWidth={1.9} /> : leading}
+      <Text style={[small ? type.meta : type.caption, styles.chipText, { color: theme.text }]} numberOfLines={1}>
+        {label ? <Text style={{ color: theme.text3 }}>{label} </Text> : null}
+        {value}
+      </Text>
+    </View>
+  )
+}
+
 // A row's side padding, and where its text starts after a leading icon or avatar.
 export const ROW_PADDING = 14
 const ROW_LEADING = 40
 export const ROW_TEXT_INSET = ROW_PADDING + ROW_LEADING + space.md
+const ROW_TILE = 28
+const ROW_TILE_INSET = ROW_PADDING + ROW_TILE + space.md
 
-export function SectionLabel({ title, count, right }: { title: string; count?: number; right?: ReactNode }) {
+// leading: a small mark before the title, such as a status glyph.
+export function SectionLabel({ title, count, right, leading }: { title: string; count?: number; right?: ReactNode; leading?: ReactNode }) {
   const theme = useTheme()
   return (
     <View style={styles.sectionLabel}>
+      {leading}
       <Text style={[type.sectionLabel, { color: theme.text3 }]}>{count !== undefined ? `${title} · ${count}` : title}</Text>
       <View style={styles.fill} />
       {right}
@@ -331,30 +360,12 @@ export function EmptyState({ icon: Icon, image, title, body, action }: { icon: L
   )
 }
 
-export type AvatarStatus = 'waiting' | 'running' | 'failed' | null
-
-// An agent's mark on a soft disc, with a corner badge for what it is doing.
-export function AgentAvatar({ agent, size = 40, status = null }: { agent: AgentKind; size?: number; status?: AvatarStatus }) {
+// An agent's mark on a soft disc.
+export function AgentAvatar({ agent, size = 40 }: { agent: AgentKind; size?: number }) {
   const theme = useTheme()
-  const badge = status === 'waiting' ? theme.waiting : status === 'running' ? theme.running : status === 'failed' ? theme.danger : null
   return (
-    <View style={{ width: size, height: size }}>
-      <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: theme.raised }]}>
-        <AgentMark agent={agent} size={size * 0.5} color={theme.text} />
-      </View>
-      {badge ? <View style={[styles.badge, { backgroundColor: badge, borderColor: theme.surface }]} /> : null}
-    </View>
-  )
-}
-
-export function StatusPill({ label, tone }: { label: string; tone: 'waiting' | 'running' | 'success' | 'neutral' }) {
-  const theme = useTheme()
-  const color = tone === 'waiting' ? theme.waiting : tone === 'running' ? theme.running : tone === 'success' ? theme.success : theme.textMuted
-  const background = tone === 'waiting' ? theme.waitingSoft : tone === 'running' ? theme.runningSoft : theme.raised
-  return (
-    <View style={[styles.pill, { backgroundColor: background }]}>
-      <View style={[styles.pillDot, { backgroundColor: color }]} />
-      <Text style={[type.micro, { color }]}>{label}</Text>
+    <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: theme.raised }]}>
+      <AgentMark agent={agent} size={size * 0.5} color={theme.text} />
     </View>
   )
 }
@@ -469,15 +480,14 @@ const styles = StyleSheet.create({
   divider: { position: 'absolute', top: 0, right: 0, height: StyleSheet.hairlineWidth },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: ROW_PADDING, paddingVertical: space.sm + 2, minHeight: 52 },
   rowLeading: { width: ROW_LEADING, alignItems: 'center' },
+  rowTile: { width: ROW_TILE, height: ROW_TILE, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  tag: { maxWidth: '100%' },
   rowMain: { flex: 1, gap: 2 },
-  sectionLabel: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md },
+  sectionLabel: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md },
   empty: { alignItems: 'center', gap: space.md, paddingVertical: 48, paddingHorizontal: space.xxl },
   emptyImage: { width: 88, height: 88, borderRadius: 22, marginBottom: space.sm },
   emptyIcon: { width: 64, height: 64, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', marginBottom: space.xs },
   avatar: { alignItems: 'center', justifyContent: 'center' },
-  badge: { position: 'absolute', right: -1, bottom: -1, width: 13, height: 13, borderRadius: radius.pill, borderWidth: 2.5 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, alignSelf: 'flex-start' },
-  pillDot: { width: 6, height: 6, borderRadius: radius.pill },
   banner: { borderRadius: radius.group, padding: space.md, gap: space.sm },
   bannerInset: { marginHorizontal: space.inset, marginBottom: space.sm },
   bannerHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

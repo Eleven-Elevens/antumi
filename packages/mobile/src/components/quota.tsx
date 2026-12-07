@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { QUOTA_STALE_MS, newApiQuotaText, usageAccount, usageLevel, type AgentUsage, type ModelProvider, type ProviderPlanUsage, type UsageWindow } from '@antumi/protocol'
 import { ago, locale, t } from '../i18n'
 import { agentName } from '../labels'
-import { hasPlanUsage, planErrorText, quotaProviders, resetText, usedText, windowName } from '../quota-text'
+import { hasPlanUsage, planErrorText, quotaProviders, quotaRows, resetText, usedText, windowName, type QuotaRow } from '../quota-text'
 import { useSession } from '../session'
 import { radius, space, type, useTheme, type Theme } from '../theme'
-import { pop } from '../navigation'
-import { AgentAvatar, Card, Screen } from './ui'
+import { pop, push } from '../navigation'
+import { AgentAvatar, Card, ListGroup, RowDivider, Screen, tap } from './ui'
 
-// Each agent's usage limits on the computer, a card per agent or provider.
+// Each agent's usage limits on the computer: a row per agent or provider in the 我的 tab, opening a
+// card per window on its own screen.
 
 // Resets count down, so what is shown is redrawn as time passes; active false while nobody sees it.
 export function useNow(intervalMs = 60_000, active = true): number {
@@ -95,6 +96,41 @@ export function QuotaCards({ usage, now, providers }: { usage: readonly AgentUsa
       </Card>)}</>
 }
 
+// One line per agent account or provider, by its tightest window; each opens its full reading.
+export function QuotaRows({ title, now }: { title: string; now: number }) {
+  const usage = useSession((s) => s.usage)
+  const providers = useSession((s) => s.providers)
+  const rows = quotaRows(usage, providers, now)
+  if (rows.length === 0) return null
+  return <ListGroup title={title}>{rows.map((row) => <QuotaLine key={row.target} row={row} now={now} />)}</ListGroup>
+}
+
+function QuotaLine({ row, now }: { row: QuotaRow; now: number }) {
+  const theme = useTheme()
+  const window = row.window
+  const reset = window ? resetText(window, now, true) : ''
+  const detail = window ? [windowName(window), reset].filter(Boolean).join(' · ') : row.lines.join(' · ')
+  return (
+    <Pressable accessibilityRole="button" onPress={() => { tap(); push({ name: 'quota', target: row.target }) }}
+      style={({ pressed }) => [styles.line, { backgroundColor: pressed ? theme.press : 'transparent' }]}>
+      <RowDivider inset={LINE_PADDING} />
+      <View style={styles.cardHead}>
+        <Text style={[type.rowTitle, styles.flex, { color: theme.text }]} numberOfLines={1}>{row.name}</Text>
+        {window ? <Text style={[type.rowSub, styles.percent, { color: toneColor(theme, window.usedPercent, theme.text) }]}>{Math.round(Math.min(100, window.usedPercent))}%</Text> : null}
+      </View>
+      {window ? (
+        <View style={[styles.thin, { backgroundColor: theme.raised }]}>
+          <View style={[styles.thinFill, { width: `${Math.min(100, Math.max(2, window.usedPercent))}%`, backgroundColor: toneColor(theme, window.usedPercent, theme.text) }]} />
+        </View>
+      ) : null}
+      {detail ? <Text style={[type.meta, { color: theme.text3 }]} numberOfLines={2}>{detail}</Text> : null}
+      {row.error ? <Text style={[type.meta, { color: theme.danger }]}>{row.error}</Text> : null}
+    </Pressable>
+  )
+}
+
+const LINE_PADDING = 14
+
 export function QuotaScreen({ target }: { target: string }) {
   const usage = useSession((s) => s.usage)
   const now = useNow()
@@ -122,5 +158,8 @@ const styles = StyleSheet.create({
   windowHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   track: { height: 5, borderRadius: radius.pill, overflow: 'hidden' },
   fill: { height: 5, borderRadius: radius.pill },
+  line: { paddingHorizontal: LINE_PADDING, paddingVertical: 10, gap: 6, minHeight: 52 },
+  thin: { height: 4, borderRadius: radius.pill, overflow: 'hidden' },
+  thinFill: { height: 4, borderRadius: radius.pill },
   warning: { borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.sm }
 })

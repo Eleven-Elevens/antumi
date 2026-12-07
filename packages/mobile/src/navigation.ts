@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { AgentKind } from '@antumi/protocol'
 import { selectTab, tabOf } from './home-tabs'
 
 // The screens keep calling push/pop/reset; React Navigation owns the native stack behind them.
@@ -17,10 +18,12 @@ export type Route =
   | { name: 'agents' }
   | { name: 'agent'; id: string }
   | { name: 'handoff'; id: string }
-  | { name: 'new' }
+  // agent: the one a new conversation starts with, picked from the 智能体 tab.
+  | { name: 'new'; agent?: AgentKind }
   | { name: 'quota'; target: string }
   | { name: 'tasks' }
-  | { name: 'task'; id: string }
+  // sendBack: opened to send it back, its sentence box open.
+  | { name: 'task'; id: string; sendBack?: boolean }
   | { name: 'newTask' }
   // app: opened from the computer list, so about the app alone, not the computer last connected.
   | { name: 'settings'; app?: boolean }
@@ -38,9 +41,9 @@ export type RootParamList = {
   delegations: { id: string }
   agent: { id: string }
   handoff: { id: string }
-  new: undefined
+  new: { agent?: AgentKind } | undefined
   quota: { target: string }
-  task: { id: string }
+  task: { id: string; sendBack?: boolean }
   newTask: undefined
   settings: { app?: boolean } | undefined
 }

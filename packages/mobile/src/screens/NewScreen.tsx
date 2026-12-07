@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { useKeyboardState } from 'react-native-keyboard-controller'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Brain, Cpu, Folder, GitBranch, ShieldCheck, X } from 'lucide-react-native'
+import type { AgentKind } from '@antumi/protocol'
 import { ComposerInput, expandSaved, useSavedCommands } from '../components/ComposerInput'
 import { AgentMark } from '../components/agent-mark'
 import { ProjectsSheet, ProviderChoice, StartOptionSheet, modelText, startModeNote, useStartChoices, useStartOptions, type StartOptionKind } from '../components/pickers'
@@ -22,13 +23,14 @@ export type NewKind = 'conversation' | 'task'
 // One sheet for starting a conversation or writing down a task, switched at its top: what to do,
 // then where, by whom and how as chips, and the button that starts it. A task also has a title and
 // whether it plans first.
-export function NewScreen({ initial }: { initial: NewKind }) {
+// agent: the one to start with, where the computer has it ready.
+export function NewScreen({ initial, agent: initialAgent }: { initial: NewKind; agent?: AgentKind }) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const keyboardOpen = useKeyboardState((state) => state.isVisible)
   const [kind, setKind] = useState<NewKind>(initial)
   const task = kind === 'task'
-  const { projects, project, agents, agent, backend, setAgent, agentsFailed, retryAgents } = useStartChoices()
+  const { projects, project, agents, agent, backend, setAgent, agentsFailed, retryAgents } = useStartChoices(initialAgent)
   // The primary first; until the user picks, the project the choices start on.
   const [chosen, setChosen] = useState<string[] | null>(null)
   const picked = useMemo(() => chosen ?? (project ? [project] : []), [chosen, project])

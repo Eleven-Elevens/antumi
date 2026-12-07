@@ -5,7 +5,7 @@ import { useColorScheme } from 'react-native'
 import { setNavigationAdapter, syncNativeRoutes, useNavigation, type RootParamList } from './navigation'
 import { useTheme } from './theme'
 import { QuotaScreen } from './components/quota'
-import { AgentScreen } from './screens/AgentsScreen'
+import { AgentScreen } from './screens/AgentScreen'
 import { ChatScreen } from './screens/ChatScreen'
 import { ComputersScreen } from './screens/ComputersScreen'
 import { DelegationsScreen } from './screens/DelegationsScreen'
@@ -35,9 +35,9 @@ function DelegationsRoute({ route }: Props<'delegations'>) { return <Delegations
 function AgentRoute({ route }: Props<'agent'>) { return <AgentScreen id={route.params.id} /> }
 function HandoffRoute({ route }: Props<'handoff'>) { return <HandoffScreen id={route.params.id} /> }
 function QuotaRoute({ route }: Props<'quota'>) { return <QuotaScreen target={route.params.target} /> }
-function TaskRoute({ route }: Props<'task'>) { return <TaskScreen id={route.params.id} /> }
+function TaskRoute({ route }: Props<'task'>) { return <TaskScreen id={route.params.id} sendBack={route.params.sendBack ?? false} /> }
 // Both new routes are the one sheet, opened on the kind its tab makes.
-function NewConversationRoute() { return <NewScreen initial="conversation" /> }
+function NewConversationRoute({ route }: Props<'new'>) { return <NewScreen initial="conversation" agent={route.params?.agent} /> }
 function NewTaskRoute() { return <NewScreen initial="task" /> }
 
 function sync(): void {

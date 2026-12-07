@@ -13,11 +13,11 @@ import { agentCatalog, readyAgents, projectFolders, recentProjects, useSession, 
 import { radius, space, type, useTheme } from '../theme'
 
 // What a new conversation or task is made with: an agent the computer has ready, in one of its
-// recent projects by default. Each starts on the first offered.
-export function useStartChoices() {
+// recent projects by default. Each starts on the first offered, or on initialAgent where it is ready.
+export function useStartChoices(initialAgent?: AgentKind) {
   const [projects, setProjects] = useState<string[] | null>(null)
   const [project, setProject] = useState<string | null>(null)
-  const choices = useReadyAgents()
+  const choices = useReadyAgents(undefined, initialAgent)
   useEffect(() => {
     void recentProjects().then((list) => {
       setProjects(list)
@@ -27,10 +27,10 @@ export function useStartChoices() {
   return { projects, project, setProject, ...choices }
 }
 
-export function useReadyAgents(exclude?: AgentKind) {
+export function useReadyAgents(exclude?: AgentKind, initial?: AgentKind) {
   const welcome = useSession((state) => state.welcome)
   const [result, setResult] = useState<{ welcome: typeof welcome; agents: Awaited<ReturnType<typeof readyAgents>> } | null>(null)
-  const [pickedAgent, setAgent] = useState<AgentKind | null>(null)
+  const [pickedAgent, setAgent] = useState<AgentKind | null>(initial ?? null)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     let live = true

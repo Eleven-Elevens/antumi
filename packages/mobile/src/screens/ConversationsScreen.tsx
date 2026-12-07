@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
-import { Archive, Clock, Folder, MessageSquare, Search, SquarePen, Trash2, X } from 'lucide-react-native'
+import { Archive, MessageSquare, Search, SquarePen, Trash2, X } from 'lucide-react-native'
 import type { Conversation } from '@antumi/protocol'
 import { canArchiveConversation, canManageConversation } from '../conversation-actions'
 import { listedProjects } from '../conversation-projects'
@@ -8,17 +8,17 @@ import { conversationSections, filterConversations } from '../conversation-rows'
 import { isListedMobileConversation } from '../listed-conversations'
 import { ConversationRow, MoreRow } from '../components/conversation-row'
 import { ConversationSwipe, type SwipeAction } from '../components/conversation-swipe'
-import { ChoiceList, Sheet } from '../components/sheet'
+import { ProjectFilter } from '../components/project-filter'
+import { Sheet } from '../components/sheet'
 import { UpdateBanner } from '../components/update-banner'
 import { TabScreen, useTabShown } from '../components/tab-screen'
-import { ActionToast, Button, Chip, EmptyState, IconButton, ListGroup, ListRow, tap } from '../components/ui'
+import { ActionToast, Button, EmptyState, IconButton, ListGroup, tap } from '../components/ui'
 import { NEEDS_YOU_HEIGHT, NeedsYouBar, useWaitingConversations } from '../components/waiting'
-import { ago, locale, t } from '../i18n'
-import { folderName } from '../labels'
+import { locale, t } from '../i18n'
 import { push } from '../navigation'
 import { archiveConversation, deleteConversation, computerOf, refresh, searchConversations, unarchiveConversation, useSession } from '../session'
 import { radius, space, type, useTheme } from '../theme'
-import { groupedUnderRoutine, runStatusLabel } from '../routines'
+import { groupedUnderRoutine } from '../routines'
 
 // Recent conversations shown at a time; scrolling to the bottom shows as many more.
 const RECENT = 50
@@ -59,8 +59,6 @@ export function ConversationsScreen() {
   const search = result?.request === request ? result : null
   const snippets = search?.snippets
   const [project, setProject] = useState<string | null>(null)
-  const [choosingProject, setChoosingProject] = useState(false)
-  const [routinesOpen, setRoutinesOpen] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [archived, setArchived] = useState<{ id: string; title: string } | null>(null)
@@ -181,24 +179,7 @@ export function ConversationsScreen() {
       {searching && (!online || !search || search.failed) ? <Text accessibilityLiveRegion="polite" style={[type.caption, { color: search?.failed ? theme.danger : theme.textMuted }]}>
         {t(!online ? 'searchOffline' : search?.failed ? 'searchConversationsFailed' : 'searchingConversations')}
       </Text> : null}
-      {projects.length > 0 ? (
-        <View style={styles.chips}>
-          <Chip value={t('filterAll')} active={project === null} shrink={false} onPress={() => setProject(null)} />
-          <Chip icon={project ? Folder : undefined} value={project ? folderName(project) : t('project')} active={project !== null} chevron={project === null}
-            onPress={() => setChoosingProject(true)}
-            trailing={project ? (
-              <Pressable accessibilityRole="button" accessibilityLabel={t('clearProjectFilter')} hitSlop={10} onPress={() => { tap(); setProject(null) }}>
-                <X size={14} color={theme.primaryText} />
-              </Pressable>
-            ) : undefined} />
-        </View>
-      ) : null}
-      {choosingProject ? (
-        <Sheet title={t('filterByProject')} onClose={() => setChoosingProject(false)}>
-          <ChoiceList choices={projects.map((path) => ({ value: path, label: folderName(path), detail: path }))} current={project}
-            onPick={(path) => { setProject(path); setChoosingProject(false) }} />
-        </Sheet>
-      ) : null}
+      <ProjectFilter projects={projects} project={project} onChange={setProject} />
       {hasWaiting ? (
         <View onLayout={({ nativeEvent: { layout } }) => setWaitingBottom(layout.y + layout.height)}>
           <ListGroup title={t('waiting')} count={sections.waiting.length}>{sections.waiting.map(row)}</ListGroup>
@@ -215,22 +196,6 @@ export function ConversationsScreen() {
       {sections.recent.length > 0 ? (
         <ListGroup title={t('recent')}>{sections.recent.slice(0, recentShown).map(row)}</ListGroup>
       ) : null}
-      {routines && routines.length > 0 && !searching ? (
-        <View style={[styles.routines, { backgroundColor: theme.surface }]}>
-          <MoreRow leading={<Clock size={14} color={theme.text3} />} label={`${t('routines')} · ${routines.length}`} onPress={() => setRoutinesOpen(true)} />
-        </View>
-      ) : null}
-      {routinesOpen && routines ? (
-        <Sheet title={t('routines')} onClose={() => setRoutinesOpen(false)}>
-          <ListGroup>
-            {routines.map((routine) => <ListRow key={routine.id} leading={<Clock size={20} color={theme.textMuted} />}
-              title={routine.title}
-              subtitle={routine.lastRun ? runStatusLabel(routine.lastRun) : t(routine.conversationMode === 'reuse' ? 'routineReuseConversation' : 'routineNewConversation')}
-              trailing={routine.lastRun ? <Text style={[type.caption, { color: theme.text3 }]}>{ago(routine.lastRun.dueAt ?? routine.lastRun.createdAt)}</Text> : undefined}
-              onPress={() => { setRoutinesOpen(false); push({ name: 'routine', id: routine.id }) }} />)}
-          </ListGroup>
-        </Sheet>
-      ) : null}
       {nothing ? (
         <EmptyState icon={searching ? Search : MessageSquare} title={t(searching ? 'noSearchMatches' : project ? 'noProjectConversations' : 'noConversations')}
           body={!searching && !project && access === 'operate' ? t('noConversationsHint') : undefined} />
@@ -242,7 +207,5 @@ export function ConversationsScreen() {
 const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.control },
   searchInput: { flex: 1, minWidth: 0, minHeight: 44, paddingVertical: space.sm },
-  clearSearch: { padding: space.sm },
-  chips: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  routines: { borderRadius: radius.group, overflow: 'hidden' }
+  clearSearch: { padding: space.sm }
 })

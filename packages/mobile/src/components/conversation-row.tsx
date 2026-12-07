@@ -20,7 +20,7 @@ import { useQuickAnswer } from './waiting'
 // Where a row's text starts: its padding and the status column.
 export const ROW_STATUS_INSET = 12 + 24 + 4
 
-const WORDS = { approval: 'needsApproval', question: 'asksYou', working: 'stateWorking', done: 'stateDone', failed: 'stateFailed' } as const satisfies Record<NonNullable<StateWord>, string>
+export const STATE_WORDS = { approval: 'needsApproval', question: 'asksYou', working: 'stateWorking', done: 'stateDone', failed: 'stateFailed' } as const satisfies Record<NonNullable<StateWord>, string>
 
 function preview(conversation: Conversation, snippet: string | undefined): string {
   const status = conversationStatus(conversation)
@@ -53,7 +53,7 @@ export function ConversationRow({ conversation, snippet, onPress, onLongPress, t
   const question = conversation.chat?.request?.kind === 'question'
   const open = onPress ?? (() => push({ name: 'chat', id: conversation.id }))
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={[title, word ? t(WORDS[word]) : null, text].filter(Boolean).join(' · ')}
+    <Pressable accessibilityRole="button" accessibilityLabel={[title, word ? t(STATE_WORDS[word]) : null, text].filter(Boolean).join(' · ')}
       onLongPress={onLongPress} onPress={() => { tap(); open() }}
       style={({ pressed }) => [styles.row, { backgroundColor: pressed ? theme.press : theme.surface }]}>
       <RowDivider inset={ROW_STATUS_INSET} />
@@ -65,7 +65,7 @@ export function ConversationRow({ conversation, snippet, onPress, onLongPress, t
         </View>
         {word || text ? (
           <Text style={[type.rowSub, { color: theme.textMuted }]} numberOfLines={snippet && status !== 'waiting' ? 2 : 1}>
-            {word ? <Text style={[styles.strong, { color }]}>{t(WORDS[word])}</Text> : null}
+            {word ? <Text style={[styles.strong, { color }]}>{t(STATE_WORDS[word])}</Text> : null}
             {word && text ? ' · ' : null}
             {text}
           </Text>
