@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Text } from 'react-native'
 import { Bot, MessageSquare } from 'lucide-react-native'
 import { conversationAsking, conversationWaiting, conversationWorking, type AgentWork, type Conversation } from '@antumi/protocol'
+import { TabScreen } from '../components/tab-screen'
 import { AgentAvatar, EmptyState, ListGroup, ListRow, Muted, Screen, type AvatarStatus } from '../components/ui'
 import { handedOutKey, handedOutTarget, workEmpty, workGroups, workHandedOutText, workHandedOutWaits, workRunText, workRunWaits } from '../agent-work'
 import { homeOf, listedAgents } from '../handed-out'
 import { ago, strings, t } from '../i18n'
 import { agentName } from '../labels'
 import { pop, push } from '../navigation'
-import { agentWork, canOperate, openAgentCall, openAgentHome, refresh, useSession } from '../session'
+import { agentWork, agentsSupported, canOperate, openAgentCall, openAgentHome, refresh, useSession } from '../session'
 import { type, useTheme } from '../theme'
 
 function statusOf(conversation: Conversation | null): AvatarStatus {
@@ -22,10 +23,12 @@ export function AgentsScreen() {
   const agents = useSession((s) => s.agents)
   const conversations = useSession((s) => s.conversations)
   const online = useSession((s) => s.status === 'online')
+  // A computer too old to list its agents says so once it has said hello.
+  const unsupported = useSession((s) => s.welcome !== null && !agentsSupported(s))
   const listed = useMemo(() => listedAgents(agents ?? []), [agents])
   return (
-    <Screen large title={t('agents')} onBack={() => pop()} onRefresh={online ? refresh : undefined}>
-      {agents === null ? <Muted>{t('loadingAgents')}</Muted> : listed.length === 0 ? <EmptyState icon={Bot} title={t('noSavedAgents')} /> : (
+    <TabScreen title={t('tabAgents')} onRefresh={online ? refresh : undefined}>
+      {unsupported ? <Muted>{t('agentsUnsupported')}</Muted> : agents === null ? <Muted>{t('loadingAgents')}</Muted> : listed.length === 0 ? <EmptyState icon={Bot} title={t('noSavedAgents')} /> : (
         <ListGroup>
           {listed.map((profile) => (
             <ListRow key={profile.id} leading={<AgentAvatar agent={profile.agent} status={statusOf(homeOf(profile, conversations))} />}
@@ -33,7 +36,7 @@ export function AgentsScreen() {
           ))}
         </ListGroup>
       )}
-    </Screen>
+    </TabScreen>
   )
 }
 

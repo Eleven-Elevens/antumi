@@ -2,12 +2,14 @@ import { useMemo } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { CircleCheck, CircleDashed, CircleDot, CircleSlash, Eye, ListTodo, Plus } from 'lucide-react-native'
 import { TASK_STATUSES, type TaskStatus } from '@antumi/protocol'
-import { EmptyState, FloatingButton, ListGroup, ListRow, Screen } from '../components/ui'
+import { TabScreen } from '../components/tab-screen'
+import { EmptyState, IconButton, ListGroup, ListRow } from '../components/ui'
 import { ago, strings, t } from '../i18n'
-import { pop, push } from '../navigation'
+import { push } from '../navigation'
 import { taskWhere } from '../labels'
 import { useSession } from '../session'
 import { radius, type, useTheme, type Theme } from '../theme'
+import { tasksToReview } from '../waiting-items'
 
 const ICON = { pending: CircleDashed, running: CircleDot, review: Eye, done: CircleCheck, abandoned: CircleSlash } satisfies Record<TaskStatus, unknown>
 
@@ -30,16 +32,17 @@ export function TasksScreen() {
   const theme = useTheme()
   const tasks = useSession((s) => s.tasks)
   const operates = useSession((s) => s.status === 'online' && s.welcome?.access === 'operate')
+  const review = tasksToReview(tasks)
   const byStatus = useMemo(() => TASK_STATUSES.map((status) => ({
     status,
     tasks: Object.values(tasks).filter((task) => task.status === status).sort((a, b) => b.updatedAt - a.updatedAt)
   })).filter((group) => group.tasks.length > 0), [tasks])
   return (
-    <Screen large title={t('tasks')} onBack={() => pop()}
-      floating={operates ? <FloatingButton icon={Plus} label={t('newTask')} onPress={() => push({ name: 'newTask' })} /> : undefined}>
+    <TabScreen title={t('tabTasks')} note={review > 0 ? t('reviewNote', { count: review }) : undefined}
+      actions={operates ? <IconButton icon={Plus} label={t('newTask')} onPress={() => push({ name: 'newTask' })} /> : undefined}>
       {byStatus.length === 0 ? <EmptyState icon={ListTodo} title={t('noTasks')} /> : null}
       {byStatus.map((group) => (
-        <ListGroup key={group.status} title={`${strings.status[group.status]} · ${group.tasks.length}`}>
+        <ListGroup key={group.status} title={strings.status[group.status]} count={group.tasks.length}>
           {group.tasks.map((task) => (
             <ListRow
               key={task.id}
@@ -52,10 +55,10 @@ export function TasksScreen() {
           ))}
         </ListGroup>
       ))}
-    </Screen>
+    </TabScreen>
   )
 }
 
 const styles = StyleSheet.create({
-  icon: { width: 32, height: 32, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' }
+  icon: { width: 32, height: 32, borderRadius: radius.tile, alignItems: 'center', justifyContent: 'center' }
 })

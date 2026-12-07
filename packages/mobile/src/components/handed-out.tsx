@@ -163,7 +163,7 @@ function TaskReview({ call, acceptable }: { call: TaskCall; acceptable: boolean 
               style={[type.secondary, styles.input, { color: theme.text, backgroundColor: theme.raised }]} />
             <View style={styles.actions}>
               <Button label={t('back')} disabled={busy !== null} onPress={() => { setSending(false); setWord('') }} style={styles.action} />
-              <Button label={t('sendBack')} kind="primary" busy={busy === 'send'} disabled={!word.trim()} onPress={() => void sendBack()} style={styles.action} />
+              <Button label={t('sendBack')} kind="brand" busy={busy === 'send'} disabled={!word.trim()} onPress={() => void sendBack()} style={styles.action} />
             </View>
           </>
         ) : (
@@ -236,7 +236,7 @@ function AnswerInPlace({ asked, questionId }: { asked: AskedQuestion; questionId
       <TextInput value={answer} onChangeText={setAnswer} editable={!busy} multiline maxLength={4000}
         placeholder={t('answerInPlace')} placeholderTextColor={theme.textMuted} accessibilityLabel={`${asked.text} · ${t('answer')}`}
         style={[type.secondary, styles.input, { color: theme.text, backgroundColor: theme.raised }]} />
-      <Button label={t('answer')} kind="primary" busy={busy} disabled={!answer.trim()} onPress={() => void send(answer)} />
+      <Button label={t('answer')} kind="brand" busy={busy} disabled={!answer.trim()} onPress={() => void send(answer)} />
     </View>
   )
 }

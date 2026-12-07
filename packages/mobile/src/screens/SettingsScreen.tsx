@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ComponentProps } from 'react'
 import { ActivityIndicator, Alert, AppState, Linking, StyleSheet, Switch, Text, View } from 'react-native'
 import * as LocalAuthentication from 'expo-local-authentication'
 import { BatteryCharging, Bell, Download, Fingerprint, Info, Laptop, LogOut, RefreshCw, Shield, Wifi, WifiOff } from 'lucide-react-native'
@@ -20,6 +20,12 @@ function RowIcon({ icon: Icon, tone = 'plain' }: { icon: typeof Info; tone?: 'pl
   return <View style={[styles.icon, { backgroundColor: background }]}><Icon size={18} color={color} strokeWidth={1.9} /></View>
 }
 
+// The track in the primary colour when on, the thumb as the mockup's: card off, on-primary on.
+function SettingSwitch(props: Omit<ComponentProps<typeof Switch>, 'trackColor' | 'thumbColor'>) {
+  const theme = useTheme()
+  return <Switch {...props} trackColor={{ true: theme.primary, false: theme.sunken }} thumbColor={props.value ? theme.primaryText : theme.surface} />
+}
+
 function pushText(state: PushState, refused: string | null): string {
   if (refused) return refused
   switch (state.kind) {
@@ -33,7 +39,6 @@ function pushText(state: PushState, refused: string | null): string {
 
 // Push notifications through the phone's UnifiedPush app, for whichever computer is connected.
 function PushGroup() {
-  const theme = useTheme()
   const state = usePush((s) => s.state)
   const [refused, setRefused] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -54,13 +59,14 @@ function PushGroup() {
   return (
     <ListGroup title={t('notifications')}>
       <ListRow leading={<RowIcon icon={Bell} />} title={t('pushTitle')} subtitle={pushText(state, refused)} subtitleLines={4} chevron={false}
-        trailing={<Switch value={on} disabled={busy} onValueChange={(value) => void turn(value)} trackColor={{ true: theme.accent, false: theme.sunken }} thumbColor="#FFFFFF" />} />
+        trailing={<SettingSwitch value={on} disabled={busy} onValueChange={(value) => void turn(value)} />} />
       {on ? <ListRow leading={<RowIcon icon={BatteryCharging} />} title={t('pushBackground')} subtitle={t('pushBackgroundHint')} subtitleLines={4} onPress={openAppSettings} /> : null}
     </ListGroup>
   )
 }
 
-export function SettingsScreen({ app }: { app: boolean }) {
+// The phone's settings, and the current computer's unless app: opened with no computer picked.
+export function SettingsGroups({ app }: { app: boolean }) {
   const theme = useTheme()
   const [quota, setQuota] = useState(quotaNotices.enabled)
   const settings = useSession((s) => s.settings)
@@ -131,16 +137,16 @@ export function SettingsScreen({ app }: { app: boolean }) {
   const updateText = checked === 'checking' ? null : checked && typeof checked === 'object' ? checked.failure
     : found ? t('updateAvailable', { version: found.version }) : checked === 'none' ? t('upToDate') : null
   return (
-    <Screen large title={t('settings')} onBack={() => pop()} linkBanner={!app}>
+    <>
       <ListGroup title={t('security')} footer={lockFooter}>
         <ListRow leading={<RowIcon icon={Fingerprint} />} title={t('lockOnOpen')} chevron={false}
-          trailing={<Switch value={settings.lock} disabled={!lockable} onValueChange={(lock) => void setLock(lock)} trackColor={{ true: theme.accent, false: theme.sunken }} thumbColor="#FFFFFF" />} />
+          trailing={<SettingSwitch value={settings.lock} disabled={!lockable} onValueChange={(lock) => void setLock(lock)} />} />
       </ListGroup>
       {pushAvailable() ? <PushGroup /> : null}
       {backgroundService.available ? (
         <ListGroup>
           <ListRow leading={<RowIcon icon={Wifi} />} title={t('backgroundConnection')} subtitle={settings.backgroundConnection ? backgroundText : null} chevron={false}
-            trailing={<Switch accessibilityLabel={t('backgroundConnection')} value={settings.backgroundConnection} onValueChange={(enabled) => void setBackgroundConnection(enabled)} trackColor={{ true: theme.accent, false: theme.sunken }} />} />
+            trailing={<SettingSwitch accessibilityLabel={t('backgroundConnection')} value={settings.backgroundConnection} onValueChange={(enabled) => void setBackgroundConnection(enabled)} />} />
           {settings.backgroundConnection && current && !current.paused && (background === 'stopped' || background === 'failed') ? (
             <ListRow title={t('startBackground')} onPress={startBackgroundConnection} chevron={false} />
           ) : null}
@@ -150,9 +156,9 @@ export function SettingsScreen({ app }: { app: boolean }) {
         <ListGroup>
           <ListRow leading={<RowIcon icon={Bell} />} title={t('conversationAlerts')}
             subtitle={!settings.conversationAlerts ? null : noticesAllowed === false ? t('noticesBlocked') : pushState.kind === 'on' && pushState.computerKey === current?.key ? t('alertsByPush') : null} chevron={false}
-            trailing={<Switch accessibilityLabel={t('conversationAlerts')} value={settings.conversationAlerts} onValueChange={toggleNotices} trackColor={{ true: theme.accent, false: theme.sunken }} />} />
+            trailing={<SettingSwitch accessibilityLabel={t('conversationAlerts')} value={settings.conversationAlerts} onValueChange={toggleNotices} />} />
           {quotaNotices.available && <ListRow leading={<RowIcon icon={Bell} />} title={t('quotaAlerts')} subtitle={quota && quotaAllowed === false ? t('noticesBlocked') : null} chevron={false}
-            trailing={<Switch accessibilityLabel={t('quotaAlerts')} value={quota} onValueChange={(enabled) => {
+            trailing={<SettingSwitch accessibilityLabel={t('quotaAlerts')} value={quota} onValueChange={(enabled) => {
               quotaNotices.set(enabled)
               setQuota(enabled)
               if (enabled) void quotaNotices.allowed(true).then(setQuotaAllowed, () => setQuotaAllowed(false))
@@ -167,10 +173,10 @@ export function SettingsScreen({ app }: { app: boolean }) {
         <ListGroup>
           <ListRow leading={<RowIcon icon={WifiOff} />} title={t('offlineAlerts')}
             subtitle={computer.offlineAlerts ? t('offlineAlertsLocal') : null} subtitleLines={3} chevron={false}
-            trailing={<Switch accessibilityLabel={t('offlineAlerts')} value={Boolean(computer.offlineAlerts)} onValueChange={toggleOffline} trackColor={{ true: theme.accent, false: theme.sunken }} />} />
+            trailing={<SettingSwitch accessibilityLabel={t('offlineAlerts')} value={Boolean(computer.offlineAlerts)} onValueChange={toggleOffline} />} />
           {computer.offlineAlerts ? (
             <ListRow leading={<RowIcon icon={Bell} />} title={t('offlineRecoveryAlerts')} chevron={false}
-              trailing={<Switch accessibilityLabel={t('offlineRecoveryAlerts')} value={Boolean(computer.offlineRecovery)} onValueChange={(enabled) => void setOfflineRecovery(enabled)} trackColor={{ true: theme.accent, false: theme.sunken }} />} />
+              trailing={<SettingSwitch accessibilityLabel={t('offlineRecoveryAlerts')} value={Boolean(computer.offlineRecovery)} onValueChange={(enabled) => void setOfflineRecovery(enabled)} />} />
           ) : null}
           {computer.offlineAlerts && offlineAllowed === false ? (
             <>
@@ -206,10 +212,15 @@ export function SettingsScreen({ app }: { app: boolean }) {
         ) : null}
       </ListGroup>
       <Muted center>{t('settingsFooter')}</Muted>
-    </Screen>
+    </>
   )
 }
 
+// Settings reached before any computer is picked: about the app alone.
+export function SettingsScreen() {
+  return <Screen large title={t('settings')} onBack={() => pop()} linkBanner={false}><SettingsGroups app /></Screen>
+}
+
 const styles = StyleSheet.create({
-  icon: { width: 32, height: 32, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' }
+  icon: { width: 28, height: 28, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' }
 })

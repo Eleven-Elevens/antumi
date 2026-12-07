@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
-import { Archive, ArrowDownWideNarrow, Bot, ChevronDown, Clock, Trash2, ListTodo, MessageSquare, Plus, Search, Settings, X } from 'lucide-react-native'
-import { conversationAsking, conversationCrashed, conversationWaiting, conversationWorking, projectColor, type Conversation } from '@antumi/protocol'
+import { Archive, ArrowDownWideNarrow, ChevronDown, Clock, MessageSquare, Search, SquarePen, Trash2, X } from 'lucide-react-native'
+import { conversationCrashed, conversationWorking, projectColor, type Conversation } from '@antumi/protocol'
 import { canArchiveConversation, canManageConversation } from '../conversation-actions'
 import { isListedMobileConversation } from '../listed-conversations'
 import { ConversationSwipe } from '../components/conversation-swipe'
@@ -9,59 +9,20 @@ import { ProjectConversations } from '../components/conversation-projects'
 import { conversationListProject, conversationsByProject } from '../conversation-projects'
 import { DEFAULT_CONVERSATION_LIST } from '../storage'
 import { ChoiceList, Sheet } from '../components/sheet'
-import { QuotaStrip } from '../components/quota'
 import { UpdateBanner } from '../components/update-banner'
-import { AgentAvatar, Button, EmptyState, FloatingButton, IconButton, ListGroup, ListRow, SectionLabel, Screen, StatusPill, confirmTap, tap } from '../components/ui'
+import { TabScreen } from '../components/tab-screen'
+import { AgentAvatar, Button, EmptyState, IconButton, ListGroup, ListRow, SectionLabel, tap } from '../components/ui'
+import { WaitingCard, useWaitingConversations } from '../components/waiting'
 import { ago, locale, strings, t } from '../i18n'
-import { folderName, isCommandRequest, relativePath, where } from '../labels'
-import { pop, push } from '../navigation'
-import { agentsSupported, archiveConversation, deleteConversation, canOperate, computerOf, refresh, respond, searchConversations, setConversationList, useSession } from '../session'
-import { mono, radius, space, type, useTheme } from '../theme'
+import { folderName, where } from '../labels'
+import { push } from '../navigation'
+import { archiveConversation, deleteConversation, computerOf, refresh, searchConversations, setConversationList, useSession } from '../session'
+import { radius, space, type, useTheme } from '../theme'
+import { waitsOnUser } from '../waiting-items'
 import { groupedUnderRoutine, runStatusLabel } from '../routines'
 
 // Recent conversations shown at a time; scrolling to the bottom shows as many more.
 const RECENT = 50
-
-// A conversation waiting on the user, as a card: what it asks, and for a plain approval the
-// answer right here.
-function WaitingCard({ conversation, snippet, onActions }: { conversation: Conversation; snippet?: string; onActions?: () => void }) {
-  const theme = useTheme()
-  const [busy, setBusy] = useState<'allow' | 'deny' | null>(null)
-  const request = conversation.chat?.request ?? null
-  const quick = canOperate() && request?.kind === 'approval' && request.decisions.includes('allow') && request.tool !== null && !/ExitPlanMode|plan/i.test(request.tool)
-  const answer = async (decision: 'allow' | 'deny') => {
-    if (!request) return
-    confirmTap()
-    setBusy(decision)
-    await respond(conversation.id, request.requestId, decision)
-    setBusy(null)
-  }
-  const project = conversation.projectPaths[0]
-  const caller = useSession((s) => conversation.parentConversationId ? s.conversations[conversation.parentConversationId] : undefined)
-  const context = caller ? t('delegatedBy', { name: caller.title || where(caller) }) : project ? folderName(project) : where(conversation)
-  return (
-    <Pressable onLongPress={onActions} onPress={() => { tap(); push({ name: 'chat', id: conversation.id }) }} style={({ pressed }) => [styles.waiting, { backgroundColor: theme.surface, borderColor: theme.border, opacity: pressed ? 0.85 : 1 }]}>
-      <View style={styles.waitingHead}>
-        <AgentAvatar agent={conversation.agent} size={34} status="waiting" />
-        <View style={styles.flex}>
-          <Text style={[type.rowTitle, { color: theme.text }]} numberOfLines={1}>{conversation.title || t('untitled')}</Text>
-          <Text style={[type.caption, { color: theme.textMuted }]} numberOfLines={1}>{context} · {ago(conversation.updatedAt)}</Text>
-        </View>
-      </View>
-      {snippet ? <Text style={[type.secondary, { color: theme.textMuted }]} numberOfLines={2}>{snippet}</Text> : null}
-      <View style={[styles.ask, { backgroundColor: theme.waitingSoft }]}>
-        <Text style={[type.caption, styles.askLabel, { color: theme.waiting }]}>{request?.kind === 'question' ? t('asksYou') : t('needsApproval')}</Text>
-        <Text style={[type.secondary, { color: theme.text }, isCommandRequest(request?.tool) && styles.command]} numberOfLines={3}>{request ? relativePath(request.title, conversation.projectPaths) : t('waitingShort')}</Text>
-      </View>
-      {quick ? (
-        <View style={styles.quick}>
-          <Button label={t('deny')} busy={busy === 'deny'} onPress={() => void answer('deny')} style={styles.flex} />
-          <Button label={t('allow')} kind="primary" busy={busy === 'allow'} onPress={() => void answer('allow')} style={styles.flex} />
-        </View>
-      ) : null}
-    </Pressable>
-  )
-}
 
 export function ConversationsScreen() {
   const theme = useTheme()
@@ -75,7 +36,7 @@ export function ConversationsScreen() {
   const access = welcome?.access
   const online = status === 'online'
   const supported = useSession((s) => s.welcome?.features.includes('mobile-conversation-actions') ?? false)
-  const agents = useSession(agentsSupported)
+  const waitingCount = useWaitingConversations().length
   const list = useSession((s) => s.current ? s.settings.conversationLists?.[s.current] ?? DEFAULT_CONVERSATION_LIST : DEFAULT_CONVERSATION_LIST)
   const [query, setQuery] = useState('')
   const [searchFocused, setSearchFocused] = useState(false)
@@ -136,28 +97,20 @@ export function ConversationsScreen() {
   const projects = useMemo(() => conversationsByProject(matching, list.sort, locale, tasks), [matching, list.sort, tasks])
   const groups = useMemo(() => {
     const shown = [...matching].sort((a, b) => b.updatedAt - a.updatedAt)
-    const waiting = shown.filter((conversation) => conversationWaiting(conversation) || conversationAsking(conversation))
+    const waiting = shown.filter(waitsOnUser)
     const running = shown.filter((conversation) => conversationWorking(conversation) && !waiting.includes(conversation))
     const recent = shown.filter((conversation) => !waiting.includes(conversation) && !running.includes(conversation))
     return { waiting, running, recent }
   }, [matching])
   const more = groups.recent.length > recentShown
   const open = (conversation: Conversation) => push({ name: 'chat', id: conversation.id })
-  const pill = online ? <StatusPill label={t('online')} tone="success" /> : status === 'connecting' ? <StatusPill label={t('connecting')} tone="running" /> : <StatusPill label={t('offline')} tone="neutral" />
   return (
-    <Screen
-      large
-      title={computer?.name ?? t('appName')}
-      subtitle={<View style={styles.pill}>{pill}<QuotaStrip /></View>}
-      onBack={() => pop()}
+    <TabScreen
+      title={t('tabConversations')}
+      note={waitingCount > 0 ? t('waitingNote', { count: waitingCount }) : undefined}
       onRefresh={online ? refresh : undefined}
       onEndReached={list.view === 'status' && more ? () => setRecentShown((count) => count + RECENT) : undefined}
-      actions={<>
-        {agents ? <IconButton icon={Bot} label={t('agents')} onPress={() => push({ name: 'agents' })} /> : null}
-        <IconButton icon={ListTodo} label={t('tasks')} onPress={() => push({ name: 'tasks' })} />
-        <IconButton icon={Settings} label={t('settings')} onPress={() => push({ name: 'settings' })} />
-      </>}
-      floating={online && access === 'operate' ? <FloatingButton icon={Plus} label={t('newConversation')} onPress={() => push({ name: 'new' })} /> : undefined}
+      actions={online && access === 'operate' ? <IconButton icon={SquarePen} label={t('newConversation')} onPress={() => push({ name: 'new' })} /> : undefined}
     >
       {manageable && selected && canManageConversation(selected) ? (
         <Sheet title={selected.title || t('untitled')} onClose={() => { if (!busy) setSelectedId(null) }}>
@@ -167,10 +120,10 @@ export function ConversationsScreen() {
         </Sheet>
       ) : null}
       <UpdateBanner />
-      <View style={[styles.search, { backgroundColor: theme.surface, borderColor: searchFocused ? theme.accent : theme.borderStrong }]}>
+      <View style={[styles.search, { backgroundColor: theme.surface, borderColor: searchFocused ? theme.borderStrong : theme.border }]}>
         <Search size={18} color={theme.text3} />
         <TextInput accessibilityLabel={t('searchConversations')} placeholder={t('searchConversationsPlaceholder')}
-          placeholderTextColor={theme.text3} selectionColor={theme.accent} maxLength={200}
+          placeholderTextColor={theme.text3} selectionColor={theme.text} maxLength={200}
           value={query} onChangeText={setQuery} onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)}
           autoCapitalize="none" autoCorrect={false} returnKeyType="search" style={[type.body, styles.searchInput, { color: theme.text }]} />
         {query ? <Pressable accessibilityRole="button" accessibilityLabel={t('clearSearch')} hitSlop={8} onPress={() => setQuery('')} style={styles.clearSearch}>
@@ -184,7 +137,7 @@ export function ConversationsScreen() {
         <View accessibilityRole="tablist" style={styles.viewTabs}>
           {(['status', 'project'] as const).map((view) => <Pressable key={view} accessibilityRole="tab" accessibilityState={{ selected: list.view === view }}
             onPress={() => { tap(); void setConversationList({ view }) }}
-            style={[styles.viewTab, { borderBottomColor: list.view === view ? theme.accent : 'transparent' }]}>
+            style={[styles.viewTab, { borderBottomColor: list.view === view ? theme.text : 'transparent' }]}>
             <Text style={[type.secondary, { color: list.view === view ? theme.text : theme.textMuted, fontWeight: list.view === view ? '600' : '400' }]}>{t(view === 'project' ? 'conversationsByProject' : 'conversationsByStatus')}</Text>
           </Pressable>)}
         </View>
@@ -255,25 +208,17 @@ export function ConversationsScreen() {
         <EmptyState icon={searching ? Search : MessageSquare} title={t(searching ? 'noSearchMatches' : 'noConversations')}
           body={!searching && access === 'operate' ? t('noConversationsHint') : undefined} />
       ) : null}
-    </Screen>
+    </TabScreen>
   )
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, borderWidth: 1, borderRadius: radius.md },
+  search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, borderWidth: 1, borderRadius: radius.control },
   searchInput: { flex: 1, minWidth: 0, minHeight: 44, paddingVertical: space.sm },
   clearSearch: { padding: space.sm },
   viewBar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   viewTabs: { flexDirection: 'row', gap: space.lg },
   viewTab: { paddingVertical: space.sm, borderBottomWidth: 2 },
   sortButton: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: space.sm },
-  pill: { paddingTop: space.xs },
-  section: { gap: space.sm },
-  waiting: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: space.lg, gap: space.md },
-  waitingHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  ask: { borderRadius: radius.md, padding: space.md, gap: 2 },
-  askLabel: { fontWeight: '700' },
-  quick: { flexDirection: 'row', gap: space.sm },
-  command: { fontFamily: mono, fontSize: 13 }
+  section: { gap: space.sm }
 })

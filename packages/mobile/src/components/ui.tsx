@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { ActivityIndicator, Image, Linking, Platform, Pressable, RefreshControl, StyleSheet, Text, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from 'react-native'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -8,7 +8,7 @@ import type { AgentKind } from '@antumi/protocol'
 import { ago, t } from '../i18n'
 import { push } from '../navigation'
 import { computerOf, connect, dismissNotice, useSession } from '../session'
-import { radius, space, type, useTheme } from '../theme'
+import { bars, radius, space, type, useTheme } from '../theme'
 import { AgentMark } from './agent-mark'
 
 // The pieces every screen is built of.
@@ -16,10 +16,9 @@ import { AgentMark } from './agent-mark'
 export const tap = () => void Haptics.selectionAsync().catch(() => {})
 export const confirmTap = () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
 
-export function IconButton({ icon: Icon, label, onPress, tone = 'plain', disabled = false }: { icon: LucideIcon; label: string; onPress: () => void; tone?: 'plain' | 'accent'; disabled?: boolean }) {
+// A round 36pt control on the raised fill, as header actions are.
+export function IconButton({ icon: Icon, label, onPress, disabled = false }: { icon: LucideIcon; label: string; onPress: () => void; disabled?: boolean }) {
   const theme = useTheme()
-  const background = tone === 'accent' ? theme.accent : theme.raised
-  const color = tone === 'accent' ? theme.accentText : theme.text
   return (
     <Pressable
       accessibilityRole="button"
@@ -30,9 +29,9 @@ export function IconButton({ icon: Icon, label, onPress, tone = 'plain', disable
         tap()
         onPress()
       }}
-      style={({ pressed }) => [styles.iconButton, { backgroundColor: background, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}
+      style={({ pressed }) => [styles.iconButton, { backgroundColor: theme.raised, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}
     >
-      <Icon size={19} color={color} strokeWidth={2} />
+      <Icon size={20} color={theme.text} strokeWidth={1.9} />
     </Pressable>
   )
 }
@@ -41,7 +40,7 @@ export function IconButton({ icon: Icon, label, onPress, tone = 'plain', disable
 // shrink: gives up width to its neighbours when the row is tight, cutting its label short.
 export function Chip({ icon: Icon, label, onPress, active = false, chevron = false, shrink = true }: { icon: LucideIcon; label: string; onPress: () => void; active?: boolean; chevron?: boolean; shrink?: boolean }) {
   const theme = useTheme()
-  const color = active ? theme.accent : theme.text
+  const color = active ? theme.primaryText : theme.text
   return (
     <Pressable
       accessibilityRole="button"
@@ -51,11 +50,11 @@ export function Chip({ icon: Icon, label, onPress, active = false, chevron = fal
         tap()
         onPress()
       }}
-      style={({ pressed }) => [styles.chip, !shrink && styles.chipFixed, { backgroundColor: active ? theme.accentSoft : theme.raised, opacity: pressed ? 0.7 : 1 }]}
+      style={({ pressed }) => [styles.chip, !shrink && styles.chipFixed, { backgroundColor: active ? theme.primary : theme.raised, opacity: pressed ? 0.7 : 1 }]}
     >
-      <Icon size={16} color={color} strokeWidth={1.9} />
+      <Icon size={16} color={active ? color : theme.textMuted} strokeWidth={1.9} />
       <Text style={[type.caption, styles.chipText, { color }]} numberOfLines={1}>{label}</Text>
-      {chevron ? <ChevronDown size={14} color={theme.textMuted} /> : null}
+      {chevron ? <ChevronDown size={14} color={active ? color : theme.textMuted} /> : null}
     </Pressable>
   )
 }
@@ -63,7 +62,7 @@ export function Chip({ icon: Icon, label, onPress, active = false, chevron = fal
 type ScreenProps = {
   title: string
   subtitle?: ReactNode
-  // A list screen: a large title under the bar instead of one in it.
+  // A page title under the bar instead of one in it.
   large?: boolean
   onBack?: () => void
   actions?: ReactNode
@@ -73,28 +72,22 @@ type ScreenProps = {
   onRefresh?: () => Promise<void>
   // Scrolled to near the bottom: a list showing part of what it has shows more.
   onEndReached?: () => void
-  // The screen's main action, floating at the bottom centre where a thumb reaches it.
-  floating?: ReactNode
   // false for a screen about the app rather than the computer, which its link says nothing to.
   linkBanner?: boolean
 }
 
-export function Screen({ title, subtitle, large = false, onBack, actions, children, scroll = true, onRefresh, onEndReached, floating, linkBanner = true }: ScreenProps) {
+// A pushed screen: a 52pt bar with back, its title and actions, over the content.
+export function Screen({ title, subtitle, large = false, onBack, actions, children, scroll = true, onRefresh, onEndReached, linkBanner = true }: ScreenProps) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
-  const [refreshing, setRefreshing] = useState(false)
-  const refresh = onRefresh ? async () => {
-    setRefreshing(true)
-    await onRefresh().finally(() => setRefreshing(false))
-  } : undefined
   const header = (
-    <View style={[styles.bar, { paddingTop: insets.top + space.sm }]}>
+    <View style={[styles.bar, { marginTop: insets.top }]}>
       {onBack ? <IconButton icon={ChevronLeft} label={t('back')} onPress={onBack} /> : null}
       <View style={styles.barTitle}>
         {large ? null : (
           <>
-            <Text style={[type.title, { color: theme.text }]} numberOfLines={1}>{title}</Text>
-            {subtitle ? <View>{typeof subtitle === 'string' ? <Text style={[type.caption, { color: theme.textMuted }]} numberOfLines={1}>{subtitle}</Text> : subtitle}</View> : null}
+            <Text style={[type.navTitle, { color: theme.text }]} numberOfLines={1}>{title}</Text>
+            {subtitle ? <View>{typeof subtitle === 'string' ? <Text style={[type.meta, { color: theme.text3 }]} numberOfLines={1}>{subtitle}</Text> : subtitle}</View> : null}
           </>
         )}
       </View>
@@ -103,43 +96,59 @@ export function Screen({ title, subtitle, large = false, onBack, actions, childr
   )
   const heading = large ? (
     <View style={styles.largeHeading}>
-      <Text style={[type.largeTitle, { color: theme.text }]} numberOfLines={1}>{title}</Text>
-      {subtitle ? (typeof subtitle === 'string' ? <Text style={[type.secondary, { color: theme.textMuted }]}>{subtitle}</Text> : subtitle) : null}
+      <Text style={[type.pageTitle, { color: theme.text }]} numberOfLines={1}>{title}</Text>
+      {subtitle ? (typeof subtitle === 'string' ? <Text style={[type.rowSub, { color: theme.textMuted }]}>{subtitle}</Text> : subtitle) : null}
     </View>
   ) : null
   return (
     <View style={[styles.screen, { backgroundColor: theme.bg }]}>
       {header}
       {scroll ? (
-        <KeyboardAwareScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + space.xxl + (floating ? FLOATING_ROOM : 0) }]}
-          onScroll={onEndReached ? ({ nativeEvent: { layoutMeasurement, contentOffset, contentSize } }) => {
-            if (layoutMeasurement.height + contentOffset.y >= contentSize.height - END_REACHED) onEndReached()
-          } : undefined}
-          scrollEventThrottle={onEndReached ? 100 : undefined}
-          refreshControl={refresh ? <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={theme.textMuted} colors={[theme.accent]} /> : undefined}
-        >
+        <ScrollBody onRefresh={onRefresh} onEndReached={onEndReached} bottom={insets.bottom + space.xxl}>
           {heading}
           {linkBanner ? <LinkBanner /> : null}
           {children}
-        </KeyboardAwareScrollView>
+        </ScrollBody>
       ) : (
         <View style={styles.fill}>
           {linkBanner ? <LinkBanner inset /> : null}
           {children}
         </View>
       )}
-      {floating ? <View pointerEvents="box-none" style={[styles.floating, { bottom: insets.bottom + space.lg }]}>{floating}</View> : null}
-      <NoticeToast />
+      <NoticeToast bottom={insets.bottom + 96} />
     </View>
+  )
+}
+
+// The scrolling body of a screen or a tab: pull to refresh, more rows near the end, and room under
+// the last row (bottom) for whatever floats over it.
+export function ScrollBody({ children, onRefresh, onEndReached, bottom }: { children: ReactNode; onRefresh?: () => Promise<void>; onEndReached?: () => void; bottom: number }) {
+  const theme = useTheme()
+  const [refreshing, setRefreshing] = useState(false)
+  const refresh = onRefresh ? async () => {
+    setRefreshing(true)
+    await onRefresh().finally(() => setRefreshing(false))
+  } : undefined
+  return (
+    <KeyboardAwareScrollView
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={[styles.body, { paddingBottom: bottom }]}
+      onScroll={onEndReached ? ({ nativeEvent: { layoutMeasurement, contentOffset, contentSize } }) => {
+        if (layoutMeasurement.height + contentOffset.y >= contentSize.height - END_REACHED) onEndReached()
+      } : undefined}
+      scrollEventThrottle={onEndReached ? 100 : undefined}
+      refreshControl={refresh ? <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={theme.textMuted} colors={[theme.text]} /> : undefined}
+    >
+      {children}
+    </KeyboardAwareScrollView>
   )
 }
 
 export function Button({ label, onPress, kind = 'secondary', icon: Icon, disabled = false, busy = false, wide = false, style }: {
   label: string
   onPress: () => void
-  kind?: 'primary' | 'secondary' | 'ghost' | 'danger'
+  // primary: the neutral main action; brand: only for sending; ghost: a link; danger: destructive.
+  kind?: 'primary' | 'secondary' | 'brand' | 'ghost' | 'danger'
   icon?: LucideIcon
   disabled?: boolean
   busy?: boolean
@@ -147,8 +156,8 @@ export function Button({ label, onPress, kind = 'secondary', icon: Icon, disable
   style?: StyleProp<ViewStyle>
 }) {
   const theme = useTheme()
-  const background = kind === 'primary' ? theme.accent : kind === 'secondary' ? theme.raised : kind === 'danger' ? theme.dangerSoft : 'transparent'
-  const color = kind === 'primary' ? theme.accentText : kind === 'danger' ? theme.danger : kind === 'ghost' ? theme.accent : theme.text
+  const background = kind === 'primary' ? theme.primary : kind === 'brand' ? theme.accent : kind === 'ghost' ? 'transparent' : theme.raised
+  const color = kind === 'primary' ? theme.primaryText : kind === 'brand' ? theme.accentText : kind === 'danger' ? theme.danger : kind === 'ghost' ? theme.accent : theme.text
   return (
     <Pressable
       accessibilityRole="button"
@@ -170,53 +179,38 @@ export function Button({ label, onPress, kind = 'secondary', icon: Icon, disable
   )
 }
 
-// The pill a Screen's floating slot takes.
-export function FloatingButton({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
-  const theme = useTheme()
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={() => {
-        tap()
-        onPress()
-      }}
-      style={({ pressed }) => [styles.floatingButton, { backgroundColor: theme.accent, transform: [{ scale: pressed ? 0.96 : 1 }] }]}
-    >
-      <Icon size={20} color={theme.accentText} strokeWidth={2.2} />
-      <Text style={[styles.buttonText, { color: theme.accentText }]}>{label}</Text>
-    </Pressable>
-  )
-}
-
-const FLOATING_HEIGHT = 52
-// What the list keeps clear under its last row, so the button never covers it.
-const FLOATING_ROOM = FLOATING_HEIGHT + space.lg
 // How close to the bottom counts as reaching it: about a screen's worth of rows still to come.
 const END_REACHED = 600
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const theme = useTheme()
-  return <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, shadowColor: theme.shadow }, style]}>{children}</View>
+  return <View style={[styles.card, { backgroundColor: theme.surface }, style]}>{children}</View>
 }
 
+// A row's place in its group: rows after the first draw the hairline above them.
+const RowIndex = createContext(0)
+
 // Rows in one rounded card, divided by hairlines that start where the text does.
-export function ListGroup({ children, title, footer }: { children: ReactNode; title?: string; footer?: string }) {
+export function ListGroup({ children, title, count, footer }: { children: ReactNode; title?: string; count?: number; footer?: string }) {
   const theme = useTheme()
   const rows = (Array.isArray(children) ? children : [children]).flat().filter(Boolean)
   return (
     <View style={styles.group}>
-      {title ? <SectionLabel title={title} /> : null}
-      <View style={[styles.groupCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-        {rows.map((row, index) => (
-          <View key={index}>
-            {index > 0 ? <View style={[styles.divider, { backgroundColor: theme.border }]} /> : null}
-            {row}
-          </View>
-        ))}
+      {title ? <SectionLabel title={title} count={count} /> : null}
+      <View style={[styles.groupCard, { backgroundColor: theme.surface }]}>
+        {rows.map((row, index) => <RowIndex.Provider key={index} value={index}>{row}</RowIndex.Provider>)}
       </View>
-      {footer ? <Text style={[type.caption, styles.groupFooter, { color: theme.textMuted }]}>{footer}</Text> : null}
+      {footer ? <Text style={[type.meta, styles.groupFooter, { color: theme.text3 }]}>{footer}</Text> : null}
     </View>
   )
+}
+
+// The hairline above a row in a group, from where its text starts (inset) to the right edge.
+export function RowDivider({ inset }: { inset: number }) {
+  const theme = useTheme()
+  const index = useContext(RowIndex)
+  if (index === 0) return null
+  return <View pointerEvents="none" style={[styles.divider, { left: inset, backgroundColor: theme.border }]} />
 }
 
 export function ListRow({ leading, title, subtitle, subtitleTone, subtitleLines = 1, trailing, onPress, onLongPress, chevron = Boolean(onPress) }: {
@@ -241,25 +235,30 @@ export function ListRow({ leading, title, subtitle, subtitleTone, subtitleLines 
         tap()
         onPress()
       } : undefined}
-      style={({ pressed }) => [styles.row, { backgroundColor: pressed ? theme.raised : 'transparent' }]}
+      style={({ pressed }) => [styles.row, { backgroundColor: pressed ? theme.press : 'transparent' }]}
     >
+      <RowDivider inset={leading ? ROW_TEXT_INSET : ROW_PADDING} />
       {leading ? <View style={styles.rowLeading}>{leading}</View> : null}
       <View style={styles.rowMain}>
         <Text style={[type.rowTitle, { color: theme.text }]} numberOfLines={1}>{title}</Text>
-        {subtitle ? <Text style={[type.secondary, { color: tone }]} numberOfLines={subtitleLines}>{subtitle}</Text> : null}
+        {subtitle ? <Text style={[type.rowSub, { color: tone }]} numberOfLines={subtitleLines}>{subtitle}</Text> : null}
       </View>
       {trailing}
-      {chevron ? <ChevronRight size={18} color={theme.text3} /> : null}
+      {chevron ? <ChevronRight size={16} color={theme.text3} /> : null}
     </Pressable>
   )
 }
+
+// A row's side padding, and where its text starts after a leading icon or avatar.
+export const ROW_PADDING = 14
+const ROW_LEADING = 40
+export const ROW_TEXT_INSET = ROW_PADDING + ROW_LEADING + space.md
 
 export function SectionLabel({ title, count, right }: { title: string; count?: number; right?: ReactNode }) {
   const theme = useTheme()
   return (
     <View style={styles.sectionLabel}>
-      <Text style={[type.caption, styles.sectionText, { color: theme.textMuted }]}>{title}</Text>
-      {count !== undefined ? <Text style={[type.caption, { color: theme.text3 }]}>{count}</Text> : null}
+      <Text style={[type.sectionLabel, { color: theme.text3 }]}>{count !== undefined ? `${title} · ${count}` : title}</Text>
       <View style={styles.fill} />
       {right}
     </View>
@@ -275,9 +274,9 @@ export function EmptyState({ icon: Icon, image, title, body, action }: { icon: L
   const theme = useTheme()
   return (
     <View style={styles.empty}>
-      {image ? <Image source={image} style={styles.emptyImage} /> : <View style={[styles.emptyIcon, { backgroundColor: theme.accentSoft }]}><Icon size={28} color={theme.accent} strokeWidth={1.8} /></View>}
-      <Text style={[type.title, { color: theme.text }, styles.center]}>{title}</Text>
-      {body ? <Text style={[type.secondary, { color: theme.textMuted }, styles.center]}>{body}</Text> : null}
+      {image ? <Image source={image} style={styles.emptyImage} /> : <View style={[styles.emptyIcon, { backgroundColor: theme.raised }]}><Icon size={28} color={theme.text} strokeWidth={1.8} /></View>}
+      <Text style={[type.navTitle, { color: theme.text }, styles.center]}>{title}</Text>
+      {body ? <Text style={[type.rowSub, { color: theme.textMuted }, styles.center]}>{body}</Text> : null}
       {action}
     </View>
   )
@@ -324,7 +323,7 @@ export function NetworkPermissionHelp({ wide = false }: { wide?: boolean }) {
 }
 
 // Where the link to the computer stands, when it is not simply up.
-function LinkBanner({ inset = false }: { inset?: boolean }) {
+export function LinkBanner({ inset = false }: { inset?: boolean }) {
   const theme = useTheme()
   const status = useSession((s) => s.status)
   const computer = useSession(computerOf)
@@ -333,7 +332,7 @@ function LinkBanner({ inset = false }: { inset?: boolean }) {
   const text = connecting ? t('connecting') : status === 'revoked' ? t('revoked') : status === 'disconnected' ? t('disconnected')
     : computer.lastOnlineAt ? t('offlineSince', { when: ago(computer.lastOnlineAt) }) : t('offline')
   return (
-    <View style={[styles.banner, inset && styles.bannerInset, { backgroundColor: status === 'revoked' ? theme.dangerSoft : theme.surface, borderColor: theme.border }]} accessibilityLiveRegion="polite">
+    <View style={[styles.banner, inset && styles.bannerInset, { backgroundColor: status === 'revoked' ? theme.dangerSoft : theme.surface }]} accessibilityLiveRegion="polite">
       <View style={styles.bannerHead}>
         {connecting ? <ActivityIndicator size="small" color={theme.textMuted} /> : <CloudOff size={18} color={status === 'revoked' ? theme.danger : theme.textMuted} />}
         <Text style={[type.secondary, styles.bannerTitle, { color: theme.text }]}>{text}</Text>
@@ -350,9 +349,9 @@ function LinkBanner({ inset = false }: { inset?: boolean }) {
   )
 }
 
-function NoticeToast() {
+// bottom: how far above the screen's bottom edge, clear of what floats there.
+export function NoticeToast({ bottom }: { bottom: number }) {
   const theme = useTheme()
-  const insets = useSafeAreaInsets()
   const notice = useSession((s) => s.notice)
   useEffect(() => {
     if (!notice) return
@@ -361,8 +360,8 @@ function NoticeToast() {
   }, [notice])
   if (!notice) return null
   return (
-    <Pressable onPress={dismissNotice} style={[styles.toast, { backgroundColor: theme.text, bottom: insets.bottom + 96 }]} accessibilityLiveRegion="assertive">
-      <Text style={[type.secondary, { color: theme.bg }]}>{notice}</Text>
+    <Pressable onPress={dismissNotice} style={[styles.toast, { backgroundColor: theme.primary, bottom }]} accessibilityLiveRegion="assertive">
+      <Text style={[type.rowSub, { color: theme.primaryText }]}>{notice}</Text>
     </Pressable>
   )
 }
@@ -371,30 +370,27 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   fill: { flex: 1 },
   center: { textAlign: 'center' },
-  bar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingBottom: space.sm, gap: space.md, minHeight: 56 },
+  bar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.inset, gap: space.md, height: bars.nav },
   barTitle: { flex: 1, gap: 1 },
   barActions: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
-  largeHeading: { gap: space.xs, paddingBottom: space.sm },
-  body: { paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.lg },
-  iconButton: { width: 40, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  chip: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, borderRadius: radius.pill, paddingHorizontal: space.md },
+  largeHeading: { gap: space.xs, paddingBottom: space.xs },
+  body: { paddingHorizontal: space.inset, paddingTop: space.sm, gap: space.lg },
+  iconButton: { width: 36, height: 36, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  chip: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, borderRadius: radius.pill, paddingHorizontal: 11 },
   chipFixed: { flexShrink: 0 },
-  chipText: { flexShrink: 1, fontWeight: '600' },
-  button: { minHeight: 46, paddingHorizontal: space.lg, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: space.sm },
+  chipText: { flexShrink: 1, fontWeight: '500' },
+  button: { minHeight: 44, paddingHorizontal: space.lg, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 },
   buttonWide: { alignSelf: 'stretch' },
-  buttonText: { fontSize: 15, fontWeight: '600' },
-  floating: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  floatingButton: { height: FLOATING_HEIGHT, paddingHorizontal: space.xl, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', gap: space.sm, elevation: 6, shadowColor: '#000000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.18, shadowRadius: 12 },
-  card: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: space.lg, gap: space.md, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 1, shadowRadius: 8, elevation: 0 },
-  group: { gap: space.sm },
-  groupCard: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
-  groupFooter: { paddingHorizontal: space.lg },
-  divider: { height: StyleSheet.hairlineWidth, marginLeft: 68 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, minHeight: 64 },
-  rowLeading: { width: 40, alignItems: 'center' },
-  rowMain: { flex: 1, gap: 3 },
-  sectionLabel: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.xs },
-  sectionText: { fontWeight: '600' },
+  buttonText: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  card: { borderRadius: radius.group, padding: space.lg, gap: space.md },
+  group: { gap: 6 },
+  groupCard: { borderRadius: radius.group, overflow: 'hidden' },
+  groupFooter: { paddingHorizontal: space.md },
+  divider: { position: 'absolute', top: 0, right: 0, height: StyleSheet.hairlineWidth },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: ROW_PADDING, paddingVertical: space.sm + 2, minHeight: 52 },
+  rowLeading: { width: ROW_LEADING, alignItems: 'center' },
+  rowMain: { flex: 1, gap: 2 },
+  sectionLabel: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md },
   empty: { alignItems: 'center', gap: space.md, paddingVertical: 48, paddingHorizontal: space.xxl },
   emptyImage: { width: 88, height: 88, borderRadius: 22, marginBottom: space.sm },
   emptyIcon: { width: 64, height: 64, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', marginBottom: space.xs },
@@ -402,10 +398,10 @@ const styles = StyleSheet.create({
   badge: { position: 'absolute', right: -1, bottom: -1, width: 13, height: 13, borderRadius: radius.pill, borderWidth: 2.5 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, alignSelf: 'flex-start' },
   pillDot: { width: 6, height: 6, borderRadius: radius.pill },
-  banner: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: space.md, gap: space.sm },
-  bannerInset: { marginHorizontal: space.lg, marginBottom: space.sm },
+  banner: { borderRadius: radius.group, padding: space.md, gap: space.sm },
+  bannerInset: { marginHorizontal: space.inset, marginBottom: space.sm },
   bannerHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   bannerTitle: { flex: 1, fontWeight: '600' },
-  bannerButton: { alignSelf: 'flex-start', minHeight: 38 },
-  toast: { position: 'absolute', left: space.xl, right: space.xl, paddingVertical: space.md, paddingHorizontal: space.lg, borderRadius: radius.pill, alignItems: 'center' }
+  bannerButton: { alignSelf: 'flex-start', minHeight: 36 },
+  toast: { position: 'absolute', left: space.inset, right: space.inset, paddingVertical: space.sm + 2, paddingHorizontal: space.lg, borderRadius: radius.pill, alignItems: 'center' }
 })
