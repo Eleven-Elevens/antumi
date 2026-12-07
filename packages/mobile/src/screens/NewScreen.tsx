@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
-import { useKeyboardState } from 'react-native-keyboard-controller'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Brain, Cpu, Folder, GitBranch, ShieldCheck, X } from 'lucide-react-native'
 import type { AgentKind } from '@antumi/protocol'
@@ -9,7 +8,7 @@ import { AgentMark } from '../components/agent-mark'
 import { ProjectsSheet, ProviderChoice, StartOptionSheet, modelText, startModeNote, useStartChoices, useStartOptions, type StartOptionKind } from '../components/pickers'
 import { QuotaWarning, useNow } from '../components/quota'
 import { ChoiceList, Sheet } from '../components/sheet'
-import { Button, Chip, EmptyState, KeyboardLift, LinkBanner, Muted, SectionLabel, Segmented, confirmTap, tap } from '../components/ui'
+import { Button, Chip, EmptyState, KeyboardLift, LinkBanner, Muted, SectionLabel, Segmented, confirmTap, tap, useKeyboardCovers } from '../components/ui'
 import { t } from '../i18n'
 import { agentName, effortName, folderName, modeName } from '../labels'
 import { pop, push } from '../navigation'
@@ -27,7 +26,7 @@ export type NewKind = 'conversation' | 'task'
 export function NewScreen({ initial, agent: initialAgent }: { initial: NewKind; agent?: AgentKind }) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
-  const keyboardOpen = useKeyboardState((state) => state.isVisible)
+  const keyboardOpen = useKeyboardCovers()
   const [kind, setKind] = useState<NewKind>(initial)
   const task = kind === 'task'
   const { projects, project, agents, agent, backend, setAgent, agentsFailed, retryAgents } = useStartChoices(initialAgent)

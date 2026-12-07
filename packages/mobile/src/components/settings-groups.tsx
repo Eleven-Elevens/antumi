@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentProps, type ReactElement } from 'react'
-import { ActivityIndicator, Alert, AppState, Linking, Switch, Text } from 'react-native'
+import { ActivityIndicator, Alert, AppState, Linking, Switch, Text, useColorScheme } from 'react-native'
 import * as LocalAuthentication from 'expo-local-authentication'
 import { BatteryCharging, Bell, Download, Fingerprint, Gauge, Info, Laptop, LogOut, MessageSquare, RefreshCw, Settings, Shield, Wifi, WifiOff } from 'lucide-react-native'
 import { androidNotices, backgroundService, computerNotices } from '../android-connection'
@@ -17,10 +17,12 @@ import { ListGroup, ListRow, Muted } from './ui'
 // The phone's settings as groups, shared by the 我的 tab and the settings reached with no computer
 // picked: notifications, security, the current computer and about.
 
-// The track in the primary colour when on, the thumb as the mockup's: card off, on-primary on.
+// The track in the primary colour when on, the thumb as the mockup's: card off, on-primary on. In
+// dark a card-coloured thumb vanishes into the card, so it is grey there.
 function SettingSwitch(props: Omit<ComponentProps<typeof Switch>, 'trackColor' | 'thumbColor'>) {
   const theme = useTheme()
-  return <Switch {...props} trackColor={{ true: theme.primary, false: theme.sunken }} thumbColor={props.value ? theme.primaryText : theme.surface} />
+  const dark = useColorScheme() === 'dark'
+  return <Switch {...props} trackColor={{ true: theme.primary, false: theme.sunken }} thumbColor={props.value ? theme.primaryText : dark ? theme.text3 : theme.surface} />
 }
 
 function pushText(state: PushState, refused: string | null): string {

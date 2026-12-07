@@ -1,6 +1,6 @@
 import { createContext, isValidElement, useContext, useEffect, useState, type ReactNode } from 'react'
 import { ActivityIndicator, Image, Linking, Platform, Pressable, RefreshControl, StyleSheet, Text, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from 'react-native'
-import { KeyboardAwareScrollView, useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller'
+import { KeyboardAwareScrollView, KeyboardController, useKeyboardState, useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller'
 import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as Haptics from 'expo-haptics'
@@ -64,7 +64,10 @@ export function Chip({ icon: Icon, leading, label, value, onPress, active = fals
       hitSlop={small ? 8 : 6}
       onPress={() => {
         tap()
-        onPress()
+        // A chip opens a sheet, which opened over a keyboard keeps room for it at the bottom: put
+        // the keyboard away first.
+        if (KeyboardController.isVisible()) void KeyboardController.dismiss().then(onPress)
+        else onPress()
       }}
       style={({ pressed }) => [styles.chip, small && styles.chipSmall, !shrink && styles.chipFixed, { backgroundColor: active ? theme.primary : theme.raised, opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }]}
     >
@@ -441,6 +444,12 @@ export function ActionToast({ text, action, onAction, onDone, bottom }: { text: 
       </Pressable>
     </View>
   )
+}
+
+// Whether a docked keyboard covers the navigation bar, whose inset a bar over it then leaves out. A
+// floating keyboard (height 0, as Gboard shows with a hardware keyboard) leaves the bar uncovered.
+export function useKeyboardCovers(): boolean {
+  return useKeyboardState((state) => state.isVisible && state.height > 0)
 }
 
 // Padded by the keyboard's height as it is now, the content reaching the window's bottom edge. The

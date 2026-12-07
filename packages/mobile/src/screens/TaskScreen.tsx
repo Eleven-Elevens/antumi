@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
-import { useKeyboardState } from 'react-native-keyboard-controller'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Check, ChevronLeft, ChevronRight, ClipboardList, Cpu, Ellipsis, Folder, ListTodo, MessageSquare, Play, Search, ShieldCheck, X, type LucideIcon } from 'lucide-react-native'
 import type { ChatPermissionMode, StartBlocker } from '@antumi/protocol'
@@ -11,7 +10,7 @@ import { Markdown } from '../components/markdown'
 import { Sheet } from '../components/sheet'
 import { StatusGlyph, statusColor } from '../components/status-glyph'
 import { TaskGlyph, taskStatusSoft } from '../components/task-glyph'
-import { Button, EmptyState, IconButton, KeyboardLift, ListGroup, ListRow, Muted, RowDivider, Screen, SectionLabel, Tag, confirmTap, tap } from '../components/ui'
+import { Button, EmptyState, IconButton, KeyboardLift, ListGroup, ListRow, Muted, RowDivider, Screen, SectionLabel, Tag, confirmTap, tap, useKeyboardCovers } from '../components/ui'
 import { strings, t } from '../i18n'
 import { folderName, globalPermissionModeName, modeName } from '../labels'
 import { pop, push } from '../navigation'
@@ -42,7 +41,7 @@ function blockerText(blocker: StartBlocker | null): string | null {
 export function TaskScreen({ id, sendBack }: { id: string; sendBack: boolean }) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
-  const keyboardOpen = useKeyboardState((state) => state.isVisible)
+  const keyboardOpen = useKeyboardCovers()
   const task = useSession((s) => s.tasks[id])
   const tasks = useSession((s) => s.tasks)
   const profiles = useSession((s) => s.agents)

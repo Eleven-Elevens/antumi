@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Alert, ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { useKeyboardState } from 'react-native-keyboard-controller'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useIsFocused } from '@react-navigation/native'
 import * as DocumentPicker from 'expo-document-picker'
@@ -15,7 +14,7 @@ import {
 import { ComposerInput, expandSaved, useSavedCommands } from '../components/ComposerInput'
 import { CallerQuestionsDock, DelegationQuestions, HandedOutContext, TaskReviews, WaitersDock, useHandedOut } from '../components/handed-out'
 import { ChoiceList, Sheet } from '../components/sheet'
-import { Chip, EmptyState, KeyboardLift, Muted, Screen, confirmTap, tap } from '../components/ui'
+import { Chip, EmptyState, KeyboardLift, Muted, Screen, confirmTap, tap, useKeyboardCovers } from '../components/ui'
 import { t } from '../i18n'
 import { ProviderChoice, useStartOptions } from '../components/pickers'
 import { switchProvider } from '../session'
@@ -251,8 +250,7 @@ function OptionsSheet({ conversation, state, handoff, onClose }: { conversation:
 function Composer({ conversation, state, canInsert, onOptions, tucked }: { conversation: Conversation; state: StateItem | null; canInsert: boolean; onOptions: () => void; tucked: boolean }) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
-  // Over the keyboard, the navigation bar's inset is the keyboard's own.
-  const keyboardOpen = useKeyboardState((state) => state.isVisible)
+  const keyboardOpen = useKeyboardCovers()
   const { text, images, files = [] } = useSession((s) => s.drafts[conversation.id]) ?? EMPTY_DRAFT
   const supportsFiles = useSession((s) => Boolean(s.welcome?.features.includes('mobile-file-attachments') && s.welcome.features.includes('chat-references')))
   const saved = useSavedCommands(conversation.projectPaths)

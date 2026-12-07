@@ -18,12 +18,18 @@ export function useStartChoices(initialAgent?: AgentKind) {
   const [projects, setProjects] = useState<string[] | null>(null)
   const [project, setProject] = useState<string | null>(null)
   const choices = useReadyAgents(undefined, initialAgent)
+  // Asked again on each connection, so a sheet opened while reconnecting fills in once online.
+  const welcome = useSession((state) => state.welcome)
   useEffect(() => {
+    if (!welcome) return
+    let live = true
     void recentProjects().then((list) => {
+      if (!live) return
       setProjects(list)
       setProject((current) => current ?? list[0] ?? null)
     })
-  }, [])
+    return () => { live = false }
+  }, [welcome])
   return { projects, project, setProject, ...choices }
 }
 

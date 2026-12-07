@@ -1,6 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native'
-import { useKeyboardState } from 'react-native-keyboard-controller'
 import { ChevronDown, ChevronRight, ClipboardCheck, Users } from 'lucide-react-native'
 import { taskCallsToReview, type AgentCall, type ChatItem, type TaskCall } from '@antumi/protocol'
 import { askedIn, openCallerQuestions, waitersOf, type AskedQuestion, type Waiter } from '../handed-out'
@@ -10,7 +9,7 @@ import { openRequest } from '../open-request'
 import { canOperate, finishTask, replyToCaller, sendTaskBack, unwatch, useSession, viewsOnly, watch, watchAgentCalls, watchTaskCalls } from '../session'
 import { radius, space, type, useTheme } from '../theme'
 import { ApprovalDock, NoticeLine, ProjectRoots, QuestionDock } from './chat'
-import { Button, Muted, confirmTap, tap } from './ui'
+import { Button, Muted, confirmTap, tap, useKeyboardCovers } from './ui'
 
 // What a conversation handed out, as its chat answers for it in place (docs/MOBILE.md): the
 // members and tasks waiting on the user, the questions they asked it, the tasks back for review.
@@ -97,7 +96,7 @@ export function CallerQuestionsDock({ handedOut }: { handedOut: HandedOut }) {
   const theme = useTheme()
   const questions = useMemo(() => openCallerQuestions(handedOut.calls, handedOut.tasks), [handedOut])
   const { height } = useWindowDimensions()
-  const keyboardOpen = useKeyboardState((state) => state.isVisible)
+  const keyboardOpen = useKeyboardCovers()
   if (!questions.length || !canOperate()) return null
   // Its height is its content's, up to a share of the window, with the rest of the chat giving way
   // (flexShrink 0): a long question scrolls inside it, and the answer box stays above the keyboard.

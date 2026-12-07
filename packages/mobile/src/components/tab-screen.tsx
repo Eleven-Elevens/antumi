@@ -66,11 +66,12 @@ export function TabScreen({ title, note, actions, children, onRefresh, onEndReac
         <View style={styles.fill} />
         {actions}
       </View>
-      <View style={styles.title}>
-        <Text style={[type.pageTitle, styles.fill, { color: theme.text }]} numberOfLines={1}>{title}</Text>
-        {note ? <Text style={[type.rowSub, styles.note, { color: theme.textMuted }]}>{note}</Text> : null}
-      </View>
       <ScrollBody onRefresh={onRefresh} onEndReached={onEndReached} onScroll={onScroll} bottom={BOTTOM_ROOM}>
+        {/* Scrolls with the rows, so they never slide under a title fixed above them. */}
+        <View style={styles.title}>
+          <Text style={[type.pageTitle, styles.fill, { color: theme.text }]} numberOfLines={1}>{title}</Text>
+          {note ? <Text style={[type.rowSub, styles.note, { color: theme.textMuted }]}>{note}</Text> : null}
+        </View>
         <LinkBanner />
         {children}
       </ScrollBody>
@@ -86,6 +87,6 @@ const styles = StyleSheet.create({
   host: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 36, flexShrink: 1 },
   dot: { width: 7, height: 7, borderRadius: radius.pill },
   hostName: { fontSize: 15, lineHeight: 20, fontWeight: '600', flexShrink: 1 },
-  title: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm, paddingHorizontal: space.inset, paddingBottom: space.xs },
+  title: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm, marginTop: -space.sm, marginBottom: -space.xs },
   note: { fontVariant: ['tabular-nums'] }
 })
