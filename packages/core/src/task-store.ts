@@ -658,7 +658,8 @@ export const MIGRATIONS = [
    );
    CREATE INDEX idx_rule_snapshots_conversation ON conversation_rule_snapshots(conversation_id, built_at);`,
   // Per-conversation explicit coding rule selection (Conversation.codingRuleIds, JSON array of UUIDs).
-  `ALTER TABLE conversations ADD COLUMN coding_rule_ids TEXT;`
+  `ALTER TABLE conversations ADD COLUMN coding_rule_ids TEXT;`,
+  `ALTER TABLE conversation_stages ADD COLUMN isolated_history INTEGER NOT NULL DEFAULT 0;`
 ]
 
 

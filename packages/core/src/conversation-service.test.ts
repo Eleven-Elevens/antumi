@@ -839,6 +839,43 @@ describe('ConversationService', () => {
     expect(daemon.spawns).toHaveLength(0)
   })
 
+  it('keeps a Codex thread in its original history directory after changing the setting and restarting core', async () => {
+    const native = path.join(root, 'native-codex')
+    const isolated = path.join(root, 'agent-homes', 'codex', 'account-default')
+    mkdirSync(path.join(native, 'sessions'), { recursive: true })
+    writeFileSync(path.join(native, 'config.toml'), `sqlite_home = ${JSON.stringify(native)}\n`)
+    vi.stubEnv('CODEX_HOME', native)
+    try {
+      const shared = await codexOpens(service.create('codex', []), 'shared-thread')
+      await service.stop(shared.id)
+      service.setIsolatedHistory({ codex: true })
+
+      const resumedShared = await codexOpens(service.continue(shared.id), 'shared-thread')
+      expect(daemon.spawns.at(-1)?.env?.CODEX_HOME).toBeUndefined()
+      expect(daemon.written(resumedShared.sessionId!)).toContainEqual(expect.objectContaining({ method: 'thread/resume' }))
+      await service.stop(shared.id)
+
+      const privateChat = await codexOpens(service.create('codex', []), 'isolated-thread')
+      expect(service.stages(privateChat.id).at(-1)?.isolatedHistory).toBe(true)
+      expect(daemon.spawns.at(-1)?.env).toMatchObject({ CODEX_HOME: isolated, CODEX_SQLITE_HOME: isolated })
+      expect(daemon.spawns.at(-1)?.args).toContain(`sqlite_home=${JSON.stringify(isolated)}`)
+      expect(existsSync(path.join(isolated, 'sessions'))).toBe(false)
+      await service.stop(privateChat.id)
+
+      service = serve()
+      const resumedPrivate = await codexOpens(service.continue(privateChat.id), 'isolated-thread')
+      expect(daemon.spawns.at(-1)?.env).toMatchObject({ CODEX_HOME: isolated, CODEX_SQLITE_HOME: isolated })
+      expect(daemon.written(resumedPrivate.sessionId!)).toContainEqual(expect.objectContaining({ method: 'thread/resume', params: expect.objectContaining({ threadId: 'isolated-thread' }) }))
+      await service.send(privateChat.id, 'first isolated message')
+      const first = service.chatPage(privateChat.id).items.find((item) => item.kind === 'user')!
+      daemon.emit(resumedPrivate.sessionId!, { method: 'turn/completed', params: { threadId: 'isolated-thread', turn: { id: 'turn-1', status: 'completed' } } })
+      await codexOpens(service.rewind(privateChat.id, first.stageId, first.id, 'edited isolated message'), 'edited-thread')
+      expect(daemon.spawns.at(-1)?.env).toMatchObject({ CODEX_HOME: isolated, CODEX_SQLITE_HOME: isolated })
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('retires a missing daemon session before resuming the same conversation', async () => {
     const first = await service.create('claude', [])
     daemon.reply = () => {}
