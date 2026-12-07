@@ -1,7 +1,5 @@
-import { compareConversations, conversationProject, type Conversation, type ConversationSort, type Task } from '@antumi/protocol'
+import { conversationProject, type Conversation, type Task } from '@antumi/protocol'
 import { folderName } from './labels'
-
-export type ConversationProject = { key: string; name: string; path: string | null; conversations: Conversation[] }
 
 type TaskProjects = Readonly<Record<string, Pick<Task, 'repos'>>>
 
@@ -11,21 +9,12 @@ export function conversationListProject(conversation: Conversation, tasks: TaskP
   return task?.repos[0]?.path ?? conversationProject(conversation)
 }
 
-export function conversationsByProject(conversations: readonly Conversation[], sort: ConversationSort, locale: string, tasks: TaskProjects): ConversationProject[] {
-  const sorted = [...conversations].sort((a, b) => compareConversations(a, b, sort, locale))
-  const groups = new Map<string, ConversationProject>()
-  const pinned: Conversation[] = []
-  for (const conversation of sorted) {
-    if (conversation.pinnedAt != null) {
-      pinned.push(conversation)
-      continue
-    }
-    const path = conversationListProject(conversation, tasks) ?? null
-    const key = path ? 'project:' + path : 'no-project'
-    const group = groups.get(key) ?? { key, name: path ? folderName(path) : '', path, conversations: [] }
-    group.conversations.push(conversation)
-    groups.set(key, group)
+// The projects a list can be narrowed to, by folder name, the full path parting the same names.
+export function listedProjects(conversations: readonly Conversation[], tasks: TaskProjects, locale: string): string[] {
+  const paths = new Set<string>()
+  for (const conversation of conversations) {
+    const path = conversationListProject(conversation, tasks)
+    if (path) paths.add(path)
   }
-  const projects = [...groups.values()].sort((a, b) => Number(a.path === null) - Number(b.path === null) || a.name.localeCompare(b.name, locale))
-  return pinned.length ? [{ key: 'pinned', name: '', path: null, conversations: pinned }, ...projects] : projects
+  return [...paths].sort((a, b) => folderName(a).localeCompare(folderName(b), locale) || a.localeCompare(b, locale))
 }

@@ -44,7 +44,7 @@ function HostButton() {
 // Room under a tab's last row for the needs-you bar floating over it.
 const BOTTOM_ROOM = NEEDS_YOU_HEIGHT + space.sm + space.lg
 
-export function TabScreen({ title, note, actions, children, onRefresh, onEndReached }: {
+export function TabScreen({ title, note, actions, children, onRefresh, onEndReached, onScroll, overlay }: {
   title: string
   // A short word at the right of the title, such as how many wait.
   note?: string
@@ -53,6 +53,9 @@ export function TabScreen({ title, note, actions, children, onRefresh, onEndReac
   children: ReactNode
   onRefresh?: () => Promise<void>
   onEndReached?: () => void
+  onScroll?: (offset: number) => void
+  // What floats over the bottom of the tab, outside the scroll (a capsule, the needs-you bar).
+  overlay?: ReactNode
 }) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
@@ -67,10 +70,11 @@ export function TabScreen({ title, note, actions, children, onRefresh, onEndReac
         <Text style={[type.pageTitle, styles.fill, { color: theme.text }]} numberOfLines={1}>{title}</Text>
         {note ? <Text style={[type.rowSub, styles.note, { color: theme.textMuted }]}>{note}</Text> : null}
       </View>
-      <ScrollBody onRefresh={onRefresh} onEndReached={onEndReached} bottom={BOTTOM_ROOM}>
+      <ScrollBody onRefresh={onRefresh} onEndReached={onEndReached} onScroll={onScroll} bottom={BOTTOM_ROOM}>
         <LinkBanner />
         {children}
       </ScrollBody>
+      {overlay}
     </View>
   )
 }

@@ -1,22 +1,21 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Alert, ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { useKeyboardState, useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller'
-import Animated, { useAnimatedStyle } from 'react-native-reanimated'
+import { useKeyboardState } from 'react-native-keyboard-controller'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useIsFocused } from '@react-navigation/native'
 import * as DocumentPicker from 'expo-document-picker'
 import { File as ExpoFile } from 'expo-file-system'
 import * as ImagePicker from 'expo-image-picker'
-import { ArrowUp, ChevronDown, MessageSquare, Plus, SlidersHorizontal, Square, Users, X } from 'lucide-react-native'
+import { ArrowUp, ChevronLeft, Clock, Ellipsis, MessageSquare, Plus, Square, Users, X, type LucideIcon } from 'lucide-react-native'
 import { MAX_ATTACHMENT_BYTES, MAX_CHAT_FILES, MAX_CHAT_IMAGES, agentQuestionCallIds, chatItemKey, formatTokens, isSubagent, type ChatContextUse, type ChatItem, type ChatOption, type Conversation } from '@antumi/protocol'
 import {
-  ApprovalDock, AssistantText, ChatFileCard, ChatImageView, ChatNotice, NoticeLine, ProjectRoots, QuestionDock, ReasoningLine, RequestLine, TodosCard, ToolGroup, TurnEnd, TurnHead, UsageLimitLine, UserMessage,
-  WorkingLine, type Tool
+  ApprovalDock, AssistantText, ChatFileCard, ChatImageView, ChatNotice, NoticeLine, ProjectRoots, QuestionDock, ReasoningLine, RequestLine, StagePill, TodosCard, ToolGroup, TurnEnd, UsageLimitLine, UserMessage,
+  type Tool
 } from '../components/chat'
 import { ComposerInput, expandSaved, useSavedCommands } from '../components/ComposerInput'
 import { CallerQuestionsDock, DelegationQuestions, HandedOutContext, TaskReviews, WaitersDock, useHandedOut } from '../components/handed-out'
 import { ChoiceList, Sheet } from '../components/sheet'
-import { EmptyState, IconButton, Muted, Screen, confirmTap, tap } from '../components/ui'
+import { Chip, EmptyState, KeyboardLift, Muted, Screen, confirmTap, tap } from '../components/ui'
 import { t } from '../i18n'
 import { ProviderChoice, useStartOptions } from '../components/pickers'
 import { switchProvider } from '../session'
@@ -27,7 +26,8 @@ import { withDeliveries } from '../chat-deliveries'
 import { composerBusy, turnRunning } from '../conversation-actions'
 import { openRequest } from '../open-request'
 import { showingConversation } from '../push'
-import { radius, space, type, useTheme } from '../theme'
+import { bars, radius, space, type, useTheme } from '../theme'
+import { composerAction, composerShape, draftEmpty } from '../composer-state'
 import { textWithoutUploadedFiles, uploadedFiles } from '../uploaded-files'
 import { handOffable } from './HandoffScreen'
 
@@ -64,7 +64,6 @@ type Row =
   | { key: string; kind: 'item'; item: ChatItem }
   // solo: a call shown on its own, never joined by the next (one that changed files, a subagent).
   | { key: string; kind: 'tools'; tools: Tool[]; solo: boolean }
-  | { key: string; kind: 'turn' }
   | { key: string; kind: 'working' }
 
 // The stage's own state item says which modes, models and efforts it offers now.
@@ -81,32 +80,53 @@ function latestState(items: readonly ChatItem[]): StateItem | null {
 function Subtitle({ place, context }: { place: string; context: ChatContextUse | null }) {
   const theme = useTheme()
   const ratio = context?.window ? Math.min(1, context.used / context.window) : null
-  const color = ratio === null || ratio < 0.6 ? theme.textMuted : ratio < 0.85 ? theme.waiting : theme.danger
+  const color = ratio === null || ratio < 0.6 ? theme.text3 : ratio < 0.85 ? theme.waiting : theme.danger
   return (
-    <Text style={[type.caption, { color: theme.textMuted }]} numberOfLines={1}>
+    <Text style={[type.meta, styles.centered, { color: theme.text3 }]} numberOfLines={1}>
       {place}
       {context ? <> · <Text style={{ color }}>{t('contextUse', { value: ratio === null ? formatTokens(context.used) : `${Math.round(ratio * 100)}%` })}</Text></> : null}
     </Text>
   )
 }
 
-// Chat items in reading order as rows: runs of tool calls become one, each turn opens with the
-// agent's name, and the working line closes it while the agent is at it.
+function BarButton({ icon: Icon, label, onPress, size = 20 }: { icon: LucideIcon; label: string; onPress: () => void; size?: number }) {
+  const theme = useTheme()
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => { tap(); onPress() }}
+      style={({ pressed }) => [styles.barButton, { backgroundColor: pressed ? theme.press : 'transparent' }]}>
+      <Icon size={size} color={theme.text} strokeWidth={1.9} />
+    </Pressable>
+  )
+}
+
+// Back, the title over where it runs, and the conversation's own actions; the sides kept as wide as
+// each other so the title stays centred.
+function ChatBar({ title, subtitle, actions }: { title: string; subtitle: ReactNode; actions: { icon: LucideIcon; label: string; onPress: () => void }[] }) {
+  const theme = useTheme()
+  const side = Math.max(1, actions.length) * BAR_BUTTON
+  return (
+    <View style={styles.bar}>
+      <View style={[styles.barSide, { width: side }]}><BarButton icon={ChevronLeft} size={24} label={t('back')} onPress={() => pop()} /></View>
+      <View style={styles.barTitle}>
+        <Text style={[styles.barTitleText, { color: theme.text }]} numberOfLines={1}>{title}</Text>
+        {subtitle}
+      </View>
+      <View style={[styles.barSide, styles.barRight, { width: side }]}>
+        {actions.map((action) => <BarButton key={action.label} {...action} />)}
+      </View>
+    </View>
+  )
+}
+
+const BAR_BUTTON = 44
+
+// Chat items in reading order as rows: runs of tool calls become one, and the stage pill closes the
+// turn while the agent is at it.
 function rowsOf(items: readonly ChatItem[], working: boolean, docked: ChatItem | null): Row[] {
   const rows: Row[] = []
-  let afterUser = true
   for (const item of items) {
     // The open request is answered in the dock; the stream keeps it once it is.
     if (item.kind === 'state' || item === docked) continue
-    if (item.kind === 'user') {
-      afterUser = true
-      rows.push({ key: chatItemKey(item), kind: 'item', item })
-      continue
-    }
-    if (afterUser) {
-      rows.push({ key: `turn:${chatItemKey(item)}`, kind: 'turn' })
-      afterUser = false
-    }
     const last = rows[rows.length - 1]
     if (item.kind === 'tool') {
       // A call with changes, a subagent or pictures stands alone, where nothing folds it away.
@@ -117,10 +137,7 @@ function rowsOf(items: readonly ChatItem[], working: boolean, docked: ChatItem |
     }
     rows.push({ key: chatItemKey(item), kind: 'item', item })
   }
-  if (working) {
-    if (afterUser) rows.push({ key: 'turn:working', kind: 'turn' })
-    rows.push({ key: 'working', kind: 'working' })
-  }
+  if (working) rows.push({ key: 'working', kind: 'working' })
   return rows
 }
 
@@ -160,30 +177,37 @@ function DeliveryMessage({ item, conversation }: { item: Extract<ChatItem, { kin
   )
 }
 
+// Messages waiting for the turn to end, in a slim card tucked against the composer's top edge.
 function QueuedMessages({ conversation, state, canInsert }: { conversation: Conversation; state: StateItem | null; canInsert: boolean }) {
   const theme = useTheme()
   const queue = state?.queue ?? []
   if (!queue.length) return null
+  const acts = canOperate() && !conversation.parentConversationId
   return (
-    <ScrollView style={styles.queue} contentContainerStyle={styles.queueContent} keyboardShouldPersistTaps="handled">
-      <Muted>{t('queuedMessages', { count: queue.length })}</Muted>
+    <ScrollView style={[styles.queue, { backgroundColor: theme.raised }]} contentContainerStyle={styles.queueContent} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
+      <View style={styles.queueHead}>
+        <Clock size={13} color={theme.textMuted} />
+        <Text style={[type.meta, { color: theme.textMuted }]}>{t('queuedTucked', { count: queue.length })}</Text>
+      </View>
       {queue.map((entry) => {
         const text = textWithoutUploadedFiles(entry.text, entry.references)
         const files = uploadedFiles(entry.references)
         return (
           <View key={entry.ref} style={styles.queueEntry}>
             <View style={styles.deliveryText}>
-              {text ? <Text style={[type.secondary, { color: theme.text }]} numberOfLines={3}>{text}</Text> : null}
+              {text ? <Text style={[type.rowSub, { color: theme.text }]} numberOfLines={2}>{text}</Text> : null}
               {entry.images.length || files.length ? <View style={styles.attachments}>
                 {entry.images.map((image) => <ChatImageView key={image.id} image={image} size={40} />)}
                 {files.map((file) => <ChatFileCard key={file.path} file={file} width={180} />)}
               </View> : null}
-              {entry.held ? <Muted>{t('queueHeld')}</Muted> : null}
+              {entry.held ? <Text style={[type.meta, { color: theme.textMuted }]}>{t('queueHeld')}</Text> : null}
             </View>
-            {canOperate() && !conversation.parentConversationId ? <>
-              {canInsert ? <Pressable accessibilityRole="button" onPress={() => void releaseQueued(conversation.id, entry.ref, true)}><Text style={[type.caption, { color: theme.accent }]}>{t('insertNow')}</Text></Pressable> : null}
-              {entry.held ? <Pressable accessibilityRole="button" onPress={() => void releaseQueued(conversation.id, entry.ref)}><Text style={[type.caption, { color: theme.accent }]}>{t('send')}</Text></Pressable> : null}
-              <IconButton icon={X} label={t('cancelQueued')} onPress={() => void cancelQueued(conversation.id, entry.ref)} />
+            {acts ? <>
+              {canInsert ? <Pressable accessibilityRole="button" hitSlop={8} onPress={() => void releaseQueued(conversation.id, entry.ref, true)}><Text style={[type.meta, styles.strong, { color: theme.accent }]}>{t('insertNow')}</Text></Pressable> : null}
+              {entry.held ? <Pressable accessibilityRole="button" hitSlop={8} onPress={() => void releaseQueued(conversation.id, entry.ref)}><Text style={[type.meta, styles.strong, { color: theme.accent }]}>{t('send')}</Text></Pressable> : null}
+              <Pressable accessibilityRole="button" accessibilityLabel={t('cancelQueued')} hitSlop={10} onPress={() => void cancelQueued(conversation.id, entry.ref)} style={styles.queueCancel}>
+                <X size={14} color={theme.textMuted} />
+              </Pressable>
             </> : null}
           </View>
         )
@@ -222,7 +246,9 @@ function OptionsSheet({ conversation, state, handoff, onClose }: { conversation:
   )
 }
 
-function Composer({ conversation, state, canInsert, onOptions }: { conversation: Conversation; state: StateItem | null; canInsert: boolean; onOptions: () => void }) {
+// Idle and empty, a one-line pill; in use, a box with the attachments, the field, and a row of the
+// stage's model, mode and effort with send (or stop while the turn runs and nothing is written).
+function Composer({ conversation, state, canInsert, onOptions, tucked }: { conversation: Conversation; state: StateItem | null; canInsert: boolean; onOptions: () => void; tucked: boolean }) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   // Over the keyboard, the navigation bar's inset is the keyboard's own.
@@ -233,13 +259,20 @@ function Composer({ conversation, state, canInsert, onOptions }: { conversation:
   const setText = (next: string) => setDraftText(conversation.id, next)
   const [uploading, setUploading] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [focused, setFocused] = useState(false)
   // Only the turn counts: an open delegation, or background work between two turns, leaves a message to start the next one.
   const running = composerBusy(conversation)
-  const empty = !text.trim() && images.length === 0 && files.length === 0
-  const canSend = !empty && !uploading
+  const draft = { text, images: images.length, files: files.length, uploading }
+  const pill = composerShape(draft, focused) === 'pill'
+  const stop = composerAction(draft, running) === 'stop'
+  const canSend = !draftEmpty(draft) && !uploading
   const picking = useRef(false)
   const modelLabel = state ? state.models.find((each) => each.id === state.model)?.label ?? state.model : null
-  const chip = [modelLabel, state?.permissionMode ? modeName(conversation.agent, state.permissionMode) : null].filter(Boolean).join(' · ')
+  const chips = state ? [
+    modelLabel ? { key: 'model', label: t('chipModel'), value: modelLabel } : null,
+    state.permissionMode ? { key: 'mode', label: t('chipMode'), value: modeName(conversation.agent, state.permissionMode) } : null,
+    state.effort ? { key: 'effort', label: t('chipEffort'), value: effortName(state.effort) } : null
+  ].filter((chip) => chip !== null) : []
   const pickImage = async () => {
     const computer = computerOf()
     if (!computer || picking.current) return
@@ -312,15 +345,35 @@ function Composer({ conversation, state, canInsert, onOptions }: { conversation:
     confirmTap()
     submitDraft(conversation.id, expandSaved(text, saved) ?? undefined, steer)
   }
+  const plus = (
+    <Pressable key="plus" accessibilityRole="button" accessibilityLabel={t(supportsFiles ? 'addAttachment' : 'addImage')} disabled={uploading} hitSlop={4}
+      onPress={() => { if (supportsFiles) { tap(); setAdding(true) } else void pickImage() }}
+      style={({ pressed }) => [styles.round, { opacity: uploading ? 0.5 : pressed ? 0.6 : 1 }]}>
+      <Plus size={20} color={theme.textMuted} strokeWidth={1.9} />
+    </Pressable>
+  )
+  const send = stop ? (
+    <Pressable key="send" accessibilityRole="button" accessibilityLabel={t('interrupt')} onPress={() => { confirmTap(); void interrupt(conversation.id) }}
+      style={({ pressed }) => [styles.round, { backgroundColor: theme.raised, opacity: pressed ? 0.7 : 1 }]}>
+      <Square size={12} color={theme.text} fill={theme.text} />
+    </Pressable>
+  ) : (
+    <Pressable key="send" accessibilityRole="button" accessibilityLabel={t(running ? 'queueMessage' : 'send')} accessibilityState={{ disabled: !canSend }} disabled={!canSend} onPress={() => submit()}
+      style={({ pressed }) => [styles.round, { backgroundColor: canSend ? theme.accent : theme.sunken, opacity: pressed ? 0.75 : 1 }]}>
+      <ArrowUp size={19} color={canSend ? theme.accentText : theme.text3} strokeWidth={2.4} />
+    </Pressable>
+  )
   return (
-    <View style={[styles.composerWrap, { paddingBottom: keyboardOpen ? space.sm : Math.max(insets.bottom, space.sm) }]}>
-      <View style={[styles.composer, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-        {images.length > 0 || files.length > 0 || uploading ? (
-          <View style={styles.attachments}>
+    <View style={[styles.composerWrap, tucked && styles.composerTucked, { paddingBottom: keyboardOpen ? space.sm : Math.max(insets.bottom, space.sm) }]}>
+      {/* Keys keep the field the same element as the pill grows into the box, so it keeps focus. */}
+      <View style={[pill ? styles.pill : styles.box, { backgroundColor: theme.composer, borderColor: pill ? theme.border : theme.borderStrong }]}>
+        {pill ? plus : null}
+        {!pill && (images.length > 0 || files.length > 0 || uploading) ? (
+          <View key="attachments" style={styles.attachments}>
             {images.map((image) => (
               <View key={image.id}>
                 <ChatImageView image={image} size={56} />
-                <Pressable accessibilityLabel={t('close')} onPress={() => setDraft(conversation.id, (draft) => ({ ...draft, images: draft.images.filter((each) => each.id !== image.id) }))} style={[styles.remove, { backgroundColor: theme.text }]}>
+                <Pressable accessibilityLabel={t('close')} hitSlop={6} onPress={() => setDraft(conversation.id, (draft) => ({ ...draft, images: draft.images.filter((each) => each.id !== image.id) }))} style={[styles.remove, { backgroundColor: theme.text }]}>
                   <X size={11} color={theme.bg} strokeWidth={3} />
                 </Pressable>
               </View>
@@ -328,7 +381,7 @@ function Composer({ conversation, state, canInsert, onOptions }: { conversation:
             {files.map((file) => (
               <View key={file.path}>
                 <ChatFileCard file={file} width={210} />
-                <Pressable accessibilityLabel={t('removeFile')} onPress={() => setDraft(conversation.id, (draft) => ({ ...draft, files: (draft.files ?? []).filter((each) => each.path !== file.path) }))} style={[styles.remove, { backgroundColor: theme.text }]}>
+                <Pressable accessibilityLabel={t('removeFile')} hitSlop={6} onPress={() => setDraft(conversation.id, (draft) => ({ ...draft, files: (draft.files ?? []).filter((each) => each.path !== file.path) }))} style={[styles.remove, { backgroundColor: theme.text }]}>
                   <X size={11} color={theme.bg} strokeWidth={3} />
                 </Pressable>
               </View>
@@ -336,40 +389,31 @@ function Composer({ conversation, state, canInsert, onOptions }: { conversation:
             {uploading ? <View style={[styles.uploading, { backgroundColor: theme.raised }]}><ActivityIndicator size="small" color={theme.textMuted} /></View> : null}
           </View>
         ) : null}
-        <ComposerInput id={conversation.id} agent={conversation.agent} projects={conversation.projectPaths} commands={state?.commands} saved={saved}
-          style={[type.body, styles.input, { color: theme.text }]}
-          placeholder={running ? t('queuePlaceholder') : t('messagePlaceholder')}
+        <ComposerInput key="input" id={conversation.id} agent={conversation.agent} projects={conversation.projectPaths} commands={state?.commands} saved={saved}
+          style={[type.body, pill ? styles.pillInput : styles.input, { color: theme.text }]}
+          placeholder={running ? t('queuePlaceholder') : t('replyPlaceholder')}
           placeholderTextColor={theme.text3}
           value={text}
           onChangeText={setText}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           multiline
         />
-        <View style={styles.composerBar}>
-          <Pressable accessibilityLabel={t(supportsFiles ? 'addAttachment' : 'addImage')} disabled={uploading} onPress={() => { if (supportsFiles) { tap(); setAdding(true) } else void pickImage() }} style={({ pressed }) => [styles.round, { backgroundColor: theme.raised, opacity: uploading ? 0.5 : pressed ? 0.7 : 1 }]}>
-            <Plus size={19} color={theme.text} />
-          </Pressable>
-          {state ? (
-            <Pressable onPress={onOptions} style={({ pressed }) => [styles.modelChip, { backgroundColor: theme.raised, opacity: pressed ? 0.7 : 1 }]}>
-              <SlidersHorizontal size={14} color={theme.textMuted} />
-              <Text style={[type.caption, styles.chipText, { color: theme.text }]} numberOfLines={1}>{chip || t('options')}</Text>
-              <ChevronDown size={14} color={theme.textMuted} />
-            </Pressable>
-          ) : null}
-          {canInsert && canSend ? (
-            <Pressable accessibilityRole="button" onPress={() => submit(true)} style={({ pressed }) => [styles.insert, { backgroundColor: theme.raised, opacity: pressed ? 0.7 : 1 }]}>
-              <Text style={[type.caption, { color: theme.accent }]}>{t('insertNow')}</Text>
-            </Pressable>
-          ) : null}
-          {running && empty ? (
-            <Pressable accessibilityLabel={t('interrupt')} onPress={() => { confirmTap(); void interrupt(conversation.id) }} style={({ pressed }) => [styles.send, { backgroundColor: theme.text, opacity: pressed ? 0.7 : 1 }]}>
-              <Square size={13} color={theme.bg} fill={theme.bg} />
-            </Pressable>
-          ) : (
-            <Pressable accessibilityRole="button" accessibilityLabel={t(running ? 'queueMessage' : 'send')} disabled={!canSend} onPress={() => submit()} style={({ pressed }) => [styles.send, { backgroundColor: canSend ? theme.accent : theme.sunken, opacity: pressed ? 0.75 : 1 }]}>
-              <ArrowUp size={19} color={canSend ? theme.accentText : theme.text3} strokeWidth={2.5} />
-            </Pressable>
-          )}
-        </View>
+        {pill ? null : (
+          <View key="actions" style={styles.actionRow}>
+            {plus}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.flex} contentContainerStyle={styles.chipRow}>
+              {chips.map((chip) => <Chip key={chip.key} small shrink={false} label={chip.label} value={chip.value} onPress={onOptions} />)}
+            </ScrollView>
+            {canInsert && canSend ? (
+              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => submit(true)} style={styles.insert}>
+                <Text style={[type.rowSub, styles.strong, { color: theme.accent }]}>{t('insertNow')}</Text>
+              </Pressable>
+            ) : null}
+            {send}
+          </View>
+        )}
+        {pill ? send : null}
       </View>
       {adding ? (
         <Sheet title={t('addAttachment')} onClose={() => setAdding(false)}>
@@ -381,15 +425,6 @@ function Composer({ conversation, state, canInsert, onOptions }: { conversation:
       ) : null}
     </View>
   )
-}
-
-// Padded by the keyboard's height as it is now, the chat reaching the window's bottom edge. The
-// library's KeyboardAvoidingView scales the height an opening set out with instead, so a keyboard
-// that grows a toolbar while it opens (WeChat's, on some phones) ends up over the composer.
-function KeyboardLift({ children }: { children: ReactNode }) {
-  const { height } = useReanimatedKeyboardAnimation()
-  const lift = useAnimatedStyle(() => ({ paddingBottom: Math.max(0, -height.value) }))
-  return <Animated.View style={[styles.flex, lift]}>{children}</Animated.View>
 }
 
 // Back the way the user came when that was the caller's chat, rather than stacking it again.
@@ -444,17 +479,21 @@ export function ChatScreen({ id }: { id: string }) {
   const canInsert = operate && status === 'online' && !caller && !conversation.squadRunId && state?.steerable === true &&
     (turn === 'running' || turn === 'awaiting') && !conversation.chat?.betweenTurns
   const handoff = canHandOff() && handOffable(conversation)
+  // Offered once it has handed something out, as its members are followed while the chat is open.
+  const delegations = delegationsSupported && !caller && !conversation.discussionId && !conversation.squadRunId && !conversation.helperOf && !conversation.routineId
+    && (handedOut.calls.length > 0 || Boolean(conversation.delegation?.open))
+  const optionsOffered = operate && !caller && Boolean(state || handoff)
+  const queued = (state?.queue.length ?? 0) > 0
   return (
     <Screen
       title={conversation.title || where(conversation)}
-      subtitle={<Subtitle place={where(conversation)} context={state?.context ?? conversation.context ?? null} />}
-      onBack={() => pop()}
       scroll={false}
-      actions={<>
-        {delegationsSupported && !caller && !conversation.discussionId && !conversation.squadRunId && !conversation.helperOf && !conversation.routineId
-          ? <IconButton icon={Users} label={t('delegations')} onPress={() => push({ name: 'delegations', id })} /> : null}
-        {operate && !caller && (state || handoff) ? <IconButton icon={SlidersHorizontal} label={t('options')} onPress={() => setOptions(true)} /> : null}
-      </>}
+      bar={<ChatBar title={conversation.title || where(conversation)}
+        subtitle={<Subtitle place={where(conversation)} context={state?.context ?? conversation.context ?? null} />}
+        actions={[
+          ...(delegations ? [{ icon: Users, label: t('delegations'), onPress: () => push({ name: 'delegations', id }) }] : []),
+          ...(optionsOffered ? [{ icon: Ellipsis, label: t('options'), onPress: () => setOptions(true) }] : [])
+        ]} />}
     >
       <ProjectRoots.Provider value={conversation.projectPaths}>
       <HandedOutContext.Provider value={handedOut}>
@@ -467,9 +506,8 @@ export function ChatScreen({ id }: { id: string }) {
           ListEmptyComponent={chat ? <View style={styles.flipped}><EmptyState icon={MessageSquare} title={t('noMessages')} /></View> : undefined}
           renderItem={({ item: row }) => (
             <View style={styles.rowGap}>
-              {row.kind === 'turn' ? <TurnHead agent={conversation.agent} />
-                : row.kind === 'tools' ? <ToolGroup tools={row.tools} />
-                : row.kind === 'working' ? <WorkingLine doing={conversation.chat?.doing?.title ?? null} />
+              {row.kind === 'tools' ? <ToolGroup tools={row.tools} />
+                : row.kind === 'working' ? <StagePill doing={conversation.chat?.doing?.title ?? null} startedAt={conversation.chat?.turnStartedAt ?? null} />
                 : <ItemView item={row.item} conversation={conversation} />}
             </View>
           )}
@@ -480,17 +518,17 @@ export function ChatScreen({ id }: { id: string }) {
             </View>
           ) : undefined}
         />
-        <QueuedMessages conversation={conversation} state={state} canInsert={canInsert} />
         <TaskReviews handedOut={handedOut} />
         <WaitersDock id={conversation.id} handedOut={handedOut} />
         <CallerQuestionsDock handedOut={handedOut} />
         {request && request.kind === 'approval' ? <ApprovalDock key={request.requestId} item={request} conversation={conversation} /> : null}
         {request && request.kind === 'question' ? <QuestionDock key={request.requestId} item={request} conversation={conversation} /> : null}
+        <QueuedMessages conversation={conversation} state={state} canInsert={canInsert} />
         {caller ? (
           <Pressable accessibilityRole="button" onPress={() => { tap(); openCaller(caller) }} style={[styles.viewOnly, { borderTopColor: theme.border }]}>
             <Text style={[type.secondary, styles.link, { color: theme.accent }]}>{t('backToCaller')}</Text>
           </Pressable>
-        ) : operate ? <Composer key={id} conversation={conversation} state={state} canInsert={canInsert} onOptions={() => setOptions(true)} /> : viewsOnly() ? (
+        ) : operate ? <Composer key={id} conversation={conversation} state={state} canInsert={canInsert} onOptions={() => setOptions(true)} tucked={queued} /> : viewsOnly() ? (
           <View style={[styles.viewOnly, { borderTopColor: theme.border }]}><Muted center>{t('viewOnly')}</Muted></View>
         ) : null}
       </KeyboardLift>
@@ -503,13 +541,23 @@ export function ChatScreen({ id }: { id: string }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  strong: { fontWeight: '600' },
+  centered: { textAlign: 'center' },
+  bar: { height: bars.nav, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, gap: space.xs },
+  barSide: { flexDirection: 'row', alignItems: 'center' },
+  barRight: { justifyContent: 'flex-end' },
+  barButton: { width: BAR_BUTTON, height: BAR_BUTTON, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  barTitle: { flex: 1, minWidth: 0, alignItems: 'center', paddingHorizontal: space.xs },
+  barTitleText: { fontSize: 15, lineHeight: 20, fontWeight: '600', textAlign: 'center' },
   delivery: { gap: space.xs },
   deliveryStatus: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space.sm },
   deliveryText: { flex: 1 },
   statusText: { flexShrink: 1 },
-  queue: { maxHeight: 180, flexGrow: 0 },
-  queueContent: { paddingHorizontal: space.lg, paddingVertical: space.sm, gap: space.sm },
-  queueEntry: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  queue: { maxHeight: 160, flexGrow: 0, marginHorizontal: 28, borderTopLeftRadius: 14, borderTopRightRadius: 14 },
+  queueContent: { paddingHorizontal: space.md, paddingTop: 7, paddingBottom: space.sm, gap: 6 },
+  queueHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  queueEntry: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  queueCancel: { padding: 2 },
   // Undoes the list's inversion, which on Android flips both axes (see VirtualizedList).
   flipped: { flex: 1, justifyContent: 'center', transform: Platform.OS === 'android' ? [{ scale: -1 }] : [{ scaleY: -1 }] },
   grow: { flexGrow: 1 },
@@ -517,18 +565,19 @@ const styles = StyleSheet.create({
   rowGap: { paddingVertical: 6 },
   top: { gap: space.sm, paddingBottom: space.md, alignItems: 'center' },
   older: { borderRadius: radius.pill, paddingHorizontal: space.lg, paddingVertical: space.sm },
-  composerWrap: { paddingHorizontal: space.md, paddingTop: space.xs },
-  composer: { borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.md, paddingTop: space.md, paddingBottom: space.sm, gap: space.sm },
+  composerWrap: { paddingHorizontal: space.md, paddingTop: 6 },
+  composerTucked: { paddingTop: 0 },
+  pill: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: 6, borderRadius: radius.floating, borderWidth: StyleSheet.hairlineWidth },
+  box: { borderRadius: radius.floating, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.md, paddingTop: 10, paddingBottom: space.sm, gap: space.sm },
   attachments: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   remove: { position: 'absolute', top: -5, right: -5, width: 20, height: 20, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   uploading: { width: 56, height: 56, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  pillInput: { flex: 1, maxHeight: 120, paddingHorizontal: 0, paddingVertical: space.sm },
   input: { maxHeight: 150, paddingHorizontal: space.xs, paddingVertical: 0 },
-  composerBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  actionRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginLeft: -6 },
+  chipRow: { gap: 6, alignItems: 'center' },
   round: { width: 36, height: 36, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  modelChip: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, borderRadius: radius.pill, paddingHorizontal: space.md },
-  chipText: { flexShrink: 1, fontWeight: '600' },
-  insert: { height: 36, justifyContent: 'center', borderRadius: radius.pill, paddingHorizontal: space.sm },
-  send: { width: 36, height: 36, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', marginLeft: 'auto' },
+  insert: { minHeight: 36, justifyContent: 'center', paddingHorizontal: space.xs },
   viewOnly: { borderTopWidth: StyleSheet.hairlineWidth, padding: space.lg },
   link: { textAlign: 'center', fontWeight: '600' }
 })

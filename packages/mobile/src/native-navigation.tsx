@@ -11,8 +11,7 @@ import { ComputersScreen } from './screens/ComputersScreen'
 import { DelegationsScreen } from './screens/DelegationsScreen'
 import { HandoffScreen } from './screens/HandoffScreen'
 import { HomeScreen } from './screens/HomeScreen'
-import { NewConversationScreen } from './screens/NewConversationScreen'
-import { NewTaskScreen } from './screens/NewTaskScreen'
+import { NewScreen } from './screens/NewScreen'
 import { PairScreen } from './screens/PairScreen'
 import { RoutineScreen } from './screens/RoutineScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
@@ -21,6 +20,8 @@ import { TaskScreen } from './screens/TaskScreen'
 type Props<K extends keyof RootParamList> = NativeStackScreenProps<RootParamList, K>
 
 const Stack = createNativeStackNavigator<RootParamList>()
+// Drawn over the screen below, which stays in view behind the sheet's backdrop.
+const SHEET = { presentation: 'transparentModal', animation: 'fade_from_bottom', contentStyle: { backgroundColor: 'transparent' } } as const
 const navigationRef = createNavigationContainerRef<RootParamList>()
 
 function PairRoute({ route }: Props<'pair'>) {
@@ -35,6 +36,9 @@ function AgentRoute({ route }: Props<'agent'>) { return <AgentScreen id={route.p
 function HandoffRoute({ route }: Props<'handoff'>) { return <HandoffScreen id={route.params.id} /> }
 function QuotaRoute({ route }: Props<'quota'>) { return <QuotaScreen target={route.params.target} /> }
 function TaskRoute({ route }: Props<'task'>) { return <TaskScreen id={route.params.id} /> }
+// Both new routes are the one sheet, opened on the kind its tab makes.
+function NewConversationRoute() { return <NewScreen initial="conversation" /> }
+function NewTaskRoute() { return <NewScreen initial="task" /> }
 
 function sync(): void {
   syncNativeRoutes(navigationRef.getState()?.routes.map((route) => ({ key: route.key, name: route.name, params: route.params as Record<string, unknown> | undefined })) ?? [])
@@ -74,10 +78,10 @@ export function NativeNavigator() {
         <Stack.Screen name="delegations" component={DelegationsRoute} />
         <Stack.Screen name="agent" component={AgentRoute} />
         <Stack.Screen name="handoff" component={HandoffRoute} />
-        <Stack.Screen name="new" component={NewConversationScreen} />
+        <Stack.Screen name="new" component={NewConversationRoute} options={SHEET} />
         <Stack.Screen name="quota" component={QuotaRoute} />
         <Stack.Screen name="task" component={TaskRoute} />
-        <Stack.Screen name="newTask" component={NewTaskScreen} />
+        <Stack.Screen name="newTask" component={NewTaskRoute} options={SHEET} />
         {/* Settings with no computer picked; a computer's are the 我的 tab. */}
         <Stack.Screen name="settings" component={SettingsScreen} />
       </Stack.Navigator>

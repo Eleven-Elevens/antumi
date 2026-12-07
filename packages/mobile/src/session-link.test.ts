@@ -80,13 +80,12 @@ vi.mock('./android-connection', () => ({
 }))
 vi.mock('@antumi/protocol/mobile', async (importOriginal) => ({ ...await importOriginal<typeof import('@antumi/protocol/mobile')>(), connectMobile: transport }))
 vi.mock('./storage', () => ({
-  DEFAULT_CONVERSATION_LIST: { view: 'status', sort: 'recent', folded: [] },
   phoneKey: vi.fn(async () => ({})), loadComputers: vi.fn(async () => []), loadSettings: vi.fn(async () => ({ lock: false, backgroundConnection: false, conversationAlerts: false })),
   readCache: vi.fn(async () => ({ conversations: [], chats: {} })), saveComputers: vi.fn(async () => {}), saveSettings: vi.fn(async () => {}),
   dropCache: vi.fn(), writeCache: vi.fn(async () => {})
 }))
 
-import { loadComputers, loadSettings, saveComputers, saveSettings } from './storage'
+import { loadComputers, loadSettings, saveComputers } from './storage'
 
 const computer = { key: base64Url.encode(new Uint8Array(32)), name: 'Computer', port: 8000, hosts: ['localhost'], bridges: [], deviceId: 'phone', access: 'view' as const, pairedAt: 1, lastOnlineAt: null }
 const pairingCode = encodePairingCode({ v: MOBILE_PROTOCOL_VERSION, ...computer, pairing: 'pair', psk: computer.key })
@@ -147,20 +146,6 @@ beforeEach(async () => {
 
 // A reconnect timer of one test's session must not fire in the next and take its queued links.
 afterEach(async () => { await session.disconnect() })
-
-it('keeps the phone project view and folded paths separate for each paired computer', async () => {
-  await session.boot()
-  session.useSession.setState({ current: computer.key })
-  await session.setConversationList({ view: 'project' })
-  await session.setConversationList({ sort: 'title', folded: ['project:/one/app'] })
-  session.useSession.setState({ current: otherKey })
-  await session.setConversationList({ view: 'status' })
-  expect(session.useSession.getState().settings.conversationLists).toEqual({
-    [computer.key]: { view: 'project', sort: 'title', folded: ['project:/one/app'] },
-    [otherKey]: { view: 'status', sort: 'recent', folded: [] }
-  })
-  expect(saveSettings).toHaveBeenLastCalledWith(session.useSession.getState().settings)
-})
 
 it('probes an open link on iOS when the app comes back', async () => {
   ;(Platform as { OS: string }).OS = 'ios'

@@ -60,7 +60,7 @@ import { reconcileDeliveries, type ChatDelivery } from './chat-deliveries'
 import { requestFailure as failure } from './request-failure'
 import { quotaProviders } from './quota-text'
 import { quotaNotices, conversationOnScreen, forgetPush, onPushChanged, pushOwnsAlert, stopPush, syncPush } from './push'
-import { dropCache, loadComputers, loadSettings, phoneKey, readCache, saveComputers, saveSettings, writeCache, type Computer, type ConversationListSettings, type Settings, DEFAULT_CONVERSATION_LIST } from './storage'
+import { dropCache, loadComputers, loadSettings, phoneKey, readCache, saveComputers, saveSettings, writeCache, type Computer, type Settings } from './storage'
 import { appendUploadedFiles, textWithoutUploadedFiles, uploadedFiles, type UploadedFile } from './uploaded-files'
 
 // The phone's one link to a computer at a time, and what it holds of it. After every connect it
@@ -429,14 +429,6 @@ export function openComputer(computerKey: string): boolean {
 
 export function unlock(): void {
   useSession.setState({ locked: false })
-}
-
-export async function setConversationList(change: Partial<ConversationListSettings>): Promise<void> {
-  const { current, settings } = useSession.getState()
-  if (!current) return
-  const lists = settings.conversationLists ?? {}
-  await updateSettings({ conversationLists: { ...lists, [current]: { ...DEFAULT_CONVERSATION_LIST, ...lists[current], ...change } } })
-    .catch(() => say(t('settingsSaveFailed')))
 }
 
 export async function setConversationAlerts(enabled: boolean): Promise<void> {
@@ -1545,6 +1537,11 @@ export async function archiveConversation(id: string): Promise<boolean> {
   return (await call('conversations.setArchived', { id, archived: true })) !== null
 }
 
+// Taking an archive back, as the list's undo does.
+export async function unarchiveConversation(id: string): Promise<boolean> {
+  return (await call('conversations.setArchived', { id, archived: false })) !== null
+}
+
 export async function deleteConversation(id: string): Promise<boolean> {
   return (await call('conversations.delete', { id })) !== null
 }
@@ -1585,8 +1582,10 @@ function keepTask(task: Task): void {
 }
 
 // A task in recent projects, the first its primary, for the computer's agent to plan or carry out once started.
-export async function createTask(options: { title: string; details: string; repos: readonly string[]; agent: AgentKind; modelProvider?: string | null; model?: string; effort?: string }): Promise<Task | null> {
-  const task = await call('tasks.create', { title: options.title, ...(options.details ? { details: options.details } : {}), repos: [...options.repos], agent: options.agent, launch: { modelProvider: options.modelProvider ?? null, model: options.model ?? null, effort: options.effort ?? null } })
+// permissionMode: the mode it runs in when started; left out, it plans first (task-start.ts).
+export async function createTask(options: { title: string; details: string; repos: readonly string[]; agent: AgentKind; modelProvider?: string | null; model?: string; effort?: string; permissionMode?: ChatPermissionMode }): Promise<Task | null> {
+  const launch = { modelProvider: options.modelProvider ?? null, model: options.model ?? null, effort: options.effort ?? null, ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}) }
+  const task = await call('tasks.create', { title: options.title, ...(options.details ? { details: options.details } : {}), repos: [...options.repos], agent: options.agent, launch })
   if (task) keepTask(task)
   return task
 }

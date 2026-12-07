@@ -4,7 +4,7 @@ import { Brain, Cpu, ShieldCheck } from 'lucide-react-native'
 import { startModes, agentDescriptor, providerEndpoint, type AgentKind, type ChatCatalog, type ChatPermissionMode } from '@antumi/protocol'
 import { AgentMark } from './agent-mark'
 import { ChoiceList, Sheet } from './sheet'
-import { Button, ListGroup, ListRow, Muted, SectionLabel, tap } from './ui'
+import { Button, Chip, ListGroup, ListRow, Muted, SectionLabel, tap } from './ui'
 import { requestFailure } from '../request-failure'
 import { t } from '../i18n'
 import { agentName, effortName, folderName, globalPermissionModeName, modeDescription, modeName } from '../labels'
@@ -184,7 +184,8 @@ export function useStartOptions(agent: AgentKind | null, from: { modelProvider?:
   }
 }
 
-export function ProviderChoice({ agent, value, onChange, disabled = false }: { agent: AgentKind; value: string | null; onChange(value: string | null): void; disabled?: boolean }) {
+// chip: as a chip in a row of them (the new sheet's) rather than a row of its own.
+export function ProviderChoice({ agent, value, onChange, disabled = false, chip = false }: { agent: AgentKind; value: string | null; onChange(value: string | null): void; disabled?: boolean; chip?: boolean }) {
   const [open, setOpen] = useState(false)
   const providers = useSession((state) => state.providers)
   const supported = useSession((state) => state.welcome?.features.includes('provider-selection-v2') ?? false)
@@ -192,7 +193,8 @@ export function ProviderChoice({ agent, value, onChange, disabled = false }: { a
   const choices = providers.filter((provider) => provider.hasKey && providerEndpoint(provider, agent))
   const name = value ? choices.find((provider) => provider.id === value)?.name ?? t('providerUnavailable') : t('ownConfiguration')
   return <>
-    <ListGroup><ListRow title={t('provider')} subtitle={name} {...(!disabled ? { onPress: () => setOpen(true) } : {})} /></ListGroup>
+    {chip ? <Chip label={t('provider')} value={name} disabled={disabled} onPress={() => setOpen(true)} />
+      : <ListGroup><ListRow title={t('provider')} subtitle={name} {...(!disabled ? { onPress: () => setOpen(true) } : {})} /></ListGroup>}
     {open && <Sheet title={t('provider')} onClose={() => setOpen(false)}>
       <ChoiceList choices={[{ value: '', label: t('ownConfiguration') }, ...choices.map((provider) => ({ value: provider.id, label: provider.name }))]} current={value ?? ''}
         onPick={(picked) => { onChange(picked || null); setOpen(false) }} />
@@ -201,23 +203,48 @@ export function ProviderChoice({ agent, value, onChange, disabled = false }: { a
   </>
 }
 
-type StartOptions = NonNullable<ReturnType<typeof useStartOptions>>
+export type StartOptions = NonNullable<ReturnType<typeof useStartOptions>>
+export type StartOptionKind = 'mode' | 'model' | 'effort'
+
+// What the picked mode means, and a warning when the default one could not be had or it lets the
+// agent do anything.
+export function startModeNote(agent: AgentKind, options: StartOptions): { text: string | null; tone: 'waiting' | 'danger' | 'muted' } {
+  const description = modeDescription(agent, options.mode)
+  const text = options.defaultModeFallback
+    ? t(description ? 'defaultPermissionFallbackWithDescription' : 'defaultPermissionFallback', {
+        requested: globalPermissionModeName(options.defaultModeFallback),
+        agent: agentName(agent),
+        actual: modeName(agent, options.mode),
+        description: description ?? ''
+      })
+    : description
+  return { text, tone: options.defaultModeFallback ? 'waiting' : options.mode === 'bypass' ? 'danger' : 'muted' }
+}
+
+// The choices for one of the start options, in a sheet. modes: those offered, when fewer than the agent's.
+export function StartOptionSheet({ agent, options, picking, onClose, modes = options.modes }: { agent: AgentKind; options: StartOptions; picking: StartOptionKind; onClose: () => void; modes?: readonly ChatPermissionMode[] }) {
+  return (
+    <Sheet title={t(picking === 'mode' ? 'permissionMode' : picking)} onClose={onClose}>
+      {picking === 'mode' ? (
+        <ChoiceList choices={modes.map((mode) => ({ value: mode, label: modeName(agent, mode), detail: modeDescription(agent, mode) }))} current={options.mode} detailLines={3}
+          onPick={(mode) => { pickMode(modes, mode, options.pickMode); onClose() }} />
+      ) : picking === 'model' ? (
+        <ChoiceList choices={options.models.map((each) => ({ value: each.id, label: each.label, detail: each.description }))} current={options.model?.id ?? null}
+          onPick={(id) => { options.pickModel(id); onClose() }} />
+      ) : (
+        <ChoiceList choices={options.efforts.map((effort) => ({ value: effort, label: effortName(effort) }))} current={options.effort}
+          onPick={(effort) => { options.pickEffort(effort); onClose() }} />
+      )}
+    </Sheet>
+  )
+}
 
 // The mode, model and effort an agent starts in, each row opening its choices in a sheet.
 export function StartOptionsGroup({ agent, options }: { agent: AgentKind; options: StartOptions }) {
   const theme = useTheme()
-  const [picking, setPicking] = useState<'mode' | 'model' | 'effort' | null>(null)
+  const [picking, setPicking] = useState<StartOptionKind | null>(null)
   const value = (label: string, color = theme.textMuted) => <Text style={[type.secondary, styles.value, { color }]} numberOfLines={1}>{label}</Text>
-  const currentModeDescription = modeDescription(agent, options.mode)
-  const modeNote = options.defaultModeFallback
-    ? t(currentModeDescription ? 'defaultPermissionFallbackWithDescription' : 'defaultPermissionFallback', {
-        requested: globalPermissionModeName(options.defaultModeFallback),
-        agent: agentName(agent),
-        actual: modeName(agent, options.mode),
-        description: currentModeDescription ?? ''
-      })
-    : currentModeDescription
-  const modeTone = options.defaultModeFallback ? 'waiting' : options.mode === 'bypass' ? 'danger' : 'muted'
+  const note = startModeNote(agent, options)
   return (
     <>
       <ProviderChoice agent={agent} value={options.modelProvider} onChange={options.pickProvider} />
@@ -225,8 +252,8 @@ export function StartOptionsGroup({ agent, options }: { agent: AgentKind; option
         <ListRow
           leading={<ShieldCheck size={20} color={options.mode === 'bypass' ? theme.danger : theme.textMuted} strokeWidth={1.8} />}
           title={t('permissionMode')}
-          subtitle={modeNote}
-          subtitleTone={modeTone}
+          subtitle={note.text}
+          subtitleTone={note.tone}
           subtitleLines={3}
           trailing={value(modeName(agent, options.mode), options.mode === 'bypass' ? theme.danger : theme.textMuted)}
           onPress={() => setPicking('mode')}
@@ -239,20 +266,7 @@ export function StartOptionsGroup({ agent, options }: { agent: AgentKind; option
           <ListRow leading={<Brain size={20} color={theme.textMuted} strokeWidth={1.8} />} title={t('effort')} trailing={value(options.effort ? effortName(options.effort) : t('agentDefault'))} onPress={() => setPicking('effort')} />
         ) : null}
       </ListGroup>
-      {picking ? (
-        <Sheet title={t(picking === 'mode' ? 'permissionMode' : picking)} onClose={() => setPicking(null)}>
-          {picking === 'mode' ? (
-            <ChoiceList choices={options.modes.map((mode) => ({ value: mode, label: modeName(agent, mode), detail: modeDescription(agent, mode) }))} current={options.mode} detailLines={3}
-              onPick={(mode) => { pickMode(options.modes, mode, options.pickMode); setPicking(null) }} />
-          ) : picking === 'model' ? (
-            <ChoiceList choices={options.models.map((each) => ({ value: each.id, label: each.label, detail: each.description }))} current={options.model?.id ?? null}
-              onPick={(id) => { options.pickModel(id); setPicking(null) }} />
-          ) : (
-            <ChoiceList choices={options.efforts.map((effort) => ({ value: effort, label: effortName(effort) }))} current={options.effort}
-              onPick={(effort) => { options.pickEffort(effort); setPicking(null) }} />
-          )}
-        </Sheet>
-      ) : null}
+      {picking ? <StartOptionSheet agent={agent} options={options} picking={picking} onClose={() => setPicking(null)} /> : null}
     </>
   )
 }

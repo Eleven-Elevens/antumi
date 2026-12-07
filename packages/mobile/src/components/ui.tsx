@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, isValidElement, useContext, useEffect, useState, type ReactNode } from 'react'
 import { ActivityIndicator, Image, Linking, Platform, Pressable, RefreshControl, StyleSheet, Text, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from 'react-native'
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
+import { KeyboardAwareScrollView, useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller'
+import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as Haptics from 'expo-haptics'
 import { ChevronDown, ChevronLeft, ChevronRight, CloudOff, type LucideIcon } from 'lucide-react-native'
@@ -36,27 +37,71 @@ export function IconButton({ icon: Icon, label, onPress, disabled = false }: { i
   )
 }
 
-// A small rounded control inside a composer: what something is set to, tapped to change or toggle it.
-// shrink: gives up width to its neighbours when the row is tight, cutting its label short.
-export function Chip({ icon: Icon, label, onPress, active = false, chevron = false, shrink = true }: { icon: LucideIcon; label: string; onPress: () => void; active?: boolean; chevron?: boolean; shrink?: boolean }) {
+// A small rounded control naming what something is set to, tapped to change or toggle it: an
+// optional quiet key ("模型") before its value. shrink: gives up width to its neighbours when the row
+// is tight, cutting its value short. small: the composer's denser size.
+export function Chip({ icon: Icon, leading, label, value, onPress, active = false, chevron = false, shrink = true, small = false, disabled = false, trailing }: {
+  icon?: LucideIcon
+  leading?: ReactNode
+  label?: string
+  value: string
+  onPress: () => void
+  active?: boolean
+  chevron?: boolean
+  shrink?: boolean
+  small?: boolean
+  disabled?: boolean
+  trailing?: ReactNode
+}) {
   const theme = useTheme()
   const color = active ? theme.primaryText : theme.text
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: active }}
+      accessibilityLabel={label ? `${label} ${value}` : value}
+      accessibilityState={{ selected: active, disabled }}
+      disabled={disabled}
+      hitSlop={small ? 8 : 6}
       onPress={() => {
         tap()
         onPress()
       }}
-      style={({ pressed }) => [styles.chip, !shrink && styles.chipFixed, { backgroundColor: active ? theme.primary : theme.raised, opacity: pressed ? 0.7 : 1 }]}
+      style={({ pressed }) => [styles.chip, small && styles.chipSmall, !shrink && styles.chipFixed, { backgroundColor: active ? theme.primary : theme.raised, opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }]}
     >
-      <Icon size={16} color={active ? color : theme.textMuted} strokeWidth={1.9} />
-      <Text style={[type.caption, styles.chipText, { color }]} numberOfLines={1}>{label}</Text>
+      {Icon ? <Icon size={small ? 13 : 14} color={active ? color : theme.textMuted} strokeWidth={1.9} /> : leading}
+      <Text style={[small ? type.meta : type.caption, styles.chipText, { color }]} numberOfLines={1}>
+        {label ? <Text style={{ color: active ? color : theme.text3 }}>{label} </Text> : null}
+        {value}
+      </Text>
+      {trailing}
       {chevron ? <ChevronDown size={14} color={active ? color : theme.textMuted} /> : null}
     </Pressable>
   )
+}
+
+// Two or three choices side by side, the picked one raised.
+export function Segmented<T extends string>({ choices, value, onChange, wide = false }: { choices: readonly { value: T; label: string }[]; value: T; onChange: (value: T) => void; wide?: boolean }) {
+  const theme = useTheme()
+  return (
+    <View accessibilityRole="tablist" style={[styles.segmented, wide && styles.segmentedWide, { backgroundColor: theme.raised }]}>
+      {choices.map((choice) => {
+        const selected = choice.value === value
+        return (
+          <Pressable key={choice.value} accessibilityRole="tab" accessibilityState={{ selected }} hitSlop={4}
+            onPress={() => { if (!selected) { tap(); onChange(choice.value) } }}
+            style={[styles.segment, wide && styles.fill, selected && { backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth }]}>
+            <Text style={[type.caption, { color: selected ? theme.text : theme.textMuted, fontWeight: selected ? '600' : '400' }]} numberOfLines={1}>{choice.label}</Text>
+          </Pressable>
+        )
+      })}
+    </View>
+  )
+}
+
+// An agent's mark on a small tile, ahead of its name in a meta line.
+export function AgentTile({ agent }: { agent: AgentKind }) {
+  const theme = useTheme()
+  return <View style={[styles.agentTile, { backgroundColor: theme.raised }]}><AgentMark agent={agent} size={9} color={theme.textMuted} /></View>
 }
 
 type ScreenProps = {
@@ -74,13 +119,15 @@ type ScreenProps = {
   onEndReached?: () => void
   // false for a screen about the app rather than the computer, which its link says nothing to.
   linkBanner?: boolean
+  // A bar of the screen's own in place of back, title and actions (the chat's).
+  bar?: ReactNode
 }
 
 // A pushed screen: a 52pt bar with back, its title and actions, over the content.
-export function Screen({ title, subtitle, large = false, onBack, actions, children, scroll = true, onRefresh, onEndReached, linkBanner = true }: ScreenProps) {
+export function Screen({ title, subtitle, large = false, onBack, actions, children, scroll = true, onRefresh, onEndReached, linkBanner = true, bar }: ScreenProps) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
-  const header = (
+  const header = bar ? <View style={{ marginTop: insets.top }}>{bar}</View> : (
     <View style={[styles.bar, { marginTop: insets.top }]}>
       {onBack ? <IconButton icon={ChevronLeft} label={t('back')} onPress={onBack} /> : null}
       <View style={styles.barTitle}>
@@ -121,8 +168,8 @@ export function Screen({ title, subtitle, large = false, onBack, actions, childr
 }
 
 // The scrolling body of a screen or a tab: pull to refresh, more rows near the end, and room under
-// the last row (bottom) for whatever floats over it.
-export function ScrollBody({ children, onRefresh, onEndReached, bottom }: { children: ReactNode; onRefresh?: () => Promise<void>; onEndReached?: () => void; bottom: number }) {
+// the last row (bottom) for whatever floats over it. onScroll: how far it is scrolled.
+export function ScrollBody({ children, onRefresh, onEndReached, onScroll, bottom }: { children: ReactNode; onRefresh?: () => Promise<void>; onEndReached?: () => void; onScroll?: (offset: number) => void; bottom: number }) {
   const theme = useTheme()
   const [refreshing, setRefreshing] = useState(false)
   const refresh = onRefresh ? async () => {
@@ -133,10 +180,11 @@ export function ScrollBody({ children, onRefresh, onEndReached, bottom }: { chil
     <KeyboardAwareScrollView
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={[styles.body, { paddingBottom: bottom }]}
-      onScroll={onEndReached ? ({ nativeEvent: { layoutMeasurement, contentOffset, contentSize } }) => {
-        if (layoutMeasurement.height + contentOffset.y >= contentSize.height - END_REACHED) onEndReached()
+      onScroll={onEndReached || onScroll ? ({ nativeEvent: { layoutMeasurement, contentOffset, contentSize } }) => {
+        onScroll?.(contentOffset.y)
+        if (onEndReached && layoutMeasurement.height + contentOffset.y >= contentSize.height - END_REACHED) onEndReached()
       } : undefined}
-      scrollEventThrottle={onEndReached ? 100 : undefined}
+      scrollEventThrottle={onEndReached || onScroll ? 100 : undefined}
       refreshControl={refresh ? <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={theme.textMuted} colors={[theme.text]} /> : undefined}
     >
       {children}
@@ -198,7 +246,8 @@ export function ListGroup({ children, title, count, footer }: { children: ReactN
     <View style={styles.group}>
       {title ? <SectionLabel title={title} count={count} /> : null}
       <View style={[styles.groupCard, { backgroundColor: theme.surface }]}>
-        {rows.map((row, index) => <RowIndex.Provider key={index} value={index}>{row}</RowIndex.Provider>)}
+        {/* A row's own key keeps its state with it when the rows reorder. */}
+        {rows.map((row, index) => <RowIndex.Provider key={isValidElement(row) && row.key !== null ? row.key : index} value={index}>{row}</RowIndex.Provider>)}
       </View>
       {footer ? <Text style={[type.meta, styles.groupFooter, { color: theme.text3 }]}>{footer}</Text> : null}
     </View>
@@ -366,6 +415,32 @@ export function NoticeToast({ bottom }: { bottom: number }) {
   )
 }
 
+// A capsule saying what was just done, with one way to take it back; gone after a few seconds.
+export function ActionToast({ text, action, onAction, onDone, bottom }: { text: string; action: string; onAction: () => void; onDone: () => void; bottom: number }) {
+  const theme = useTheme()
+  useEffect(() => {
+    const timer = setTimeout(onDone, 5_000)
+    return () => clearTimeout(timer)
+  }, [onDone])
+  return (
+    <View style={[styles.actionToast, { backgroundColor: theme.primary, bottom }]} accessibilityLiveRegion="polite">
+      <Text style={[type.rowSub, styles.fill, { color: theme.primaryText }]} numberOfLines={1}>{text}</Text>
+      <Pressable accessibilityRole="button" hitSlop={8} onPress={() => { tap(); onAction() }} style={[styles.toastAction, { borderLeftColor: theme.primaryText }]}>
+        <Text style={[type.rowSub, styles.toastActionText, { color: theme.primaryText }]}>{action}</Text>
+      </Pressable>
+    </View>
+  )
+}
+
+// Padded by the keyboard's height as it is now, the content reaching the window's bottom edge. The
+// library's KeyboardAvoidingView scales the height an opening set out with instead, so a keyboard
+// that grows a toolbar while it opens (WeChat's, on some phones) ends up over what sits at the bottom.
+export function KeyboardLift({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const { height } = useReanimatedKeyboardAnimation()
+  const lift = useAnimatedStyle(() => ({ paddingBottom: Math.max(0, -height.value) }))
+  return <Animated.View style={[styles.fill, style, lift]}>{children}</Animated.View>
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   fill: { flex: 1 },
@@ -377,8 +452,13 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: space.inset, paddingTop: space.sm, gap: space.lg },
   iconButton: { width: 36, height: 36, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   chip: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, borderRadius: radius.pill, paddingHorizontal: 11 },
+  chipSmall: { height: 28, paddingHorizontal: 10, gap: 4 },
   chipFixed: { flexShrink: 0 },
   chipText: { flexShrink: 1, fontWeight: '500' },
+  segmented: { flexDirection: 'row', alignSelf: 'flex-start', height: 34, padding: 2, borderRadius: radius.tile },
+  segmentedWide: { alignSelf: 'stretch', height: 38 },
+  segment: { minWidth: 56, paddingHorizontal: 14, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  agentTile: { width: 14, height: 14, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
   button: { minHeight: 44, paddingHorizontal: space.lg, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 },
   buttonWide: { alignSelf: 'stretch' },
   buttonText: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
@@ -403,5 +483,8 @@ const styles = StyleSheet.create({
   bannerHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   bannerTitle: { flex: 1, fontWeight: '600' },
   bannerButton: { alignSelf: 'flex-start', minHeight: 36 },
-  toast: { position: 'absolute', left: space.inset, right: space.inset, paddingVertical: space.sm + 2, paddingHorizontal: space.lg, borderRadius: radius.pill, alignItems: 'center' }
+  toast: { position: 'absolute', left: space.inset, right: space.inset, paddingVertical: space.sm + 2, paddingHorizontal: space.lg, borderRadius: radius.pill, alignItems: 'center' },
+  actionToast: { position: 'absolute', left: space.inset, right: space.inset, minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: space.lg, paddingRight: space.xs, borderRadius: radius.pill },
+  toastAction: { borderLeftWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.md, minHeight: 32, justifyContent: 'center' },
+  toastActionText: { fontWeight: '600' }
 })
