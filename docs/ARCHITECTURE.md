@@ -949,6 +949,8 @@ Codex 隔离阶段的 `CODEX_HOME` 和 `CODEX_SQLITE_HOME` 都在 `<ANTUMI_HOME>
 - Hermes Agent 使用独立的 `HERMES_HOME`，沿用常用配置与 `.env`。文件 OAuth 凭据属于各自的 profile，可在 `HERMES_HOME=<ANTUMI_HOME>/agent-homes/hermes hermes` 中单独登录。
 - MiniMax Code 使用独立的 `MINIMAX_DATA_DIR`，沿用原生配置和 `auth/` 凭据目录。
 - Kiro CLI V3 使用独立的 `KIRO_HOME`，首次带入 CLI 和 MCP 设置。隔离和续聊使用同一个目录，登录由 Kiro 处理。
+- CodeBuddy 与 WorkBuddy 共用同一套做法：按账号独立的 `CODEBUDDY_CONFIG_DIR`，复制设置，链接技能与插件，`projects/` 留在 Antumi 目录。登录在机器级数据目录或账号的环境变量里，不受影响。
+- Qoder 国际版和国内版分别使用按账号独立的 `QODER_CONFIG_DIR` / `QODERCN_CONFIG_DIR`。`.auth/` 链接回账号目录，刷新后的凭据仍归原账号；复制设置，链接技能、插件和规则，`projects/` 独立。
 
 ### 本地 CLI 代理
 

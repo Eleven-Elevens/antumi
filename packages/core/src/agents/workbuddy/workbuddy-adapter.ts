@@ -1,6 +1,5 @@
 import os from 'node:os'
 import path from 'node:path'
-import { stat, symlink } from 'node:fs/promises'
 import type { AgentCliInstallation, ChatCatalog } from '@antumi/protocol'
 import type { AccountSupport, AgentAdapter } from '../agent-adapter'
 import { AcpDriver } from '../acp/acp-driver'
@@ -10,8 +9,7 @@ import { requireCodebuddy } from '../codebuddy/codebuddy-cli'
 import { codebuddyAccounts } from '../codebuddy/codebuddy-account'
 import { codebuddyHome } from '../codebuddy/codebuddy-transcripts'
 import { Rejection } from '../../rejection'
-import { privateDir } from '../../stage-launch'
-import { copyHistorySettings, prepareIsolatedHistoryHome } from '../isolated-history'
+import { prepareCodebuddyHistory } from '../codebuddy/codebuddy-history'
 import { prepareWorkbuddyHome } from './workbuddy-account-home'
 import { workbuddyHomes, workbuddyTranscripts } from './workbuddy-transcripts'
 import { workbuddyDialect } from './workbuddy-dialect'
@@ -20,21 +18,7 @@ import { renewalDue, sessionEnded } from './workbuddy-signin'
 
 async function workbuddyHistoryEnv(sessionsRoot: string, account?: { id: string; env?: Record<string, string> }): Promise<Record<string, string>> {
   if (!account?.env) throw new Rejection('account-missing', '请先为 WorkBuddy 选择账号')
-  const root = await prepareIsolatedHistoryHome(sessionsRoot, 'workbuddy')
-  const home = path.join(root, account.id)
-  const source = account.env.CODEBUDDY_CONFIG_DIR ?? codebuddyHome()
-  await privateDir(home)
-  await privateDir(path.join(home, 'projects'))
-  await copyHistorySettings(source, home, ['settings.json', 'CODEBUDDY.md', '.mcp.json', 'models.json'])
-  for (const name of ['skills', 'agents', 'commands', 'plugins']) {
-    const directory = path.resolve(source, name)
-    if ((await stat(directory).catch(() => undefined))?.isDirectory()) {
-      await symlink(directory, path.join(home, name), 'junction').catch((error: unknown) => {
-        if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error
-      })
-    }
-  }
-  return { CODEBUDDY_CONFIG_DIR: home }
+  return prepareCodebuddyHistory(sessionsRoot, 'workbuddy', account.env.CODEBUDDY_CONFIG_DIR ?? codebuddyHome(), account.id)
 }
 
 // Session creation lists its models, each with the credits it costs, without sending anything to the model.

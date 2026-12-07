@@ -6,7 +6,7 @@
 
 ### 新功能
 
-- 设置 → 会话 → 隔离会话可按 Agent 让新会话不出现在原生客户端，支持 Codex、Kimi Code、DeepSeek Harness、OpenCode、WorkBuddy、Pi、omp、Gemini CLI、Hermes Agent、MiniMax Code 和 Kiro CLI。
+- 设置 → 会话 → 隔离会话可按 Agent 让新会话不出现在原生客户端，支持 Codex、Kimi Code、DeepSeek Harness、OpenCode、WorkBuddy、Pi、omp、Gemini CLI、Hermes Agent、MiniMax Code、Kiro CLI、CodeBuddy 和 Qoder。
 - 「我的智能体」支持永久删除已归档的智能体，释放名称并保留聊天和任务记录。
 - 手机 App 可以从源码构建 iOS 版，用 Xcode 装到自己的 iPhone 上，Releases 不提供安装包（感谢 @singleton-altman 贡献）。
 - 「设置 → 编码规则」支持跨 Agent 统一管理与多格式导入全局/项目编码规范（默认关闭），新建会话可按条勾选，并在会话页与检查器查看生效状态（感谢 @123ewk 贡献）。
