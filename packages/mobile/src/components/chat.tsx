@@ -652,7 +652,6 @@ export function TurnEnd({ item, agent }: { item: Extract<ChatItem, { kind: 'turn
   const showMetrics = shouldShowTurnPerformance(item, capability)
   const requests = showMetrics ? turnRequestLines(item, capability) : []
   const expandable = requests.length > 1
-  const count = expandable ? t('turnRequestsCount', { count: requests.length }) : null
   const completed = item.state === 'completed'
   const muted = [type.caption, { color: theme.text3 }]
   return (
@@ -661,7 +660,7 @@ export function TurnEnd({ item, agent }: { item: Extract<ChatItem, { kind: 'turn
       {completed || showMetrics ? (
         <Pressable
           accessible
-          accessibilityLabel={[completed ? turnText(item) : null, showMetrics ? turnPerformanceText(item, capability) : null, count].filter(Boolean).join(' · ')}
+          accessibilityLabel={[completed ? turnText(item) : null, showMetrics ? turnPerformanceText(item, capability) : null].filter(Boolean).join(' · ')}
           accessibilityRole={expandable ? 'button' : undefined}
           accessibilityState={expandable ? { expanded: open } : undefined}
           disabled={!expandable}
@@ -677,7 +676,6 @@ export function TurnEnd({ item, agent }: { item: Extract<ChatItem, { kind: 'turn
               <Text style={muted}>{value}</Text>
             </Fragment>
           )) : null}
-          {count ? <Text style={muted}>· {count}</Text> : null}
           {expandable ? (open ? <ChevronDown size={14} color={theme.text3} /> : <ChevronRight size={14} color={theme.text3} />) : null}
         </Pressable>
       ) : null}
