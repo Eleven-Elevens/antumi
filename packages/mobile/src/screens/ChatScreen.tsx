@@ -5,7 +5,7 @@ import { useIsFocused } from '@react-navigation/native'
 import * as DocumentPicker from 'expo-document-picker'
 import { File as ExpoFile } from 'expo-file-system'
 import * as ImagePicker from 'expo-image-picker'
-import { ArrowUp, ChevronLeft, Clock, Ellipsis, MessageSquare, Plus, Square, Users, X, type LucideIcon } from 'lucide-react-native'
+import { ArrowUp, ChevronLeft, Clock, MessageSquare, Plus, SlidersHorizontal, Square, Users, X, type LucideIcon } from 'lucide-react-native'
 import { MAX_ATTACHMENT_BYTES, MAX_CHAT_FILES, MAX_CHAT_IMAGES, agentQuestionCallIds, chatItemKey, formatTokens, isSubagent, type ChatContextUse, type ChatItem, type ChatOption, type Conversation } from '@antumi/protocol'
 import {
   ApprovalDock, AssistantText, approvalTool, ChatFileCard, ChatImageView, ChatNotice, NoticeLine, ProjectRoots, QuestionDock, ReasoningLine, RequestLine, StagePill, StepsCard, ToolGroup, TurnEnd, UsageLimitLine, UserMessage,
@@ -28,7 +28,7 @@ import { memberModeSwitchable, offeredPermissionModes, optionLocks } from '../co
 import { openRequest } from '../open-request'
 import { showingConversation } from '../push'
 import { bars, radius, space, type, useTheme } from '../theme'
-import { composerAction, composerShape, draftEmpty } from '../composer-state'
+import { composerAction, composerShape, draftEmpty, optionsEntry } from '../composer-state'
 import { textWithoutUploadedFiles, uploadedFiles } from '../uploaded-files'
 import { handOffable } from './HandoffScreen'
 
@@ -303,7 +303,8 @@ function OptionsSheet({ conversation, state, handoff, onClose }: { conversation:
 
 // Idle and empty, a one-line pill; in use, a box with the attachments, the field, and a row of the
 // stage's model, mode and effort with send (or stop while the turn runs and nothing is written).
-function Composer({ conversation, state, canInsert, onOptions, tucked }: { conversation: Conversation; state: StateItem | null; canInsert: boolean; onOptions: () => void; tucked: boolean }) {
+// onOptions: where the chat has an options sheet, which the composer is the only way to.
+function Composer({ conversation, state, canInsert, onOptions, tucked }: { conversation: Conversation; state: StateItem | null; canInsert: boolean; onOptions?: () => void; tucked: boolean }) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const keyboardOpen = useKeyboardCovers()
@@ -317,7 +318,8 @@ function Composer({ conversation, state, canInsert, onOptions, tucked }: { conve
   // Only the turn counts: an open delegation, or background work between two turns, leaves a message to start the next one.
   const running = composerBusy(conversation)
   const draft = { text, images: images.length, files: files.length, uploading }
-  const pill = composerShape(draft, focused) === 'pill'
+  const shape = composerShape(draft, focused)
+  const pill = shape === 'pill'
   const stop = composerAction(draft, running) === 'stop'
   const canSend = !draftEmpty(draft) && !uploading
   const picking = useRef(false)
@@ -337,6 +339,7 @@ function Composer({ conversation, state, canInsert, onOptions, tucked }: { conve
     permissionMode ? { key: 'mode', label: t('chipMode'), value: modeName(conversation.agent, permissionMode) } : null,
     effort ? { key: 'effort', label: t('chipEffort'), value: effortName(effort) } : null
   ].filter((chip) => chip !== null) : []
+  const entry = optionsEntry(shape, chips.length, onOptions !== undefined)
   const pickImage = async () => {
     const computer = computerOf()
     if (!computer || picking.current) return
@@ -416,6 +419,12 @@ function Composer({ conversation, state, canInsert, onOptions, tucked }: { conve
       <Plus size={20} color={theme.textMuted} strokeWidth={1.9} />
     </Pressable>
   )
+  const optionsButton = entry === 'button' && onOptions ? (
+    <Pressable key="options" accessibilityRole="button" accessibilityLabel={t('options')} hitSlop={4} onPress={() => { tap(); onOptions() }}
+      style={({ pressed }) => [styles.round, { opacity: pressed ? 0.6 : 1 }]}>
+      <SlidersHorizontal size={18} color={theme.textMuted} strokeWidth={1.9} />
+    </Pressable>
+  ) : null
   const send = stop ? (
     <Pressable key="send" accessibilityRole="button" accessibilityLabel={t('interrupt')} onPress={() => { confirmTap(); void interrupt(conversation.id) }}
       style={({ pressed }) => [styles.round, { backgroundColor: theme.raised, opacity: pressed ? 0.7 : 1 }]}>
@@ -432,6 +441,7 @@ function Composer({ conversation, state, canInsert, onOptions, tucked }: { conve
       {/* Keys keep the field the same element as the pill grows into the box, so it keeps focus. */}
       <View style={[pill ? styles.pill : styles.box, { backgroundColor: theme.composer, borderColor: pill ? theme.border : theme.borderStrong }]}>
         {pill ? plus : null}
+        {pill ? optionsButton : null}
         {!pill && (images.length > 0 || files.length > 0 || uploading) ? (
           <View key="attachments" style={styles.attachments}>
             {images.map((image) => (
@@ -467,7 +477,8 @@ function Composer({ conversation, state, canInsert, onOptions, tucked }: { conve
           <View key="actions" style={styles.actionRow}>
             {plus}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.flex} contentContainerStyle={styles.chipRow}>
-              {chips.map((chip) => <Chip key={chip.key} small shrink={false} maxWidth={chipWidth} label={chip.label} value={chip.value} onPress={onOptions} />)}
+              {onOptions && entry === 'chips' ? chips.map((chip) => <Chip key={chip.key} small shrink={false} maxWidth={chipWidth} label={chip.label} value={chip.value} onPress={onOptions} />) : null}
+              {onOptions && entry === 'chip' ? <Chip small shrink={false} icon={SlidersHorizontal} value={t('options')} onPress={onOptions} /> : null}
             </ScrollView>
             {canInsert && canSend ? (
               <Pressable accessibilityRole="button" hitSlop={8} onPress={() => submit(true)} style={styles.insert}>
@@ -556,8 +567,7 @@ export function ChatScreen({ id }: { id: string }) {
       bar={<ChatBar title={conversation.title || where(conversation)}
         subtitle={<Subtitle place={where(conversation)} context={state?.context ?? conversation.context ?? null} />}
         actions={[
-          ...(delegations ? [{ icon: Users, label: t('delegations'), onPress: () => push({ name: 'delegations', id }) }] : []),
-          ...(optionsOffered ? [{ icon: Ellipsis, label: t('options'), onPress: () => setOptions(true) }] : [])
+          ...(delegations ? [{ icon: Users, label: t('delegations'), onPress: () => push({ name: 'delegations', id }) }] : [])
         ]} />}
     >
       <ProjectRoots.Provider value={conversation.projectPaths}>
@@ -594,7 +604,7 @@ export function ChatScreen({ id }: { id: string }) {
           <Pressable accessibilityRole="button" onPress={() => { tap(); openCaller(caller) }} style={[styles.viewOnly, { borderTopColor: theme.border }]}>
             <Text style={[type.secondary, styles.link, { color: theme.accent }]}>{t('backToCaller')}</Text>
           </Pressable>
-        ) : operate ? <Composer key={id} conversation={conversation} state={state} canInsert={canInsert} onOptions={() => setOptions(true)} tucked={queued} /> : viewsOnly() ? (
+        ) : operate ? <Composer key={id} conversation={conversation} state={state} canInsert={canInsert} onOptions={optionsOffered ? () => setOptions(true) : undefined} tucked={queued} /> : viewsOnly() ? (
           <View style={[styles.viewOnly, { borderTopColor: theme.border }]}><Muted center>{t('viewOnly')}</Muted></View>
         ) : null}
       </KeyboardLift>

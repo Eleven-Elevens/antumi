@@ -16,3 +16,11 @@ export function composerShape(draft: ComposerDraft, focused: boolean): 'pill' | 
 export function composerAction(draft: ComposerDraft, busy: boolean): 'stop' | 'send' {
   return busy && draftEmpty(draft) ? 'stop' : 'send'
 }
+
+// How the options sheet is reached from the composer wherever the chat offers it: the pill has room
+// for a button only; the box shows the stage's chips, or one naming the options while it has none.
+export function optionsEntry(shape: 'pill' | 'box', chips: number, offered: boolean): 'button' | 'chips' | 'chip' | null {
+  if (!offered) return null
+  if (shape === 'pill') return 'button'
+  return chips > 0 ? 'chips' : 'chip'
+}
