@@ -4,8 +4,8 @@
 
 // Less window than this left above the keyboard holds no card beside the composer.
 const FOLD_ROOM = 420
-// The card's scrolling body shows its kicker, the title and two lines of a command in this much
-// (at the default text size).
+// A question's scrolling body shows its kicker, the question and a first answer in this much (at
+// the default text size); less, and it folds. An approval is held to more: see DockRoom.whole.
 export const BODY_ROOM = 104
 
 export type DockRoom = {
@@ -15,6 +15,9 @@ export type DockRoom = {
   fontScale: number
   // In a field of the card's own, which must stay in view instead.
   typing: boolean
+  // The card asks to allow something: it shows all its body holds, or folds. A command cut off
+  // above the button that allows it is the one thing this card must never show.
+  whole: boolean
   // The body's laid-out height and the height its content wants; null until measured.
   body: number | null
   content: number | null
@@ -33,5 +36,5 @@ export function dockFolded(room: DockRoom): boolean {
   if (room.folded || windowCrowded(room.keyboard, room.window)) return true
   if (room.body === null || room.content === null) return false
   // A point of slack for rounding, so content that fits exactly does not fold.
-  return room.body + 1 < Math.min(room.content, BODY_ROOM * room.fontScale)
+  return room.body + 1 < (room.whole ? room.content : Math.min(room.content, BODY_ROOM * room.fontScale))
 }

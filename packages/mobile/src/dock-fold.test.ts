@@ -3,7 +3,7 @@ import { BODY_ROOM, dockFolded, type DockRoom } from './dock-fold'
 
 // An iPhone with its keyboard up: 545 pt left above it, the card's body roomy.
 const room = (extra: Partial<DockRoom> = {}): DockRoom => ({
-  keyboard: 330, window: 874, fontScale: 1, typing: false, body: 150, content: 150, folded: false, ...extra
+  keyboard: 330, window: 874, fontScale: 1, typing: false, whole: false, body: 150, content: 150, folded: false, ...extra
 })
 
 describe('the request card folding', () => {
@@ -23,6 +23,14 @@ describe('the request card folding', () => {
     expect(dockFolded(room({ body: 60, content: 80 }))).toBe(true)
     expect(dockFolded(room({ body: 80, content: 80 }))).toBe(false)
     expect(dockFolded(room({ body: 79.5, content: 80 }))).toBe(false)
+  })
+
+  it('folds an approval as soon as any of its body is cut off, however much still shows', () => {
+    expect(dockFolded(room({ whole: true, body: BODY_ROOM + 10, content: 150 }))).toBe(true)
+    expect(dockFolded(room({ whole: true, body: 150, content: 150 }))).toBe(false)
+    // Its command unfolded is taller than the body ever is: read with the keyboard away.
+    expect(dockFolded(room({ whole: true, body: 300, content: 420 }))).toBe(true)
+    expect(dockFolded(room({ whole: true, keyboard: 0, body: 300, content: 420 }))).toBe(false)
   })
 
   it('needs more room with larger text', () => {

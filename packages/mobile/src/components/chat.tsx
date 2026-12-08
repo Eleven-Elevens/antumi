@@ -384,13 +384,14 @@ type DockMeasure = Pick<ScrollViewProps, 'onLayout' | 'onContentSizeChange'>
 
 // Folds the card when the room its body is given cannot show the request (see dock-fold); measure
 // goes on its DockBody. typing: in a field of the card's own, which must stay in view instead.
-function useDockFolded(typing = false): { folded: boolean; measure: DockMeasure } {
+// whole: an approval, which is shown in full or not at all (dock-fold's DockRoom.whole).
+function useDockFolded(typing = false, whole = false): { folded: boolean; measure: DockMeasure } {
   const { height, fontScale } = useWindowDimensions()
   const keyboard = useKeyboardHeight()
   const [body, setBody] = useState<number | null>(null)
   const [content, setContent] = useState<number | null>(null)
   const [latched, setLatched] = useState(false)
-  const folded = dockFolded({ keyboard, window: height, fontScale, typing, body, content, folded: latched })
+  const folded = dockFolded({ keyboard, window: height, fontScale, typing, whole, body, content, folded: latched })
   // Remembered from render to render; set while rendering, React re-renders at once.
   if (folded !== latched) setLatched(folded)
   return {
@@ -461,7 +462,7 @@ export function ApprovalDock({ item, tool, conversation }: { item: Approval; too
     setBusy(null)
   }
   const open = conversation.chat?.request?.requestId === item.requestId ? conversation.chat.request.open : undefined
-  const { folded, measure } = useDockFolded()
+  const { folded, measure } = useDockFolded(false, true)
   if (folded) return <FoldedDock icon={<Shield size={14} color={theme.waiting} strokeWidth={2.2} />} label={t('needsApproval')} summary={title} />
   return (
     <DockCard>
