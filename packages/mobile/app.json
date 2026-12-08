@@ -30,6 +30,7 @@
       "bundleIdentifier": "app.antumi.mobile",
       "buildNumber": "1",
       "infoPlist": {
+        "CFBundleLocalizations": ["en", "zh-Hans"],
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true
         },
