@@ -321,6 +321,8 @@ core 也按序列化后的 UTF-8 字节数限制手机收到的聊天页，给 R
 
 - **Android**：`app.json` 里用 `expo-build-properties` 打开了 `usesCleartextTraffic`，允许明文 `ws://`（内容已在应用层加密）；它作用于整个 App，而不只是局域网地址。较新的系统版本对访问局域网增加了运行时权限，要按目标 SDK 的官方说明核实。
 - **iOS**：`app.json` 写好了本地网络、相机、面容的用途说明，ATS 用 `NSAllowsArbitraryLoads` 放开明文 `ws://`（同 Android，作用于整个 App；局域网之外还有 Tailscale 的 `*.ts.net` 和自建中转的域名，`NSAllowsLocalNetworking` 不够）。本地网络要用户允许，拒绝后连不上局域网地址，所以配对失败和电脑离线时多一行提示和「打开系统设置」。进入后台后连接能维持多久由系统决定，回到前台先用只读 RPC 探一次链路，不通就重连。
+- **iOS 的界面细节**：Info.plist 的 `CFBundleLocalizations` 列出英文和简体中文，否则系统把 App 的语言定成英文，中文系统上也显示英文。iOS 27 SDK 不再支持整个 App 统一设状态栏，状态栏颜色由原生栈的每个页面按 App 的深浅主题设（`native-navigation.tsx`），Android 仍用 expo-status-bar。等宽字体在 iOS 上是 Menlo（`monospace` 只有 Android 认）。iOS 没有返回键收键盘，聊天、新建、任务页和请求卡片在 iOS 上拖动内容就收起键盘（`DRAG_DISMISSES_KEYBOARD`）。
+- **在 Mac 上构建 iOS 模拟器包**（Xcode 27.2、CocoaPods 1.17 实测）：`pnpm prebuild:ios`，再 `xcodebuild -workspace ios/Antumi.xcworkspace -scheme Antumi -configuration Debug -sdk iphonesimulator -destination 'id=<UDID>' -derivedDataPath ios/build/dd build`，`xcrun simctl install`/`launch`，Metro 用 `npx expo start --port 8081`。`pod install` 会从 repo.reactnative.dev 下载 React Native 和 Hermes 的预编译包（各约 25–100 MB，debug 和 release 各一份），网络慢时可以先下好，用 `RCT_TESTONLY_RNCORE_TARBALL_PATH`、`HERMES_ENGINE_TARBALL_PATH`、`RCT_USE_LOCAL_RN_DEP` 指向本地文件再跑 prebuild，之后的 `--clean` 也不用重下。
 - 真机验证清单：拒绝和恢复本地网络授权、Wi‑Fi 与蜂窝切换、和其他 VPN 同时开着、电脑换 IP、电脑休眠唤醒。
 
 ## 鸿蒙原生版
