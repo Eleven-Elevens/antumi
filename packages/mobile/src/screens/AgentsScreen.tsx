@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Bot } from 'lucide-react-native'
 import type { AgentKind, AgentProfile, Conversation } from '@antumi/protocol'
 import { activityText, agentActivity } from '../agent-activity'
@@ -66,12 +66,10 @@ function AgentRow({ profile, conversations, ticking }: { profile: AgentProfile; 
   )
 }
 
-// The agents the computer has ready, each starting the new-conversation sheet with it picked.
+// The agents the computer has ready, each starting the new-conversation sheet with it picked. Its
+// mark alone: the names run long, and the sheet it opens says which it is.
 function DirectAgents({ agents }: { agents: readonly AgentKind[] }) {
   const theme = useTheme()
-  const { width } = useWindowDimensions()
-  // Three across; more scroll sideways.
-  const tile = Math.floor((width - space.inset * 2 - TILE_GAP * 2) / 3)
   return (
     <View style={styles.direct}>
       <SectionLabel title={t('directAgents')} right={<Text style={[type.meta, { color: theme.text3 }]}>{t('directAgentsNote')}</Text>} />
@@ -79,9 +77,8 @@ function DirectAgents({ agents }: { agents: readonly AgentKind[] }) {
         {agents.map((agent) => (
           <Pressable key={agent} accessibilityRole="button" accessibilityLabel={`${t('newConversation')} · ${agentName(agent)}`}
             onPress={() => { tap(); push({ name: 'new', agent }) }}
-            style={({ pressed }) => [styles.tile, { width: tile, backgroundColor: pressed ? theme.raised : theme.surface }]}>
-            <View style={[styles.mark, { backgroundColor: theme.raised }]}><AgentMark agent={agent} size={18} color={theme.text} /></View>
-            <Text style={[type.meta, styles.tileName, { color: theme.textMuted }]} numberOfLines={1}>{agentName(agent)}</Text>
+            style={({ pressed }) => [styles.tile, { backgroundColor: pressed ? theme.raised : theme.surface }]}>
+            <AgentMark agent={agent} size={24} color={theme.text} />
           </Pressable>
         ))}
       </ScrollView>
@@ -92,6 +89,7 @@ function DirectAgents({ agents }: { agents: readonly AgentKind[] }) {
 const AVATAR = 40
 const AGENT_TEXT_INSET = 12 + AVATAR + space.md
 const TILE_GAP = space.sm
+const TILE = 56
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
@@ -102,7 +100,5 @@ const styles = StyleSheet.create({
   direct: { gap: 6 },
   tilesScroll: { marginHorizontal: -space.inset },
   tiles: { paddingHorizontal: space.inset, gap: TILE_GAP },
-  tile: { height: 84, borderRadius: radius.group, alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingHorizontal: space.sm },
-  mark: { width: 36, height: 36, borderRadius: radius.tile, alignItems: 'center', justifyContent: 'center' },
-  tileName: { maxWidth: '100%' }
+  tile: { width: TILE, height: TILE, borderRadius: radius.group, alignItems: 'center', justifyContent: 'center' }
 })
