@@ -1,6 +1,6 @@
 import { Fragment, createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react'
 import { useReducedMotion } from 'react-native-reanimated'
-import { ActivityIndicator, Animated, Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native'
+import { ActivityIndicator, Animated, Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type ScrollViewProps } from 'react-native'
 import {
   Brain, ChevronDown, ChevronRight, ChevronUp, CircleAlert, CircleCheck, CircleX, Clock, FilePen, FileText, Gauge, Globe, Hand, Info, ListChecks, RotateCcw, Search, Shield, Terminal, Users, Wrench,
   type LucideIcon
@@ -12,6 +12,7 @@ import {
 } from '@antumi/protocol'
 import { readableNotice, turnMetricValues, turnPerformanceText, turnRequestLines, turnText, usageLimitText, workedFor } from '../chat-text'
 import { parseDiffLines } from '../diff-lines'
+import { dockFolded } from '../dock-fold'
 import { strings, t } from '../i18n'
 import { agentName, isCommandRequest, modeName, relativePath } from '../labels'
 import { canOperate, computerOf, discardImageUri, imageUri, respond, retryTurn, useSession, viewsOnly } from '../session'
@@ -361,12 +362,12 @@ function decisionText(decision: ChatDecision): string {
 // it stays in reach however long the questions or the plan run.
 type DockScroll = ComponentRef<typeof ScrollView>
 
-function DockBody({ children, ref }: { children: ReactNode; ref?: Ref<DockScroll> }) {
+function DockBody({ children, ref, measure }: { children: ReactNode; ref?: Ref<DockScroll>; measure: DockMeasure }) {
   const { height } = useWindowDimensions()
   return (
     // With the keyboard up the card can fill all the room above the composer, leaving no chat to drag:
     // on iOS, which has no back key, dragging the card puts the keyboard away instead.
-    <ScrollView ref={ref} style={[styles.dockBody, { maxHeight: height * 0.4 }]} contentContainerStyle={styles.dockBodyContent} nestedScrollEnabled keyboardShouldPersistTaps="handled"
+    <ScrollView ref={ref} {...measure} style={[styles.dockBody, { maxHeight: height * 0.4 }]} contentContainerStyle={styles.dockBodyContent} nestedScrollEnabled keyboardShouldPersistTaps="handled"
       keyboardDismissMode={Platform.OS === 'ios' ? 'on-drag' : 'none'}>
       {children}
     </ScrollView>
@@ -379,15 +380,23 @@ export function DockCard({ children }: { children: ReactNode }) {
   return <View style={[styles.dock, { backgroundColor: theme.surface, borderColor: theme.border, shadowColor: theme.shadow }]}>{children}</View>
 }
 
-// Less room than this left above the keyboard holds no card beside the composer, which must stay in
-// view: the card folds to one line until the keyboard goes.
-const FOLD_ROOM = 420
+type DockMeasure = Pick<ScrollViewProps, 'onLayout' | 'onContentSizeChange'>
 
-// typing: in a field of the card's own, which must stay in view instead.
-export function useDockFolded(typing = false): boolean {
-  const { height } = useWindowDimensions()
+// Folds the card when the room its body is given cannot show the request (see dock-fold); measure
+// goes on its DockBody. typing: in a field of the card's own, which must stay in view instead.
+function useDockFolded(typing = false): { folded: boolean; measure: DockMeasure } {
+  const { height, fontScale } = useWindowDimensions()
   const keyboard = useKeyboardHeight()
-  return !typing && keyboard > 0 && height - keyboard < FOLD_ROOM
+  const [body, setBody] = useState<number | null>(null)
+  const [content, setContent] = useState<number | null>(null)
+  const [latched, setLatched] = useState(false)
+  const folded = dockFolded({ keyboard, window: height, fontScale, typing, body, content, folded: latched })
+  // Remembered from render to render; set while rendering, React re-renders at once.
+  if (folded !== latched) setLatched(folded)
+  return {
+    folded,
+    measure: { onLayout: (event) => setBody(event.nativeEvent.layout.height), onContentSizeChange: (_width, next) => setContent(next) }
+  }
 }
 
 // A folded card: what kind of request and what it asks, on one line; tapped, the keyboard goes and
@@ -452,11 +461,11 @@ export function ApprovalDock({ item, tool, conversation }: { item: Approval; too
     setBusy(null)
   }
   const open = conversation.chat?.request?.requestId === item.requestId ? conversation.chat.request.open : undefined
-  const folded = useDockFolded()
+  const { folded, measure } = useDockFolded()
   if (folded) return <FoldedDock icon={<Shield size={14} color={theme.waiting} strokeWidth={2.2} />} label={t('needsApproval')} summary={title} />
   return (
     <DockCard>
-      <DockBody>
+      <DockBody measure={measure}>
         <DockKicker icon={<Shield size={14} color={theme.waiting} strokeWidth={2.2} />} label={t('needsApproval')} open={open} />
         <Text style={[type.rowTitle, { color: theme.text }]} numberOfLines={3}>{title}</Text>
         {plan && item.detail ? (
@@ -500,7 +509,7 @@ export function QuestionDock({ item, conversation }: { item: Question; conversat
   const [picked, setPicked] = useState<Record<string, string[]>>({})
   const [busy, setBusy] = useState(false)
   const [typing, setTyping] = useState(false)
-  const folded = useDockFolded(typing)
+  const { folded, measure } = useDockFolded(typing)
   const body = useRef<DockScroll>(null)
   const tops = useRef<Record<string, number>>({})
   const typed = (question: ChatQuestion) => question.freeTextField ? picked[question.freeTextField]?.[0] ?? '' : ''
@@ -554,7 +563,7 @@ export function QuestionDock({ item, conversation }: { item: Question; conversat
     <DockCard>
       <DockKicker icon={<StatusGlyph status="waiting" />} label={t('asksYou')} open={open} />
       {item.async ? <Text style={[type.caption, { color: theme.textMuted }]}>{t(unpickable ? 'asyncQuestionReplyBelow' : 'asyncQuestion')}</Text> : null}
-      <DockBody ref={body}>
+      <DockBody ref={body} measure={measure}>
       {item.questions.map((question) => (
         <View key={question.id} style={styles.question} onLayout={(event) => { tops.current[question.id] = event.nativeEvent.layout.y }}>
           <Text style={[type.rowTitle, { color: theme.text }]}>{question.question}</Text>

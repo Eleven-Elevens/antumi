@@ -1,26 +1,27 @@
 import { useMemo, useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { ClipboardList, Layers, ListChecks } from 'lucide-react-native'
 import type { ChatItem, Conversation } from '@antumi/protocol'
 import { checklistDone, checklistShown, currentStep } from '../agent-checklist'
 import { backgroundStoppable, backgroundWork, stillStopping } from '../background-work'
 import { composerBusy } from '../conversation-actions'
+import { windowCrowded } from '../dock-fold'
 import { handOverDraft, todoChipValue, todosTickable } from '../conversation-todos'
 import { t } from '../i18n'
 import { canOperate, EMPTY_DRAFT, setDraftText, stopBackgroundWork, useSession } from '../session'
 import { space, type, useTheme } from '../theme'
 import { BackgroundSheet } from './background-work'
-import { ChecklistSteps, useDockFolded, type Tool } from './chat'
+import { ChecklistSteps, type Tool } from './chat'
 import { TodoSheet, useConversationTodos } from './conversation-todos'
 import { Sheet } from './sheet'
-import { Card, Chip } from './ui'
+import { Card, Chip, useKeyboardHeight } from './ui'
 
 type StateItem = Extract<ChatItem, { kind: 'state' }>
 
 // What the conversation has going besides the chat, one chip each, in a row right above the
 // composer: its to-dos, the agent's steps while it works, and what it left running in the
-// background. The row is there only while one of them has something, and gives way with the
-// folded dock when the keyboard leaves too little room. composes: this phone has the composer here.
+// background. The row is there only while one of them has something, and gives way when the
+// keyboard leaves too little room. composes: this phone has the composer here.
 export function ComposerChips({ conversation, items, state, watching, composes }: { conversation: Conversation; items: readonly ChatItem[]; state: StateItem | null; watching: boolean; composes: boolean }) {
   const theme = useTheme()
   const features = useSession((s) => s.welcome?.features ?? null)
@@ -30,7 +31,7 @@ export function ComposerChips({ conversation, items, state, watching, composes }
   // Kept here rather than in the sheet, so a stop still on its way outlasts the sheet closing.
   const [asked, setAsked] = useState<ReadonlySet<string>>(new Set())
   const stopping = useMemo(() => stillStopping(asked, work), [asked, work])
-  const folded = useDockFolded()
+  const crowded = windowCrowded(useKeyboardHeight(), useWindowDimensions().height)
   const todos = state?.todos ?? []
   const checklist = checklistShown(todos, composerBusy(conversation))
   const hasTodos = groups.length > 0
@@ -50,7 +51,7 @@ export function ComposerChips({ conversation, items, state, watching, composes }
   }
   return (
     <>
-      {!folded && (hasTodos || checklist || work.length > 0) ? (
+      {!crowded && (hasTodos || checklist || work.length > 0) ? (
         <View style={styles.row}>
           {hasTodos ? <Chip small shrink={false} icon={ClipboardList} label={t('todoList')} value={todoChipValue(groups)} onPress={() => setOpen('todos')} /> : null}
           {work.length > 0 ? <Chip small shrink={false} icon={Layers} label={t('background')} value={String(work.length)} onPress={() => setOpen('background')} /> : null}
