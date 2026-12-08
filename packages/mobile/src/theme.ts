@@ -1,4 +1,4 @@
-import { Appearance, useColorScheme } from 'react-native'
+import { Appearance, Platform, useColorScheme } from 'react-native'
 import { create } from 'zustand'
 import type { ProjectColor } from '@antumi/protocol'
 import { DEFAULT_PALETTE, type AppearanceChoice, type PaletteName } from './appearance-choice'
@@ -231,7 +231,8 @@ export const type = {
   caption: { fontSize: 13, lineHeight: 18, fontWeight: '400' },
   micro: { fontSize: 12, lineHeight: 16, fontWeight: '500' }
 } as const
-export const mono = 'monospace'
+// Android's generic family; iOS knows no font by that name and falls back to a proportional one.
+export const mono = Platform.OS === 'ios' ? 'Menlo' : 'monospace'
 
 // The palette picked on this phone, set from its settings at start and when the user picks another.
 const usePaletteName = create<{ name: PaletteName }>()(() => ({ name: DEFAULT_PALETTE }))

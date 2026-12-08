@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { PALETTE_NAMES, appearanceOf, paletteOf } from './appearance-choice'
 import { PALETTES, type Theme } from './theme'
 
-vi.mock('react-native', () => ({ Appearance: { setColorScheme: vi.fn(), getColorScheme: () => 'light' }, useColorScheme: () => 'light' }))
+vi.mock('react-native', () => ({ Platform: { OS: 'android' }, Appearance: { setColorScheme: vi.fn(), getColorScheme: () => 'light' }, useColorScheme: () => 'light' }))
 
 const SCHEMES = ['light', 'dark'] as const
 

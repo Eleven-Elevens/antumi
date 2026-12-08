@@ -7,6 +7,7 @@ const { openURL } = vi.hoisted(() => ({
 
 vi.mock('react-native', () => ({
   Linking: { openURL },
+  Platform: { OS: 'android' },
   ScrollView: 'ScrollView',
   StyleSheet: { create: <T>(styles: T): T => styles, hairlineWidth: 1 },
   Text: 'Text',
