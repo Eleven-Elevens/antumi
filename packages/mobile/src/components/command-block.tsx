@@ -5,6 +5,10 @@ import { mono, radius, space, type, useTheme } from '../theme'
 import { LineMeasure } from './line-measure'
 import { tap } from './ui'
 
+// Unfolded, it takes this share of the screen at most: the card around it stops at two fifths, and
+// its title and the control that folds it again must fit in the rest without scrolling the card.
+const OPEN_HEIGHT = 0.2
+
 // A command waiting for approval, folded to its first lines; one cut short says so and unfolds in
 // place, scrolling inside a capped height so the answers under it stay on screen. Nobody allows a
 // command they could not read in full.
@@ -18,7 +22,7 @@ export function CommandBlock({ command, lines }: { command: string; lines: numbe
   return (
     <View style={styles.wrap}>
       {open ? (
-        <ScrollView style={[styles.box, { backgroundColor: theme.raised, maxHeight: Math.round(height * 0.3) }]} contentContainerStyle={styles.pad} nestedScrollEnabled>
+        <ScrollView style={[styles.box, { backgroundColor: theme.raised, maxHeight: Math.round(height * OPEN_HEIGHT) }]} contentContainerStyle={styles.pad} nestedScrollEnabled>
           <Text selectable style={text}>{command}</Text>
         </ScrollView>
       ) : (
