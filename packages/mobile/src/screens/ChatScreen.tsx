@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Alert, ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Alert, ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useIsFocused } from '@react-navigation/native'
 import * as DocumentPicker from 'expo-document-picker'
@@ -328,6 +328,8 @@ function Composer({ conversation, state, canInsert, onOptions, tucked }: { conve
   const permissionMode = live ? state?.permissionMode : chosen?.permissionMode ?? state?.permissionMode
   // A model picked since takes its own default effort unless one was picked for it too.
   const effort = live ? state?.effort : chosen?.effort ?? (chosen?.model && chosen.model !== state?.model ? null : state?.effort)
+  // A long model name ends short of the row, so the chip after it still shows.
+  const chipWidth = Math.round(useWindowDimensions().width * 0.42)
   const modelLabel = state && modelId ? state.models.find((each) => each.id === modelId)?.label ?? modelId : null
   const chips = state ? [
     modelLabel ? { key: 'model', label: t('chipModel'), value: modelLabel } : null,
@@ -464,7 +466,7 @@ function Composer({ conversation, state, canInsert, onOptions, tucked }: { conve
           <View key="actions" style={styles.actionRow}>
             {plus}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.flex} contentContainerStyle={styles.chipRow}>
-              {chips.map((chip) => <Chip key={chip.key} small shrink={false} label={chip.label} value={chip.value} onPress={onOptions} />)}
+              {chips.map((chip) => <Chip key={chip.key} small shrink={false} maxWidth={chipWidth} label={chip.label} value={chip.value} onPress={onOptions} />)}
             </ScrollView>
             {canInsert && canSend ? (
               <Pressable accessibilityRole="button" hitSlop={8} onPress={() => submit(true)} style={styles.insert}>

@@ -134,7 +134,8 @@ export function NewScreen({ initial, agent: initialAgent }: { initial: NewKind; 
                   </View>
                 )}
                 <View style={styles.chips}>
-                  <Chip icon={Folder} label={t('project')} value={primary ? `${folderName(primary)}${picked.length > 1 ? ` +${picked.length - 1}` : ''}` : '…'}
+                  <Chip icon={Folder} label={t('project')} value={primary ? folderName(primary) : '…'}
+                    trailing={primary && picked.length > 1 ? <Text style={[type.caption, styles.more, { color: theme.text }]}>+{picked.length - 1}</Text> : undefined}
                     disabled={!projects} onPress={() => setSheet('projects')} />
                   {!task && worktreeOffered ? <Chip icon={GitBranch} value={t('newWorktree')} active={worktree} shrink={false} onPress={() => setWorktree(!worktree)} /> : null}
                   <Chip leading={agent ? <AgentMark agent={agent} size={14} color={theme.textMuted} /> : undefined} label={t(task ? 'assignee' : 'agent')}
@@ -187,6 +188,7 @@ export function NewScreen({ initial, agent: initialAgent }: { initial: NewKind; 
 }
 
 const styles = StyleSheet.create({
+  more: { fontWeight: '500', flexShrink: 0 },
   root: { flex: 1 },
   fill: { flex: 1 },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: radius.floating, borderTopRightRadius: radius.floating, overflow: 'hidden', paddingTop: 6 },

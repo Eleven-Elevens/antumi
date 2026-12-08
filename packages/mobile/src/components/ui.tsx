@@ -40,7 +40,7 @@ export function IconButton({ icon: Icon, label, onPress, disabled = false }: { i
 // A small rounded control naming what something is set to, tapped to change or toggle it: an
 // optional quiet key ("模型") before its value. shrink: gives up width to its neighbours when the row
 // is tight, cutting its value short. small: the composer's denser size.
-export function Chip({ icon: Icon, leading, label, value, onPress, active = false, chevron = false, shrink = true, small = false, disabled = false, trailing }: {
+export function Chip({ icon: Icon, leading, label, value, onPress, active = false, chevron = false, shrink = true, small = false, disabled = false, trailing, maxWidth }: {
   icon?: LucideIcon
   leading?: ReactNode
   label?: string
@@ -52,6 +52,8 @@ export function Chip({ icon: Icon, leading, label, value, onPress, active = fals
   small?: boolean
   disabled?: boolean
   trailing?: ReactNode
+  // Caps a chip that does not shrink, as in a scrolling row, its value ending in an ellipsis.
+  maxWidth?: number
 }) {
   const theme = useTheme()
   const color = active ? theme.primaryText : theme.text
@@ -69,7 +71,7 @@ export function Chip({ icon: Icon, leading, label, value, onPress, active = fals
         if (KeyboardController.isVisible()) void KeyboardController.dismiss().then(onPress)
         else onPress()
       }}
-      style={({ pressed }) => [styles.chip, small && styles.chipSmall, !shrink && styles.chipFixed, { backgroundColor: active ? theme.primary : theme.raised, opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }]}
+      style={({ pressed }) => [styles.chip, small && styles.chipSmall, !shrink && styles.chipFixed, maxWidth !== undefined && { maxWidth }, { backgroundColor: active ? theme.primary : theme.raised, opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }]}
     >
       {Icon ? <Icon size={small ? 13 : 14} color={active ? color : theme.textMuted} strokeWidth={1.9} /> : leading}
       <Text style={[small ? type.meta : type.caption, styles.chipText, { color }]} numberOfLines={1}>
