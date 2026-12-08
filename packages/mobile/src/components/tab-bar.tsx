@@ -30,7 +30,7 @@ export function TabBar() {
       {HOME_TABS.map((tab) => {
         const { icon: Icon, label } = TABS[tab]
         const selected = tab === active
-        const color = selected ? theme.text : theme.text3
+        const color = selected ? theme.selected : theme.text3
         const count = counts[tab] ?? 0
         return (
           <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected }} accessibilityLabel={count > 0 ? `${t(label)} · ${count}` : t(label)}

@@ -3,6 +3,7 @@ import { File, Paths } from 'expo-file-system'
 import { base64Url, MobileAccess, type ChatItem, type Conversation } from '@antumi/protocol'
 import { generateKeyPair, keyPairFromPrivate, type NoiseKeyPair } from '@antumi/protocol/mobile'
 import { z } from 'zod'
+import { APPEARANCES, PALETTE_NAMES } from './appearance-choice'
 
 // What the phone keeps. Its key and the computers it paired with go in the Keystore / Keychain,
 // this device only, never into a backup: a new phone pairs again. Conversations seen lately are
@@ -34,6 +35,9 @@ const Settings = z.object({
   lock: z.boolean().catch(false),
   backgroundConnection: z.boolean().catch(false),
   conversationAlerts: z.boolean().catch(false),
+  // Missing means the default; one this version does not know (from a newer one) reads as missing.
+  palette: z.enum(PALETTE_NAMES).optional().catch(undefined),
+  appearance: z.enum(APPEARANCES).optional().catch(undefined),
   defaultProviders: z.record(z.string(), z.record(z.string(), z.string().nullable())).optional()
 })
 export type Settings = z.infer<typeof Settings>

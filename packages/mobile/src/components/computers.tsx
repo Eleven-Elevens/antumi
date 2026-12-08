@@ -55,7 +55,7 @@ function ComputerRow({ computer, checked, onPress }: { computer: Computer; check
           <Text style={[type.rowSub, styles.flex, { color: live === 'revoked' ? theme.danger : theme.textMuted }]} numberOfLines={1}>{linkText(computer, live)}</Text>
         </View>
       </View>
-      <View style={styles.check}>{checked ? <Check size={20} color={theme.text} /> : null}</View>
+      <View style={styles.check}>{checked ? <Check size={20} color={theme.selected} /> : null}</View>
     </Pressable>
   )
 }

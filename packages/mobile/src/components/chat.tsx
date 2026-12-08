@@ -555,12 +555,12 @@ export function QuestionDock({ item, conversation }: { item: Question; conversat
             const chosen = picked[question.id]?.includes(value) ?? false
             return (
               <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: chosen }} disabled={!canOperate()} onPress={() => pick(question, value)}
-                style={[styles.option, { backgroundColor: theme.raised, borderColor: chosen ? theme.text : 'transparent' }]}>
+                style={[styles.option, { backgroundColor: theme.raised, borderColor: chosen ? theme.selected : 'transparent' }]}>
                 <View style={styles.flex}>
                   <Text style={[type.secondary, { color: theme.text, fontWeight: '600' }]}>{option.label}</Text>
                   {option.description ? <Text style={[type.caption, { color: theme.textMuted }]}>{option.description}</Text> : null}
                 </View>
-                {chosen ? <CircleCheck size={18} color={theme.text} /> : null}
+                {chosen ? <CircleCheck size={18} color={theme.selected} /> : null}
               </Pressable>
             )
           })}

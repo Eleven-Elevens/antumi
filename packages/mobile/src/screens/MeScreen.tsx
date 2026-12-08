@@ -1,6 +1,6 @@
 import { ComputerList, openPairedComputer } from '../components/computers'
 import { QuotaRows, useNow } from '../components/quota'
-import { AboutGroup, NotificationGroup, SecurityGroup, ThisComputerGroup } from '../components/settings-groups'
+import { AboutGroup, AppearanceGroup, NotificationGroup, SecurityGroup, ThisComputerGroup } from '../components/settings-groups'
 import { TabScreen, useTabShown } from '../components/tab-screen'
 import { t } from '../i18n'
 import { push } from '../navigation'
@@ -17,6 +17,7 @@ export function MeScreen() {
       <ComputerList title={t('computers')} onPick={openPairedComputer} onPair={() => push({ name: 'pair' })} />
       {computer ? <QuotaRows title={several ? t('quotaOn', { name: computer.name }) : t('quota')} now={now} /> : null}
       <NotificationGroup computer={computer} />
+      <AppearanceGroup />
       <SecurityGroup />
       {computer ? <ThisComputerGroup computer={computer} /> : null}
       <AboutGroup />

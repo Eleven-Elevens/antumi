@@ -13,3 +13,13 @@ it('keeps the app lock when settings carry a list setting this version no longer
   expect(settings.conversationAlerts).toBe(true)
   expect(settings).not.toHaveProperty('conversationLists')
 })
+
+it('reads a palette or appearance this version does not know as the default, keeping the rest', async () => {
+  vi.mocked(getItemAsync).mockResolvedValue(JSON.stringify({ lock: true, palette: 'aurora', appearance: 'dim' }))
+  const settings = await loadSettings()
+  expect(settings.lock).toBe(true)
+  expect(settings.palette).toBeUndefined()
+  expect(settings.appearance).toBeUndefined()
+  vi.mocked(getItemAsync).mockResolvedValue(JSON.stringify({ palette: 'paper', appearance: 'dark' }))
+  expect(await loadSettings()).toMatchObject({ palette: 'paper', appearance: 'dark' })
+})

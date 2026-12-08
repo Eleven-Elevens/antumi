@@ -21,6 +21,12 @@ vi.mock('react', async (importOriginal) => {
   return { ...actual, useMemo: <T>(factory: () => T) => factory() }
 })
 
+// Called outside a render, where the palette store's hook cannot run.
+vi.mock('../theme', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../theme')>()
+  return { ...actual, useTheme: () => actual.PALETTES.terracotta.light }
+})
+
 import { Markdown } from './markdown'
 import { useTheme } from '../theme'
 

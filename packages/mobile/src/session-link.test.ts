@@ -57,7 +57,7 @@ const network = vi.hoisted(() => ({
 }))
 const networkNow = vi.hoisted(() => vi.fn(async (): Promise<boolean | null> => true))
 const transport = vi.hoisted(() => vi.fn<(options: MobileConnectOptions) => Promise<MobileConnection>>())
-vi.mock('react-native', () => ({ AppState: app, Platform: { OS: 'android' } }))
+vi.mock('react-native', () => ({ AppState: app, Platform: { OS: 'android' }, Appearance: { setColorScheme: vi.fn() } }))
 vi.mock('expo', () => ({ requireOptionalNativeModule: (name: string) => name === 'AntumiPush' ? pushNative : null }))
 vi.mock('expo-application', () => ({ nativeApplicationVersion: '0.1' }))
 vi.mock('expo-device', () => ({ deviceName: 'Phone' }))

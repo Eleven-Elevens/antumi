@@ -200,7 +200,7 @@ export function ScrollBody({ children, onRefresh, onEndReached, onScroll, bottom
 export function Button({ label, onPress, kind = 'secondary', icon: Icon, disabled = false, busy = false, wide = false, style }: {
   label: string
   onPress: () => void
-  // primary: the neutral main action; brand: only for sending; ghost: a link; danger: destructive.
+  // primary: the main action, in the theme colour; brand: only for sending; ghost: a link; danger: destructive.
   kind?: 'primary' | 'secondary' | 'brand' | 'ghost' | 'danger'
   icon?: LucideIcon
   disabled?: boolean
@@ -434,8 +434,8 @@ export function NoticeToast({ bottom }: { bottom: number }) {
   }, [notice])
   if (!notice) return null
   return (
-    <Pressable onPress={dismissNotice} style={[styles.toast, { backgroundColor: theme.primary, bottom }]} accessibilityLiveRegion="assertive">
-      <Text style={[type.rowSub, { color: theme.primaryText }]}>{notice}</Text>
+    <Pressable onPress={dismissNotice} style={[styles.toast, { backgroundColor: theme.inverse, bottom }]} accessibilityLiveRegion="assertive">
+      <Text style={[type.rowSub, { color: theme.inverseText }]}>{notice}</Text>
     </Pressable>
   )
 }
@@ -448,10 +448,10 @@ export function ActionToast({ text, action, onAction, onDone, bottom }: { text: 
     return () => clearTimeout(timer)
   }, [onDone])
   return (
-    <View style={[styles.actionToast, { backgroundColor: theme.primary, bottom }]} accessibilityLiveRegion="polite">
-      <Text style={[type.rowSub, styles.fill, { color: theme.primaryText }]} numberOfLines={1}>{text}</Text>
-      <Pressable accessibilityRole="button" hitSlop={8} onPress={() => { tap(); onAction() }} style={[styles.toastAction, { borderLeftColor: theme.primaryText }]}>
-        <Text style={[type.rowSub, styles.toastActionText, { color: theme.primaryText }]}>{action}</Text>
+    <View style={[styles.actionToast, { backgroundColor: theme.inverse, bottom }]} accessibilityLiveRegion="polite">
+      <Text style={[type.rowSub, styles.fill, { color: theme.inverseText }]} numberOfLines={1}>{text}</Text>
+      <Pressable accessibilityRole="button" hitSlop={8} onPress={() => { tap(); onAction() }} style={[styles.toastAction, { borderLeftColor: theme.inverseText }]}>
+        <Text style={[type.rowSub, styles.toastActionText, { color: theme.inverseText }]}>{action}</Text>
       </Pressable>
     </View>
   )

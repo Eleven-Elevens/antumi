@@ -60,6 +60,8 @@ import { reconcileDeliveries, type ChatDelivery } from './chat-deliveries'
 import { requestFailure as failure } from './request-failure'
 import { quotaProviders } from './quota-text'
 import { quotaNotices, conversationOnScreen, forgetPush, onPushChanged, pushOwnsAlert, stopPush, syncPush } from './push'
+import { appearanceOf, paletteOf, type AppearanceChoice, type PaletteName } from './appearance-choice'
+import { applyLook } from './theme'
 import { dropCache, loadComputers, loadSettings, phoneKey, readCache, saveComputers, saveSettings, writeCache, type Computer, type Settings } from './storage'
 import { appendUploadedFiles, textWithoutUploadedFiles, uploadedFiles, type UploadedFile } from './uploaded-files'
 
@@ -372,6 +374,8 @@ async function updateComputers(change: (computers: Computer[]) => Computer[]): P
 export async function boot(): Promise<void> {
   key = await phoneKey()
   const [computers, settings] = await Promise.all([loadComputers(), loadSettings()])
+  // Before ready, so the first screen draws in the picked look.
+  applyLook(paletteOf(settings.palette), appearanceOf(settings.appearance))
   useSession.setState({ computers, settings, locked: settings.lock, ready: true })
   for (const computer of computers) void configureComputerPush(computer).catch(() => {})
   // The system's own network callback, so a lost network pauses the countdown at once even without
@@ -586,6 +590,16 @@ async function openNotification(): Promise<void> {
 
 export async function setLock(lock: boolean): Promise<void> {
   await updateSettings({ lock })
+}
+
+export async function setPalette(palette: PaletteName): Promise<void> {
+  applyLook(palette, appearanceOf(useSession.getState().settings.appearance))
+  await updateSettings({ palette }).catch(() => say(t('settingsSaveFailed')))
+}
+
+export async function setAppearance(appearance: AppearanceChoice): Promise<void> {
+  applyLook(paletteOf(useSession.getState().settings.palette), appearance)
+  await updateSettings({ appearance }).catch(() => say(t('settingsSaveFailed')))
 }
 
 async function updateSettings(change: Partial<Settings>): Promise<void> {

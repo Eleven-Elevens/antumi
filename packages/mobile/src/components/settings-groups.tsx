@@ -1,28 +1,30 @@
 import { useEffect, useState, type ComponentProps, type ReactElement } from 'react'
-import { ActivityIndicator, Alert, AppState, Linking, Switch, Text, useColorScheme } from 'react-native'
+import { ActivityIndicator, Alert, AppState, Linking, Pressable, StyleSheet, Switch, Text, View, useColorScheme } from 'react-native'
 import * as LocalAuthentication from 'expo-local-authentication'
-import { BatteryCharging, Bell, Download, Fingerprint, Gauge, Info, Laptop, LogOut, MessageSquare, RefreshCw, Settings, Shield, Wifi, WifiOff } from 'lucide-react-native'
+import { BatteryCharging, Bell, Download, Fingerprint, Gauge, Info, Laptop, LogOut, MessageSquare, Palette, RefreshCw, Settings, Shield, SunMoon, Wifi, WifiOff } from 'lucide-react-native'
 import { androidNotices, backgroundService, computerNotices } from '../android-connection'
 import { apkUpdatesAvailable, openApkUpdate } from '../apk-update'
 import { t } from '../i18n'
 import { reset, useNavigation } from '../navigation'
-import { computerOf, connect, disconnect, forget, pushTurnedOff, pushTurnedOn, setBackgroundConnection, setConversationAlerts, setLock, setOfflineAlerts, setOfflineRecovery, startBackgroundConnection, useSession } from '../session'
+import { APPEARANCES, PALETTE_NAMES, appearanceOf, paletteOf, type AppearanceChoice, type PaletteName } from '../appearance-choice'
+import { computerOf, connect, disconnect, forget, pushTurnedOff, pushTurnedOn, setAppearance, setBackgroundConnection, setConversationAlerts, setLock, setPalette, setOfflineAlerts, setOfflineRecovery, startBackgroundConnection, useSession } from '../session'
 import { quotaNotices, openAppSettings, pushAvailable, startPush, usePush, type PushState } from '../push'
 import type { Computer } from '../storage'
-import { type, useTheme } from '../theme'
+import { PALETTES, radius, type, useTheme } from '../theme'
 import { checkNow, currentVersion, updatesSupported, useUpdate } from '../updates'
 import { updateFailure } from '../update-failure'
-import { ListGroup, ListRow, Muted } from './ui'
+import { ListGroup, ListRow, Muted, Segmented, tap } from './ui'
 
 // The phone's settings as groups, shared by the 我的 tab and the settings reached with no computer
-// picked: notifications, security, the current computer and about.
+// picked: notifications, appearance, security, the current computer and about.
 
-// The track in the primary colour when on, the thumb as the mockup's: card off, on-primary on. In
-// dark a card-coloured thumb vanishes into the card, so it is grey there.
+// The track in the theme colour when on. The thumb is the card's colour in light, where a palette
+// whose text on the accent is dark would otherwise draw a black knob; in dark a card-coloured thumb
+// vanishes into the card, so it is grey off and on-primary on.
 function SettingSwitch(props: Omit<ComponentProps<typeof Switch>, 'trackColor' | 'thumbColor'>) {
   const theme = useTheme()
   const dark = useColorScheme() === 'dark'
-  return <Switch {...props} trackColor={{ true: theme.primary, false: theme.sunken }} thumbColor={props.value ? theme.primaryText : dark ? theme.text3 : theme.surface} />
+  return <Switch {...props} trackColor={{ true: theme.primary, false: theme.sunken }} thumbColor={!dark ? theme.surface : props.value ? theme.primaryText : theme.text3} />
 }
 
 function pushText(state: PushState, refused: string | null): string {
@@ -140,6 +142,46 @@ export function NotificationGroup({ computer }: { computer: Computer | null }) {
   return rows.length > 0 ? <ListGroup title={t('notifications')}>{rows}</ListGroup> : null
 }
 
+const PALETTE_LABELS = {
+  terracotta: 'paletteTerracotta',
+  indigo: 'paletteIndigo',
+  nord: 'paletteNord',
+  paper: 'palettePaper',
+  catppuccin: 'paletteCatppuccin'
+} as const satisfies Record<PaletteName, string>
+
+const SCHEME_LABELS = { system: 'colorSchemeSystem', light: 'colorSchemeLight', dark: 'colorSchemeDark' } as const satisfies Record<AppearanceChoice, string>
+
+// A palette as a disc split between its page and its accent, in the scheme showing now: the
+// tinted pages tell nord, paper and catppuccin apart where the accents alone are close.
+function PaletteSwatch({ name, picked }: { name: PaletteName; picked: boolean }) {
+  const theme = useTheme()
+  const colors = PALETTES[name][useColorScheme() === 'dark' ? 'dark' : 'light']
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={t(PALETTE_LABELS[name])} accessibilityState={{ selected: picked }} hitSlop={2}
+      onPress={() => { if (!picked) { tap(); void setPalette(name) } }}
+      style={[styles.ring, { borderColor: picked ? theme.selected : 'transparent' }]}>
+      <View style={[styles.swatch, { borderColor: theme.borderStrong }]}>
+        <View style={[styles.half, { backgroundColor: colors.bg }]} />
+        <View style={[styles.half, { backgroundColor: colors.accent }]} />
+      </View>
+    </Pressable>
+  )
+}
+
+export function AppearanceGroup() {
+  const palette = useSession((s) => paletteOf(s.settings.palette))
+  const appearance = useSession((s) => appearanceOf(s.settings.appearance))
+  return (
+    <ListGroup title={t('appearance')}>
+      <ListRow key="palette" icon={Palette} title={t('palette')} chevron={false}
+        trailing={<View style={styles.swatches}>{PALETTE_NAMES.map((name) => <PaletteSwatch key={name} name={name} picked={name === palette} />)}</View>} />
+      <ListRow key="scheme" icon={SunMoon} title={t('colorScheme')} chevron={false}
+        trailing={<Segmented choices={APPEARANCES.map((value) => ({ value, label: t(SCHEME_LABELS[value]) }))} value={appearance} onChange={(value) => void setAppearance(value)} />} />
+    </ListGroup>
+  )
+}
+
 export function SecurityGroup() {
   const settings = useSession((s) => s.settings)
   const [lockable, setLockable] = useState<boolean | null>(null)
@@ -217,3 +259,10 @@ export function AboutGroup() {
     </>
   )
 }
+
+const styles = StyleSheet.create({
+  swatches: { flexDirection: 'row', gap: 2 },
+  ring: { width: 34, height: 34, borderRadius: radius.pill, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  swatch: { width: 24, height: 24, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', flexDirection: 'row', transform: [{ rotate: '-45deg' }] },
+  half: { flex: 1 }
+})

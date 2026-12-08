@@ -52,7 +52,7 @@ export function ChoiceList({ title, choices, current, onPick, detailLines = 1, d
               <Text style={[type.rowTitle, { color: theme.text, fontWeight: checked(value) ? '600' : '400' }]}>{label}</Text>
               {detail ? <Text style={[type.rowSub, { color: theme.textMuted }]} numberOfLines={detailLines}>{detail}</Text> : null}
             </View>
-            {checked(value) ? <Check size={18} color={theme.text} /> : null}
+            {checked(value) ? <Check size={18} color={theme.selected} /> : null}
           </Pressable>
         ))}
       </View>
