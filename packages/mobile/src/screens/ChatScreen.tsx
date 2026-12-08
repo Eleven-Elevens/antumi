@@ -77,15 +77,20 @@ function latestState(items: readonly ChatItem[]): StateItem | null {
 
 // Where the conversation runs, then how full its context is: by share of the window, or only the
 // tokens where the agent reports no window. Tinted as it nears full, at the desktop's thresholds.
+// A long place gives way; the context use always shows whole.
 function Subtitle({ place, context }: { place: string; context: ChatContextUse | null }) {
   const theme = useTheme()
   const ratio = context?.window ? Math.min(1, context.used / context.window) : null
   const color = ratio === null || ratio < 0.6 ? theme.text3 : ratio < 0.85 ? theme.waiting : theme.danger
   return (
-    <Text style={[type.meta, styles.centered, { color: theme.text3 }]} numberOfLines={1}>
-      {place}
-      {context ? <> · <Text style={{ color }}>{t('contextUse', { value: ratio === null ? formatTokens(context.used) : `${Math.round(ratio * 100)}%` })}</Text></> : null}
-    </Text>
+    <View style={styles.subtitle}>
+      <Text style={[type.meta, styles.place, { color: theme.text3 }]} numberOfLines={1}>{place}</Text>
+      {context ? (
+        <Text style={[type.meta, { color: theme.text3 }]} numberOfLines={1}>
+          {' · '}<Text style={{ color }}>{t('contextUse', { value: ratio === null ? formatTokens(context.used) : `${Math.round(ratio * 100)}%` })}</Text>
+        </Text>
+      ) : null}
+    </View>
   )
 }
 
@@ -599,7 +604,8 @@ export function ChatScreen({ id }: { id: string }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   strong: { fontWeight: '600' },
-  centered: { textAlign: 'center' },
+  subtitle: { flexDirection: 'row', maxWidth: '100%' },
+  place: { flexShrink: 1 },
   bar: { height: bars.nav, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, gap: space.xs },
   barSide: { flexDirection: 'row', alignItems: 'center' },
   barRight: { justifyContent: 'flex-end' },
