@@ -1,6 +1,6 @@
 import { Fragment, createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react'
 import { useReducedMotion } from 'react-native-reanimated'
-import { ActivityIndicator, Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native'
+import { ActivityIndicator, Animated, Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native'
 import {
   Brain, ChevronDown, ChevronRight, ChevronUp, CircleAlert, CircleCheck, CircleX, Clock, FilePen, FileText, Gauge, Globe, Hand, Info, ListChecks, RotateCcw, Search, Shield, Terminal, Users, Wrench,
   type LucideIcon
@@ -364,7 +364,10 @@ type DockScroll = ComponentRef<typeof ScrollView>
 function DockBody({ children, ref }: { children: ReactNode; ref?: Ref<DockScroll> }) {
   const { height } = useWindowDimensions()
   return (
-    <ScrollView ref={ref} style={[styles.dockBody, { maxHeight: height * 0.4 }]} contentContainerStyle={styles.dockBodyContent} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+    // With the keyboard up the card can fill all the room above the composer, leaving no chat to drag:
+    // on iOS, which has no back key, dragging the card puts the keyboard away instead.
+    <ScrollView ref={ref} style={[styles.dockBody, { maxHeight: height * 0.4 }]} contentContainerStyle={styles.dockBodyContent} nestedScrollEnabled keyboardShouldPersistTaps="handled"
+      keyboardDismissMode={Platform.OS === 'ios' ? 'on-drag' : 'none'}>
       {children}
     </ScrollView>
   )
