@@ -2,7 +2,7 @@ import { Fragment, createContext, useContext, useEffect, useRef, useState, type 
 import { useReducedMotion } from 'react-native-reanimated'
 import { ActivityIndicator, Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native'
 import {
-  Brain, ChevronDown, ChevronRight, CircleAlert, CircleCheck, CircleX, Clock, FilePen, FileText, Gauge, Globe, Hand, Info, ListChecks, RotateCcw, Search, Shield, Terminal, Users, Wrench,
+  Brain, ChevronDown, ChevronRight, ChevronUp, CircleAlert, CircleCheck, CircleX, Clock, FilePen, FileText, Gauge, Globe, Hand, Info, ListChecks, RotateCcw, Search, Shield, Terminal, Users, Wrench,
   type LucideIcon
 } from 'lucide-react-native'
 import {
@@ -21,7 +21,8 @@ import { elapsed } from '../conversation-rows'
 import { ImageViewer } from './image-viewer'
 import { CommandBlock } from './command-block'
 import { Markdown } from './markdown'
-import { Button, confirmTap } from './ui'
+import { KeyboardController } from 'react-native-keyboard-controller'
+import { Button, confirmTap, tap, useKeyboardHeight } from './ui'
 import { useNow } from './quota'
 import { StatusGlyph } from './status-glyph'
 import { fileSizeLabel, textWithoutUploadedFiles, uploadedFiles, type UploadedFile } from '../uploaded-files'
@@ -370,6 +371,32 @@ export function DockCard({ children }: { children: ReactNode }) {
   return <View style={[styles.dock, { backgroundColor: theme.surface, borderColor: theme.border, shadowColor: theme.shadow }]}>{children}</View>
 }
 
+// Less room than this left above the keyboard holds no card beside the composer, which must stay in
+// view: the card folds to one line until the keyboard goes.
+const FOLD_ROOM = 420
+
+// typing: in a field of the card's own, which must stay in view instead.
+function useDockFolded(typing = false): boolean {
+  const { height } = useWindowDimensions()
+  const keyboard = useKeyboardHeight()
+  return !typing && keyboard > 0 && height - keyboard < FOLD_ROOM
+}
+
+// A folded card: what kind of request and what it asks, on one line; tapped, the keyboard goes and
+// the card opens in full again.
+function FoldedDock({ icon, label, summary }: { icon: ReactNode; label: string; summary: string }) {
+  const theme = useTheme()
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label} · ${summary}`} accessibilityState={{ expanded: false }} onPress={() => { tap(); void KeyboardController.dismiss() }}
+      style={[styles.dock, styles.dockFolded, { backgroundColor: theme.surface, borderColor: theme.border, shadowColor: theme.shadow }]}>
+      {icon}
+      <Text style={[type.sectionLabel, { color: theme.waiting }]}>{label}</Text>
+      <Text style={[type.secondary, styles.flex, { color: theme.text }]} numberOfLines={1}>{summary}</Text>
+      <ChevronUp size={16} color={theme.text3} />
+    </Pressable>
+  )
+}
+
 // "需要你确认 · 1/3": what kind of request, and where it stands among those open.
 function DockKicker({ icon, label, open }: { icon: ReactNode; label: string; open?: number }) {
   const theme = useTheme()
@@ -417,6 +444,8 @@ export function ApprovalDock({ item, tool, conversation }: { item: Approval; too
     setBusy(null)
   }
   const open = conversation.chat?.request?.requestId === item.requestId ? conversation.chat.request.open : undefined
+  const folded = useDockFolded()
+  if (folded) return <FoldedDock icon={<Shield size={14} color={theme.waiting} strokeWidth={2.2} />} label={t('needsApproval')} summary={title} />
   return (
     <DockCard>
       <DockBody>
@@ -462,6 +491,8 @@ export function QuestionDock({ item, conversation }: { item: Question; conversat
   const theme = useTheme()
   const [picked, setPicked] = useState<Record<string, string[]>>({})
   const [busy, setBusy] = useState(false)
+  const [typing, setTyping] = useState(false)
+  const folded = useDockFolded(typing)
   const body = useRef<DockScroll>(null)
   const tops = useRef<Record<string, number>>({})
   const typed = (question: ChatQuestion) => question.freeTextField ? picked[question.freeTextField]?.[0] ?? '' : ''
@@ -510,6 +541,7 @@ export function QuestionDock({ item, conversation }: { item: Question; conversat
   // so the dock only shows it in full.
   const unpickable = item.questions.some((question) => question.options.length === 0 && !question.freeTextField)
   const open = conversation.chat?.request?.requestId === item.requestId ? conversation.chat.request.open : undefined
+  if (folded) return <FoldedDock icon={<StatusGlyph status="waiting" />} label={t('asksYou')} summary={item.questions[0]?.question ?? ''} />
   return (
     <DockCard>
       <DockKicker icon={<StatusGlyph status="waiting" />} label={t('asksYou')} open={open} />
@@ -536,6 +568,8 @@ export function QuestionDock({ item, conversation }: { item: Question; conversat
             <TextInput
               value={typed(question)}
               onChangeText={(text) => writeAnswer(question, text)}
+              onFocus={() => setTyping(true)}
+              onBlur={() => setTyping(false)}
               editable={canOperate() && !busy}
               maxLength={2000}
               placeholder={t('writeOwnAnswer')}
@@ -742,14 +776,17 @@ const styles = StyleSheet.create({
   turnRequestsList: { marginLeft: space.sm, paddingLeft: space.sm, borderLeftWidth: StyleSheet.hairlineWidth, gap: 2 },
   output: { borderRadius: radius.tile, padding: space.sm, marginBottom: space.sm },
   outputText: { fontFamily: mono, fontSize: 12, lineHeight: 18 },
+  // It and its body give way when the room above the composer runs out (the keyboard is up), the
+  // answers kept and the body scrolling.
   dock: {
-    marginHorizontal: space.md, marginBottom: space.sm, borderRadius: radius.floating, borderWidth: StyleSheet.hairlineWidth, padding: 14, gap: 10,
+    flexShrink: 1, marginHorizontal: space.md, marginBottom: space.sm, borderRadius: radius.floating, borderWidth: StyleSheet.hairlineWidth, padding: 14, gap: 10,
     elevation: 6, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 1, shadowRadius: 20
   },
   kicker: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   code: { fontFamily: mono, fontSize: 13, lineHeight: 18, borderRadius: radius.tile, paddingHorizontal: space.md, paddingVertical: 9, overflow: 'hidden' },
   plan: { borderRadius: radius.control, padding: space.md },
-  dockBody: { flexGrow: 0 },
+  dockBody: { flexGrow: 0, flexShrink: 1 },
+  dockFolded: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: space.md },
   dockBodyContent: { gap: 10 },
   dockButtons: { flexDirection: 'row', gap: space.sm },
   dockLink: { alignSelf: 'center', minHeight: 32, justifyContent: 'center', paddingHorizontal: space.md },

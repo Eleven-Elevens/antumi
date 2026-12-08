@@ -452,6 +452,11 @@ export function useKeyboardCovers(): boolean {
   return useKeyboardState((state) => state.isVisible && state.height > 0)
 }
 
+// How much of the window the keyboard covers now; 0 while it is away.
+export function useKeyboardHeight(): number {
+  return useKeyboardState((state) => state.isVisible ? state.height : 0)
+}
+
 // Padded by the keyboard's height as it is now, the content reaching the window's bottom edge. The
 // library's KeyboardAvoidingView scales the height an opening set out with instead, so a keyboard
 // that grows a toolbar while it opens (WeChat's, on some phones) ends up over what sits at the bottom.
