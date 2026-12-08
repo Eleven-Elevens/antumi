@@ -166,5 +166,6 @@ const styles = StyleSheet.create({
   status: { width: 24, height: 20, alignItems: 'center', justifyContent: 'center' },
   statusTop: { alignSelf: 'flex-start' },
   main: { flex: 1, minWidth: 0, gap: 2 },
-  project: { flexShrink: 0, maxWidth: '40%', marginLeft: space.sm }
+  // Capped so the title keeps most of the row however long the folder's name.
+  project: { flexShrink: 0, maxWidth: '28%', marginLeft: space.sm }
 })
