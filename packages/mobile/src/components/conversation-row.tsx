@@ -12,6 +12,7 @@ import { plainSnippet } from '../search-snippet'
 import { requestIsCommand, requestText, waitingContext } from '../waiting-items'
 import { useNow } from './quota'
 import { StatusGlyph, statusColor } from './status-glyph'
+import { useSavedFace } from './agent-face'
 import { AgentTile, RowDivider, tap } from './ui'
 import { useQuickAnswer } from './waiting'
 
@@ -49,6 +50,7 @@ export function ConversationRow({ conversation, snippet, onPress, onLongPress, t
   const color = statusColor(theme, status)
   const caller = useSession((s) => conversation.parentConversationId ? s.conversations[conversation.parentConversationId] : undefined)
   const started = turnStart(conversation)
+  const face = useSavedFace(conversation.profile?.id)
   const text = preview(conversation, snippet)
   const title = conversation.title || t('untitled')
   const question = conversation.chat?.request?.kind === 'question'
@@ -74,7 +76,7 @@ export function ConversationRow({ conversation, snippet, onPress, onLongPress, t
           </Text>
         ) : null}
         <View style={styles.line3}>
-          <AgentTile agent={conversation.agent} />
+          <AgentTile agent={conversation.agent} face={face} />
           <Text style={[type.meta, styles.shrink, { color: theme.text3 }]} numberOfLines={1}>{caller ? waitingContext(conversation, caller) : where(conversation)}</Text>
           {answers && status === 'waiting' && ((question && canOperate()) || opens) ? (
             <Pressable accessibilityRole="button" hitSlop={12} onPress={() => { tap(); open() }} style={styles.answer}>

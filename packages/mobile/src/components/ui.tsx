@@ -10,6 +10,7 @@ import { ago, t } from '../i18n'
 import { push } from '../navigation'
 import { computerOf, connect, dismissNotice, useSession } from '../session'
 import { bars, radius, space, type, useTheme } from '../theme'
+import { MascotFace, type Face } from './agent-face'
 import { AgentMark } from './agent-mark'
 
 // The pieces every screen is built of.
@@ -105,11 +106,13 @@ export function Segmented<T extends string>({ choices, value, onChange, wide = f
   )
 }
 
-// An agent's mark on a small tile, ahead of its name in a meta line.
-export function AgentTile({ agent }: { agent: AgentKind }) {
+// An agent's mark on a small tile, ahead of its name in a meta line; a saved agent's face in its place.
+export function AgentTile({ agent, face = null }: { agent: AgentKind; face?: Face | null }) {
   const theme = useTheme()
+  if (face) return <MascotFace face={face} size={AGENT_TILE} />
   return <View style={[styles.agentTile, { backgroundColor: theme.raised }]}><AgentMark agent={agent} size={9} color={theme.textMuted} /></View>
 }
+const AGENT_TILE = 14
 
 type ScreenProps = {
   title: string
@@ -376,9 +379,10 @@ export function EmptyState({ icon: Icon, image, title, body, action }: { icon: L
   )
 }
 
-// An agent's mark on a soft disc.
-export function AgentAvatar({ agent, size = 40 }: { agent: AgentKind; size?: number }) {
+// An agent's mark on a soft disc; a saved agent's face, frameless, in its place.
+export function AgentAvatar({ agent, face = null, size = 40 }: { agent: AgentKind; face?: Face | null; size?: number }) {
   const theme = useTheme()
+  if (face) return <MascotFace face={face} size={size} />
   return (
     <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: theme.raised }]}>
       <AgentMark agent={agent} size={size * 0.5} color={theme.text} />
@@ -496,7 +500,7 @@ const styles = StyleSheet.create({
   segmented: { flexDirection: 'row', alignSelf: 'flex-start', height: 34, padding: 2, borderRadius: radius.tile },
   segmentedWide: { alignSelf: 'stretch', height: 38 },
   segment: { minWidth: 56, paddingHorizontal: 14, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
-  agentTile: { width: 14, height: 14, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
+  agentTile: { width: AGENT_TILE, height: AGENT_TILE, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
   button: { minHeight: 44, paddingHorizontal: space.lg, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 },
   buttonWide: { alignSelf: 'stretch' },
   buttonText: { fontSize: 15, lineHeight: 20, fontWeight: '600' },

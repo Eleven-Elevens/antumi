@@ -5,6 +5,7 @@ import type { Conversation, Task } from '@antumi/protocol'
 import { conversationStatus } from '../conversation-rows'
 import { MoreRow, ROW_STATUS_INSET, SmallButton, STATE_WORDS } from '../components/conversation-row'
 import { ProjectFilter } from '../components/project-filter'
+import { useSavedFace } from '../components/agent-face'
 import { RingedAvatar } from '../components/ringed-avatar'
 import { TabScreen, useTabShown } from '../components/tab-screen'
 import { TaskGlyph } from '../components/task-glyph'
@@ -85,6 +86,7 @@ function ReviewCard({ task }: { task: Task }) {
   const theme = useTheme()
   const tasks = useSession((s) => s.tasks)
   const profiles = useSession((s) => s.agents)
+  const face = useSavedFace(task.profileId)
   const operates = useSession((s) => s.status === 'online' && s.welcome?.access === 'operate')
   const [busy, setBusy] = useState(false)
   const actions = taskActions(task, tasks, operates).map(({ action }) => action)
@@ -100,7 +102,7 @@ function ReviewCard({ task }: { task: Task }) {
       <RowDivider inset={CARD_PADDING} />
       <Text style={[type.rowTitle, styles.strong, { color: theme.text }]} numberOfLines={1}>{task.title}</Text>
       <View style={styles.byline}>
-        {task.agent ? <AgentTile agent={task.agent} /> : null}
+        {task.agent ? <AgentTile agent={task.agent} face={face} /> : null}
         <Text style={[type.rowSub, styles.fill, { color: theme.textMuted }]} numberOfLines={1}>{taskByline(task, profiles)}</Text>
       </View>
       {actions.length > 0 ? (
@@ -128,6 +130,7 @@ function TaskRow({ task, ticking = true }: { task: Task; ticking?: boolean }) {
   const theme = useTheme()
   const chat = useSession((s) => task.conversationId ? s.conversations[task.conversationId] : undefined)
   const profiles = useSession((s) => s.agents)
+  const face = useSavedFace(task.profileId)
   const running = task.status === 'running'
   const line = running ? runningLine(chat, taskByline(task, profiles)) : null
   const status = chat ? conversationStatus(chat) : null
@@ -145,7 +148,7 @@ function TaskRow({ task, ticking = true }: { task: Task; ticking?: boolean }) {
         ) : null}
       </View>
       {running && task.agent ? (
-        <RingedAvatar agent={task.agent} size={24} status={status === 'waiting' ? 'waiting' : status === 'running' ? 'running' : null} animate={ticking} />
+        <RingedAvatar agent={task.agent} face={face} size={24} status={status === 'waiting' ? 'waiting' : status === 'running' ? 'running' : null} animate={ticking} />
       ) : !running && project ? (
         <Text style={[type.meta, styles.project, { color: theme.text3 }]} numberOfLines={1}>{folderName(project)}</Text>
       ) : null}

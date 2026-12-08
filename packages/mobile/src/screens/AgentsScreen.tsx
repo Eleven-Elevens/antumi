@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Bot } from 'lucide-react-native'
 import type { AgentKind, AgentProfile, Conversation } from '@antumi/protocol'
 import { activityText, agentActivity } from '../agent-activity'
+import { profileFace } from '../components/agent-face'
 import { AgentMark } from '../components/agent-mark'
 import { useReadyAgents } from '../components/pickers'
 import { RingedAvatar } from '../components/ringed-avatar'
@@ -54,7 +55,7 @@ function AgentRow({ profile, conversations, ticking }: { profile: AgentProfile; 
     <Pressable accessibilityRole="button" accessibilityLabel={`${profile.name} · ${line}`} onPress={() => { tap(); push({ name: 'agent', id: profile.id }) }}
       style={({ pressed }) => [styles.agent, { backgroundColor: pressed ? theme.press : 'transparent' }]}>
       <RowDivider inset={AGENT_TEXT_INSET} />
-      <RingedAvatar agent={profile.agent} status={activity?.status ?? null} animate={ticking} />
+      <RingedAvatar agent={profile.agent} face={profileFace(profile)} status={activity?.status ?? null} animate={ticking} />
       <View style={styles.main}>
         <View style={styles.line}>
           <Text style={[type.rowTitle, styles.fill, { color: theme.text }]} numberOfLines={1}>{profile.name}</Text>

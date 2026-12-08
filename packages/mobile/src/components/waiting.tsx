@@ -11,6 +11,7 @@ import { opensToAnswer, quickAnswer, requestIsCommand, requestText, waitingConte
 import { CommandBlock } from './command-block'
 import { Sheet } from './sheet'
 import { StatusGlyph } from './status-glyph'
+import { useSavedFace } from './agent-face'
 import { AgentTile, Button, confirmTap, tap } from './ui'
 
 // Conversations waiting on the user, answered where they are shown: a row in the conversation
@@ -52,6 +53,7 @@ function NeedsYouCard({ conversation, onOpen }: { conversation: Conversation; on
   const caller = useCaller(conversation)
   const question = conversation.chat?.request?.kind === 'question'
   const command = requestIsCommand(conversation)
+  const face = useSavedFace(conversation.profile?.id)
   return (
     <View style={[styles.card, { backgroundColor: theme.surface }]}>
       <View style={styles.kicker}>
@@ -61,7 +63,7 @@ function NeedsYouCard({ conversation, onOpen }: { conversation: Conversation; on
       <View style={styles.titles}>
         <Text style={[type.rowTitle, styles.strong, { color: theme.text }]} numberOfLines={1}>{conversation.title || t('untitled')}</Text>
         <View style={styles.meta}>
-          <AgentTile agent={conversation.agent} />
+          <AgentTile agent={conversation.agent} face={face} />
           <Text style={[type.meta, styles.flex, { color: theme.text3 }]} numberOfLines={1}>{caller ? waitingContext(conversation, caller) : where(conversation)}</Text>
         </View>
       </View>

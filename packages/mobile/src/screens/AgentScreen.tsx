@@ -8,6 +8,7 @@ import { conversationStatus, type ConversationStatus } from '../conversation-row
 import { MoreRow, ROW_STATUS_INSET } from '../components/conversation-row'
 import { useModelLabel } from '../components/pickers'
 import { LineMeasure } from '../components/line-measure'
+import { profileFace } from '../components/agent-face'
 import { RingedAvatar } from '../components/ringed-avatar'
 import { RoutineRow } from '../components/routine-row'
 import { StatusGlyph } from '../components/status-glyph'
@@ -71,7 +72,7 @@ export function AgentScreen({ id }: { id: string }) {
   return (
     <Screen title={profile.name} bar={bar} onRefresh={online ? async () => { await refresh(); await load() } : undefined}>
       <View style={styles.head}>
-        <RingedAvatar agent={profile.agent} size={72} status={activity?.status ?? null} />
+        <RingedAvatar agent={profile.agent} face={profileFace(profile)} size={72} status={activity?.status ?? null} />
         <Text style={[type.detailTitle, styles.centre, { color: theme.text }]} numberOfLines={2}>{profile.name}</Text>
         {profile.description.trim() ? <Description text={profile.description.trim()} /> : null}
         <View style={styles.chips}>

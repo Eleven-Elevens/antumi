@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Check, ChevronLeft, ChevronRight, ClipboardList, Cpu, Ellipsis, Folder, ListTodo, MessageSquare, Play, Search, ShieldCheck, X, type LucideIcon } from 'lucide-react-native'
 import type { ChatPermissionMode, StartBlocker } from '@antumi/protocol'
 import { conversationStatus, stateWord } from '../conversation-rows'
+import { MascotFace, useSavedFace } from '../components/agent-face'
 import { AgentMark } from '../components/agent-mark'
 import { STATE_WORDS } from '../components/conversation-row'
 import { Markdown } from '../components/markdown'
@@ -53,6 +54,7 @@ export function TaskScreen({ id, sendBack }: { id: string; sendBack: boolean }) 
   // which it replaces.
   const [word, setWord] = useState<string | null>(() => sendBack ? draftOf(task?.conversationId ?? null) : null)
   const modelLabel = useModelLabel(task?.agent, task?.launch.modelProvider, task?.launch.model)
+  const face = useSavedFace(task?.profileId)
   if (!task) {
     return <Screen title={t('task')} onBack={() => pop()}><EmptyState icon={ListTodo} title={t('taskGone')} /></Screen>
   }
@@ -127,7 +129,7 @@ export function TaskScreen({ id, sendBack }: { id: string; sendBack: boolean }) 
           <Text style={[type.detailTitle, styles.title, { color: theme.text }]} selectable>{task.title}</Text>
           <View style={styles.chips}>
             <Tag leading={<TaskGlyph status={task.status} />} label={t('chipStatus')} value={strings.status[task.status]} background={taskStatusSoft(theme, task.status)} />
-            {assignee ? <Tag leading={task.agent ? <AgentMark agent={task.agent} size={14} color={theme.textMuted} /> : undefined} label={t('assignee')} value={assignee} /> : null}
+            {assignee ? <Tag leading={face ? <MascotFace face={face} size={14} /> : task.agent ? <AgentMark agent={task.agent} size={14} color={theme.textMuted} /> : undefined} label={t('assignee')} value={assignee} /> : null}
             {task.repos.length > 0 ? <Tag icon={Folder} label={t('project')} value={task.repos.map((repo) => folderName(repo.path)).join(' · ')} /> : null}
             {mode ? <Tag icon={ShieldCheck} label={t('chipMode')} value={task.agent ? modeName(task.agent, mode) : globalPermissionModeName(mode)} /> : null}
             {task.launch.model ? <Tag icon={Cpu} label={t('chipModel')} value={modelLabel ?? task.launch.model} head={!modelLabel} /> : null}
