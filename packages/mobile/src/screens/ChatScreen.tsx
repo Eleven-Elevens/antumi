@@ -219,6 +219,7 @@ function QueuedMessages({ conversation, state, canInsert }: { conversation: Conv
 // The agent leads, for a handoff where the chat's agent is the user's to change; what the stage
 // offers follows, once it has said.
 function OptionsSheet({ conversation, state, handoff, onClose }: { conversation: Conversation; state: StateItem | null; handoff: boolean; onClose: () => void }) {
+  const theme = useTheme()
   const { id, agent } = conversation
   const next = conversation.chatOptions
   // A session outlives its agent process: chat is there only while one is attached to answer.
@@ -254,7 +255,11 @@ function OptionsSheet({ conversation, state, handoff, onClose }: { conversation:
   const memberMode = useSession((s) => memberModeSwitchable(conversation, s.welcome?.features ?? []))
   const locks = optionLocks(conversation, live, switching, memberMode)
   const modes = offeredPermissionModes(conversation, state?.permissionModes ?? [], memberMode)
-  const note = locks.note ? t(locks.note) : null
+  // The standing reason sits above the lists; a save in progress is said beside the title, so the
+  // rows under the user's finger do not move while it lasts.
+  const updating = switching || locks.note === 'optionsUpdating'
+  const standing = optionLocks(conversation, live, false, memberMode).note
+  const note = standing && standing !== 'optionsUpdating' ? t(standing) : null
   const pick = (option: ChatOption) => (value: string) => {
     setPicked((current) => ({ ...current, [option]: value }))
     setSaving((count) => count + 1)
@@ -270,14 +275,14 @@ function OptionsSheet({ conversation, state, handoff, onClose }: { conversation:
     })
   }
   return (
-    <Sheet title={t('options')} onClose={onClose}>
+    <Sheet title={t('options')} onClose={onClose} extra={updating ? <Text style={[type.meta, { color: theme.textMuted }]}>{t('optionsUpdating')}</Text> : undefined}>
       {handoff ? (
         <ChoiceList title={t('agent')} choices={[{ value: agent, label: agentName(agent), detail: t('handOffAction') }]} current={null}
           onPick={() => { onClose(); push({ name: 'handoff', id }) }} />
       ) : null}
       {note ? <Muted>{note}</Muted> : null}
       <ProviderChoice agent={agent} value={conversation.modelProvider ?? null}
-        disabled={switching || Boolean(conversation.profile || conversation.helperOf || conversation.squadRunId || conversation.parentConversationId || conversation.discussionId || conversation.starting || conversation.archivedAt) || Boolean(conversation.sessionId && conversation.chat?.turn !== 'idle')}
+        disabled={switching || Boolean(conversation.profile || conversation.helperOf || conversation.squadRunId || conversation.parentConversationId || conversation.workspaceReadOnly || conversation.discussionId || conversation.starting || conversation.archivedAt) || Boolean(conversation.sessionId && conversation.chat?.turn !== 'idle')}
         onChange={(provider) => Alert.alert(t('provider'), t('providerSwitchConfirm'), [{ text: t('back'), style: 'cancel' }, { text: t('switchProvider'), onPress: () => void switchProvider(id, provider) }])} />
       {state ? (
         <>
