@@ -478,6 +478,9 @@ export function ChatScreen({ id }: { id: string }) {
       <KeyboardLift>
         <FlatList
           inverted
+          // Sized from zero rather than from its rows, so a long chat gives up its room before the
+          // request card below it is squeezed.
+          style={styles.flex}
           data={rows}
           keyExtractor={(row) => row.key}
           contentContainerStyle={[styles.list, rows.length === 0 && styles.grow]}
