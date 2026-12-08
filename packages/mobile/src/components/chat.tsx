@@ -716,7 +716,10 @@ export function ChecklistSteps({ todos }: { todos: readonly ChatTodo[] }) {
   const theme = useTheme()
   return todos.map((todo, index) => (
     <View key={index} style={styles.todo}>
-      {todo.status === 'completed' ? <CircleCheck size={15} color={theme.success} /> : todo.status === 'in_progress' ? <ActivityIndicator size="small" color={theme.running} /> : <View style={[styles.todoDot, { borderColor: theme.text3 }]} />}
+      {/* The spinner is wider than the marks; centred in their width, every step's text lines up. */}
+      <View style={styles.todoGlyph}>
+        {todo.status === 'completed' ? <CircleCheck size={15} color={theme.success} /> : todo.status === 'in_progress' ? <ActivityIndicator size="small" color={theme.running} /> : <View style={[styles.todoDot, { borderColor: theme.text3 }]} />}
+      </View>
       <Text style={[type.secondary, styles.flex, { color: todo.status === 'completed' ? theme.text3 : theme.text }, todo.status === 'completed' && styles.strike]}>{todo.content}</Text>
     </View>
   ))
@@ -810,6 +813,7 @@ const styles = StyleSheet.create({
   card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.group, padding: 14, gap: space.sm },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   todo: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  todoGlyph: { width: 15, alignItems: 'center', justifyContent: 'center' },
   todoDot: { width: 13, height: 13, borderRadius: radius.pill, borderWidth: 1.5, marginHorizontal: 1 },
   strike: { textDecorationLine: 'line-through' },
   stage: { alignSelf: 'flex-start', maxWidth: '100%', height: 28, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: 10, paddingRight: space.md, borderRadius: radius.pill },
