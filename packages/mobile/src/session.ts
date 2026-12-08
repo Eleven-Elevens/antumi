@@ -45,6 +45,7 @@ import {
   type RpcResult,
   type Task,
   type TaskCall,
+  type TodoGroup,
   type ModelProvider,
   AGENT_KINDS, agentReadiness, isLocked
 } from '@antumi/protocol'
@@ -63,6 +64,7 @@ import { quotaNotices, conversationOnScreen, forgetPush, onPushChanged, pushOwns
 import { appearanceOf, paletteOf, type AppearanceChoice, type PaletteName } from './appearance-choice'
 import { applyLook } from './theme'
 import { dropCache, loadComputers, loadSettings, phoneKey, readCache, saveComputers, saveSettings, writeCache, type Computer, type Settings } from './storage'
+import { todosShown } from './conversation-todos'
 import { appendUploadedFiles, textWithoutUploadedFiles, uploadedFiles, type UploadedFile } from './uploaded-files'
 
 // The phone's one link to a computer at a time, and what it holds of it. After every connect it
@@ -1259,6 +1261,31 @@ export function agentsSupported(state: State = useSession.getState()): boolean {
 // What a saved agent has on its hands; null where the computer cannot say.
 export function agentWork(id: string): Promise<AgentWork | null> {
   return call('agentProfiles.work', { id })
+}
+
+// A conversation's to-dos while its chat is open: the list as read, then each change the computer
+// sends. Subscribed before the read, so a change that overtakes it wins. A list that cannot be read
+// is no list: the chat is what the page is for, so nothing is said.
+export function watchTodos(id: string, receive: (groups: TodoGroup[]) => void): () => void {
+  const link = connection
+  if (!link || !todosShown(link.welcome.features)) return () => {}
+  let active = true
+  let changed = false
+  const off = link.on('todos.changed', ({ conversationId, groups }) => {
+    if (!active || connection !== link || conversationId !== id) return
+    changed = true
+    receive(groups)
+  })
+  void link.call('todos.list', { id }).then((groups) => {
+    if (active && !changed && connection === link) receive(groups)
+  }).catch(() => {})
+  return () => { active = false; off() }
+}
+
+// Ticks one item, or a whole group with no item named; the answer is the list as it now stands,
+// null where the computer refused, which the notice says.
+export function checkTodo(id: string, groupId: string, itemId: string | null, done: boolean): Promise<TodoGroup[] | null> {
+  return call('todos.check', { id, groupId, done, ...(itemId !== null ? { itemId } : {}) })
 }
 
 // Its home conversation: the one it has, or one the computer opens now. An older computer makes

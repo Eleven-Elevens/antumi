@@ -8,7 +8,7 @@ import {
 import {
   CONTEXT_COMPACTED, agentDescriptor, agentResultCallIds, browserToolKind, commandExitCode, deliveredResults, diffCounts, formatTokens, isCommandTool, isPlanApproval, isPreviewTool, isSubagent,
   isTerminalRunTool, parseHandoffMessage, parseQuotes, shouldShowTurnPerformance, subagentBrief, terminalToolKind, toolDisplayStatus, toolRunStatus, withoutMessageNotes,
-  type AgentKind, type ChatDecision, type ChatDiff, type ChatImage, type ChatItem, type ChatPermissionMode, type ChatQuestion, type Conversation
+  type AgentKind, type ChatDecision, type ChatTodo, type ChatDiff, type ChatImage, type ChatItem, type ChatPermissionMode, type ChatQuestion, type Conversation
 } from '@antumi/protocol'
 import { readableNotice, turnMetricValues, turnPerformanceText, turnRequestLines, turnText, usageLimitText, workedFor } from '../chat-text'
 import { parseDiffLines } from '../diff-lines'
@@ -376,7 +376,7 @@ export function DockCard({ children }: { children: ReactNode }) {
 const FOLD_ROOM = 420
 
 // typing: in a field of the card's own, which must stay in view instead.
-function useDockFolded(typing = false): boolean {
+export function useDockFolded(typing = false): boolean {
   const { height } = useWindowDimensions()
   const keyboard = useKeyboardHeight()
   return !typing && keyboard > 0 && height - keyboard < FOLD_ROOM
@@ -702,14 +702,20 @@ export function TodosCard({ item }: { item: Extract<ChatItem, { kind: 'todos' }>
         <Text style={[type.secondary, { color: theme.text, fontWeight: '600' }]}>{t('todos')}</Text>
         <Text style={[type.caption, { color: theme.text3 }]}>{done}/{item.todos.length}</Text>
       </View>
-      {item.todos.map((todo, index) => (
-        <View key={index} style={styles.todo}>
-          {todo.status === 'completed' ? <CircleCheck size={15} color={theme.success} /> : todo.status === 'in_progress' ? <ActivityIndicator size="small" color={theme.running} /> : <View style={[styles.todoDot, { borderColor: theme.text3 }]} />}
-          <Text style={[type.secondary, styles.flex, { color: todo.status === 'completed' ? theme.text3 : theme.text }, todo.status === 'completed' && styles.strike]}>{todo.content}</Text>
-        </View>
-      ))}
+      <ChecklistSteps todos={item.todos} />
     </View>
   )
+}
+
+// The agent's steps, each with how far it is: done, under way or still to come.
+export function ChecklistSteps({ todos }: { todos: readonly ChatTodo[] }) {
+  const theme = useTheme()
+  return todos.map((todo, index) => (
+    <View key={index} style={styles.todo}>
+      {todo.status === 'completed' ? <CircleCheck size={15} color={theme.success} /> : todo.status === 'in_progress' ? <ActivityIndicator size="small" color={theme.running} /> : <View style={[styles.todoDot, { borderColor: theme.text3 }]} />}
+      <Text style={[type.secondary, styles.flex, { color: todo.status === 'completed' ? theme.text3 : theme.text }, todo.status === 'completed' && styles.strike]}>{todo.content}</Text>
+    </View>
+  ))
 }
 
 export function AssistantText({ text }: { text: string }) {
