@@ -481,6 +481,8 @@ export function ChatScreen({ id }: { id: string }) {
           // Sized from zero rather than from its rows, so a long chat gives up its room before the
           // request card below it is squeezed.
           style={styles.flex}
+          // iOS has no back key to put the keyboard away: dragging the chat does, as in Messages.
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}
           data={rows}
           keyExtractor={(row) => row.key}
           contentContainerStyle={[styles.list, rows.length === 0 && styles.grow]}
