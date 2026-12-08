@@ -1288,6 +1288,12 @@ export function checkTodo(id: string, groupId: string, itemId: string | null, do
   return call('todos.check', { id, groupId, done, ...(itemId !== null ? { itemId } : {}) })
 }
 
+// Stops one piece of the conversation's background work, apart from the turn; true once the
+// computer has passed it on. The work itself reports stopped in the chat.
+export async function stopBackgroundWork(id: string, itemId: string): Promise<boolean> {
+  return (await call('conversations.stopBackground', { id, itemId })) !== null
+}
+
 // Its home conversation: the one it has, or one the computer opens now. An older computer makes
 // none for a phone and says so in the notice.
 export async function openAgentHome(id: string): Promise<void> {
