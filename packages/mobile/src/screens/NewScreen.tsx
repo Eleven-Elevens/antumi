@@ -10,7 +10,7 @@ import { AgentMark } from '../components/agent-mark'
 import { ProjectsSheet, ProviderChoice, StartOptionSheet, modelText, startModeNote, useStartChoices, useStartOptions, type StartOptionKind } from '../components/pickers'
 import { QuotaWarning, useNow } from '../components/quota'
 import { ChoiceList, Sheet } from '../components/sheet'
-import { Button, Chip, EmptyState, KeyboardLift, LinkBanner, Muted, SectionLabel, Segmented, confirmTap, tap, useKeyboardCovers } from '../components/ui'
+import { Button, Chip, DRAG_DISMISSES_KEYBOARD, EmptyState, KeyboardLift, LinkBanner, Muted, SectionLabel, Segmented, confirmTap, tap, useKeyboardCovers } from '../components/ui'
 import { t } from '../i18n'
 import { agentName, effortName, folderName, modeName } from '../labels'
 import { pop, push } from '../navigation'
@@ -142,7 +142,7 @@ export function NewScreen({ initial, agent: initialAgent }: { initial: NewKind; 
               <X size={16} color={theme.textMuted} strokeWidth={2} />
             </Pressable>
           </View>
-          <ScrollView style={styles.fill} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+          <ScrollView style={styles.fill} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" keyboardDismissMode={DRAG_DISMISSES_KEYBOARD}>
             <LinkBanner />
             {noProjects ? <EmptyState icon={Folder} title={t('noRecentProjects')} /> : (
               <>

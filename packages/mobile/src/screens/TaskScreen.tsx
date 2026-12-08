@@ -12,7 +12,7 @@ import { useModelLabel } from '../components/pickers'
 import { Sheet } from '../components/sheet'
 import { StatusGlyph, statusColor } from '../components/status-glyph'
 import { TaskGlyph, taskStatusSoft } from '../components/task-glyph'
-import { Button, EmptyState, IconButton, KeyboardLift, ListGroup, ListRow, Muted, RowDivider, Screen, SectionLabel, Tag, confirmTap, tap, useKeyboardCovers } from '../components/ui'
+import { Button, DRAG_DISMISSES_KEYBOARD, EmptyState, IconButton, KeyboardLift, ListGroup, ListRow, Muted, RowDivider, Screen, SectionLabel, Tag, confirmTap, tap, useKeyboardCovers } from '../components/ui'
 import { strings, t } from '../i18n'
 import { folderName, globalPermissionModeName, modeName } from '../labels'
 import { pop, push } from '../navigation'
@@ -125,7 +125,7 @@ export function TaskScreen({ id, sendBack }: { id: string; sendBack: boolean }) 
   return (
     <Screen title={t('task')} bar={bar} scroll={false}>
       <KeyboardLift>
-        <ScrollView style={styles.fill} contentContainerStyle={[styles.body, { paddingBottom: actions.length > 0 ? space.xl : insets.bottom + space.xl }]} keyboardShouldPersistTaps="handled">
+        <ScrollView style={styles.fill} contentContainerStyle={[styles.body, { paddingBottom: actions.length > 0 ? space.xl : insets.bottom + space.xl }]} keyboardShouldPersistTaps="handled" keyboardDismissMode={DRAG_DISMISSES_KEYBOARD}>
           <Text style={[type.detailTitle, styles.title, { color: theme.text }]} selectable>{task.title}</Text>
           <View style={styles.chips}>
             <Tag leading={<TaskGlyph status={task.status} />} label={t('chipStatus')} value={strings.status[task.status]} background={taskStatusSoft(theme, task.status)} />

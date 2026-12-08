@@ -189,6 +189,7 @@ export function ScrollBody({ children, onRefresh, onEndReached, onScroll, bottom
   return (
     <KeyboardAwareScrollView
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode={DRAG_DISMISSES_KEYBOARD}
       contentContainerStyle={[styles.body, { paddingBottom: bottom }]}
       onScroll={onEndReached || onScroll ? ({ nativeEvent: { layoutMeasurement, contentOffset, contentSize } }) => {
         onScroll?.(contentOffset.y)
@@ -462,6 +463,10 @@ export function ActionToast({ text, action, onAction, onDone, bottom }: { text: 
     </View>
   )
 }
+
+// iOS has no back key to put the keyboard away: there a drag on a page's scrolling content takes it
+// down with the finger, as in Messages. Android keeps its back key and drags leave the keyboard be.
+export const DRAG_DISMISSES_KEYBOARD = Platform.OS === 'ios' ? 'interactive' as const : 'none' as const
 
 // Whether a docked keyboard covers the navigation bar, whose inset a bar over it then leaves out. A
 // floating keyboard (height 0, as Gboard shows with a hardware keyboard) leaves the bar uncovered.

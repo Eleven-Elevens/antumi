@@ -9,7 +9,7 @@ import { openRequest } from '../open-request'
 import { canOperate, finishTask, replyToCaller, sendTaskBack, unwatch, useSession, viewsOnly, watch, watchAgentCalls, watchTaskCalls } from '../session'
 import { radius, space, type, useTheme } from '../theme'
 import { ApprovalDock, NoticeLine, ProjectRoots, QuestionDock, approvalTool } from './chat'
-import { Button, Muted, confirmTap, tap, useKeyboardCovers } from './ui'
+import { Button, DRAG_DISMISSES_KEYBOARD, Muted, confirmTap, tap, useKeyboardCovers } from './ui'
 
 // What a conversation handed out, as its chat answers for it in place (docs/MOBILE.md): the
 // members and tasks waiting on the user, the questions they asked it, the tasks back for review.
@@ -101,7 +101,7 @@ export function CallerQuestionsDock({ handedOut }: { handedOut: HandedOut }) {
   // Its height is its content's, up to a share of the window, with the rest of the chat giving way
   // (flexShrink 0): a long question scrolls inside it, and the answer box stays above the keyboard.
   return (
-    <ScrollView style={[styles.questions, { backgroundColor: theme.surface, borderColor: theme.border, maxHeight: Math.round(height * (keyboardOpen ? 0.3 : 0.45)) }]} contentContainerStyle={styles.questionsContent} keyboardShouldPersistTaps="handled">
+    <ScrollView style={[styles.questions, { backgroundColor: theme.surface, borderColor: theme.border, maxHeight: Math.round(height * (keyboardOpen ? 0.3 : 0.45)) }]} contentContainerStyle={styles.questionsContent} keyboardShouldPersistTaps="handled" keyboardDismissMode={DRAG_DISMISSES_KEYBOARD}>
       {questions.map((asked) => (
         <View key={`${asked.callId}:${asked.open?.questionId}`} style={styles.asked}>
           <NoticeLine tone="warning" text={t('waiterQuestion', { name: asked.name })} />
