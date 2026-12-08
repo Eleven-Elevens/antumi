@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { DefaultTheme, NavigationContainer, StackActions, createNavigationContainerRef, type Theme as NavTheme } from '@react-navigation/native'
 import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack'
-import { useColorScheme } from 'react-native'
+import { Platform, useColorScheme } from 'react-native'
 import { setNavigationAdapter, syncNativeRoutes, useNavigation, type RootParamList } from './navigation'
 import { useTheme } from './theme'
 import { QuotaScreen } from './components/quota'
@@ -68,7 +68,13 @@ export function NativeNavigator() {
   }
   return (
     <NavigationContainer ref={navigationRef} theme={navTheme} onReady={() => { installAdapter(); sync() }} onStateChange={sync}>
-      <Stack.Navigator screenOptions={{ headerShown: false, animation: 'default', gestureEnabled: true, contentStyle: { backgroundColor: theme.bg } }}>
+      <Stack.Navigator screenOptions={{
+        headerShown: false, animation: 'default', gestureEnabled: true, contentStyle: { backgroundColor: theme.bg },
+        // On iOS each screen's controller sets the status bar, and the iOS 27 SDK ignores the app-wide
+        // style expo-status-bar sets, so a theme picked here against the system's would leave icons
+        // the colour of the page. Android keeps expo-status-bar.
+        ...(Platform.OS === 'ios' ? { statusBarStyle: dark ? 'light' as const : 'dark' as const } : {})
+      }}>
         <Stack.Screen name="computers" component={ComputersScreen} />
         <Stack.Screen name="pair" component={PairRoute} />
         {/* The home screen with the four tabs; tasks, agents and settings for a computer are tabs of it. */}
