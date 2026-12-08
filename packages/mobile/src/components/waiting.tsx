@@ -6,8 +6,9 @@ import { t } from '../i18n'
 import { where } from '../labels'
 import { push } from '../navigation'
 import { canOperate, respond, useSession } from '../session'
-import { mono, radius, space, type, useTheme } from '../theme'
-import { quickAnswer, requestIsCommand, requestText, waitingContext, waitingConversations } from '../waiting-items'
+import { radius, space, type, useTheme } from '../theme'
+import { opensToAnswer, quickAnswer, requestIsCommand, requestText, waitingContext, waitingConversations } from '../waiting-items'
+import { CommandBlock } from './command-block'
 import { Sheet } from './sheet'
 import { StatusGlyph } from './status-glyph'
 import { AgentTile, Button, confirmTap, tap } from './ui'
@@ -21,11 +22,13 @@ export function useWaitingConversations(): Conversation[] {
   return useMemo(() => waitingConversations(conversations, tasks), [conversations, tasks])
 }
 
-// Allow or deny a plain approval in place, as the chat would.
-export function useQuickAnswer(conversation: Conversation) {
+// Allow or deny a plain approval in place, as the chat would; room: how many characters of a
+// command the place shows (see quickAnswer). opens: the approval is answered in its chat instead.
+export function useQuickAnswer(conversation: Conversation, room?: number) {
   const [busy, setBusy] = useState<'allow' | 'deny' | null>(null)
   const request = conversation.chat?.request ?? null
-  const quick = quickAnswer(request, canOperate())
+  const quick = quickAnswer(request, canOperate(), room)
+  const opens = opensToAnswer(request, canOperate(), room)
   const answer = async (decision: 'allow' | 'deny') => {
     if (!request) return
     confirmTap()
@@ -33,7 +36,7 @@ export function useQuickAnswer(conversation: Conversation) {
     await respond(conversation.id, request.requestId, decision)
     setBusy(null)
   }
-  return { quick, busy, answer }
+  return { quick, opens, busy, answer }
 }
 
 function useCaller(conversation: Conversation): Conversation | undefined {
@@ -45,7 +48,7 @@ const open = (conversation: Conversation) => push({ name: 'chat', id: conversati
 // One waiting conversation in the needs-you sheet.
 function NeedsYouCard({ conversation, onOpen }: { conversation: Conversation; onOpen: () => void }) {
   const theme = useTheme()
-  const { quick, busy, answer } = useQuickAnswer(conversation)
+  const { quick, opens, busy, answer } = useQuickAnswer(conversation)
   const caller = useCaller(conversation)
   const question = conversation.chat?.request?.kind === 'question'
   const command = requestIsCommand(conversation)
@@ -63,7 +66,7 @@ function NeedsYouCard({ conversation, onOpen }: { conversation: Conversation; on
         </View>
       </View>
       {command ? (
-        <Text style={[styles.commandBox, { backgroundColor: theme.raised, color: theme.text }]} numberOfLines={3}>{requestText(conversation)}</Text>
+        <CommandBlock command={requestText(conversation)} lines={3} />
       ) : (
         <Text style={[type.rowTitle, styles.request, { color: theme.text }]} numberOfLines={4}>{requestText(conversation)}</Text>
       )}
@@ -74,8 +77,10 @@ function NeedsYouCard({ conversation, onOpen }: { conversation: Conversation; on
         </View>
       ) : question && canOperate() ? (
         <Button label={t('answer')} kind="primary" wide onPress={onOpen} />
+      ) : opens ? (
+        <Button label={t('viewRequest')} kind="primary" wide onPress={onOpen} />
       ) : null}
-      {quick || !(question && canOperate()) ? (
+      {quick || !(question && canOperate()) && !opens ? (
         <Pressable accessibilityRole="link" hitSlop={8} onPress={() => { tap(); onOpen() }} style={styles.link}>
           <Text style={[type.rowSub, styles.strong, { color: theme.accent }]}>{t('openConversation')}</Text>
         </Pressable>
@@ -127,7 +132,6 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   titles: { gap: 2 },
   request: { fontWeight: '400', lineHeight: 22 },
-  commandBox: { fontFamily: mono, fontSize: 13, lineHeight: 18, borderRadius: radius.tile, paddingHorizontal: space.md, paddingVertical: 9 },
   link: { alignSelf: 'flex-end' },
   bar: {
     position: 'absolute', left: space.md, right: space.md, height: NEEDS_YOU_HEIGHT, borderRadius: radius.floating, borderWidth: StyleSheet.hairlineWidth,

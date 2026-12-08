@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { ChevronDown, ChevronRight } from 'lucide-react-native'
 import { conversationCrashed, type Conversation } from '@antumi/protocol'
 import { conversationStatus, elapsed, stateWord, turnStart, type StateWord } from '../conversation-rows'
@@ -53,6 +53,8 @@ export function ConversationRow({ conversation, snippet, onPress, onLongPress, t
   const title = conversation.title || t('untitled')
   const question = conversation.chat?.request?.kind === 'question'
   const open = onPress ?? (() => push({ name: 'chat', id: conversation.id }))
+  const room = useCommandRoom()
+  const { opens } = useQuickAnswer(conversation, room)
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={[title, word ? t(STATE_WORDS[word]) : null, text].filter(Boolean).join(' · ')}
       onLongPress={onLongPress} onPress={() => { tap(); open() }}
@@ -74,13 +76,13 @@ export function ConversationRow({ conversation, snippet, onPress, onLongPress, t
         <View style={styles.line3}>
           <AgentTile agent={conversation.agent} />
           <Text style={[type.meta, styles.shrink, { color: theme.text3 }]} numberOfLines={1}>{caller ? waitingContext(conversation, caller) : where(conversation)}</Text>
-          {answers && status === 'waiting' && question && canOperate() ? (
+          {answers && status === 'waiting' && ((question && canOperate()) || opens) ? (
             <Pressable accessibilityRole="button" hitSlop={12} onPress={() => { tap(); open() }} style={styles.answer}>
-              <Text style={[type.rowSub, styles.strong, { color: theme.accent }]}>{t('answer')}</Text>
+              <Text style={[type.rowSub, styles.strong, { color: theme.accent }]}>{t(question ? 'answer' : 'viewRequest')}</Text>
             </Pressable>
           ) : null}
         </View>
-        {answers && status === 'waiting' ? <QuickAnswer conversation={conversation} /> : null}
+        {answers && status === 'waiting' ? <QuickAnswer conversation={conversation} room={room} /> : null}
       </View>
     </Pressable>
   )
@@ -92,10 +94,17 @@ function Elapsed({ since, ticking }: { since: number; ticking: boolean }) {
   return <Text style={[type.meta, { color: theme.running }]}>{elapsed(now - since)}</Text>
 }
 
+// How many monospaced characters of a command the line under a row shows beside its two buttons:
+// what is left of the window after the list's margins, the row's insets and the buttons, at 12pt.
+function useCommandRoom(): number {
+  const { width, fontScale } = useWindowDimensions()
+  return Math.floor((width - 2 * space.inset - ROW_STATUS_INSET - 14 - 2 * (56 + 6) - 20) / (7.3 * fontScale))
+}
+
 // A plain approval answered under its row: what it runs, then deny and allow.
-function QuickAnswer({ conversation }: { conversation: Conversation }) {
+function QuickAnswer({ conversation, room }: { conversation: Conversation; room: number }) {
   const theme = useTheme()
-  const { quick, busy, answer } = useQuickAnswer(conversation)
+  const { quick, busy, answer } = useQuickAnswer(conversation, room)
   if (!quick) return null
   return (
     <View style={styles.act}>

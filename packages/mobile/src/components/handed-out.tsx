@@ -8,7 +8,7 @@ import { push } from '../navigation'
 import { openRequest } from '../open-request'
 import { canOperate, finishTask, replyToCaller, sendTaskBack, unwatch, useSession, viewsOnly, watch, watchAgentCalls, watchTaskCalls } from '../session'
 import { radius, space, type, useTheme } from '../theme'
-import { ApprovalDock, NoticeLine, ProjectRoots, QuestionDock } from './chat'
+import { ApprovalDock, NoticeLine, ProjectRoots, QuestionDock, approvalTool } from './chat'
 import { Button, Muted, confirmTap, tap, useKeyboardCovers } from './ui'
 
 // What a conversation handed out, as its chat answers for it in place (docs/MOBILE.md): the
@@ -83,7 +83,7 @@ function WaiterRequest({ waiter }: { waiter: Waiter }) {
           <Text style={[type.caption, styles.link, { color: theme.accent }]}>{t('openConversation')}</Text>
         </Pressable>
       </View>
-      {request?.kind === 'approval' ? <ApprovalDock key={request.requestId} item={request} conversation={conversation} />
+      {request?.kind === 'approval' ? <ApprovalDock key={request.requestId} item={request} tool={items ? approvalTool(items, request) : undefined} conversation={conversation} />
         : request?.kind === 'question' ? <QuestionDock key={request.requestId} item={request} conversation={conversation} />
         : <View style={styles.waiterLoading}><Muted>…</Muted></View>}
     </ProjectRoots.Provider>

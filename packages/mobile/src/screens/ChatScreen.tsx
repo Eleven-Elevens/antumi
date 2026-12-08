@@ -8,7 +8,7 @@ import * as ImagePicker from 'expo-image-picker'
 import { ArrowUp, ChevronLeft, Clock, Ellipsis, MessageSquare, Plus, Square, Users, X, type LucideIcon } from 'lucide-react-native'
 import { MAX_ATTACHMENT_BYTES, MAX_CHAT_FILES, MAX_CHAT_IMAGES, agentQuestionCallIds, chatItemKey, formatTokens, isSubagent, type ChatContextUse, type ChatItem, type ChatOption, type Conversation } from '@antumi/protocol'
 import {
-  ApprovalDock, AssistantText, ChatFileCard, ChatImageView, ChatNotice, NoticeLine, ProjectRoots, QuestionDock, ReasoningLine, RequestLine, StagePill, TodosCard, ToolGroup, TurnEnd, UsageLimitLine, UserMessage,
+  ApprovalDock, AssistantText, approvalTool, ChatFileCard, ChatImageView, ChatNotice, NoticeLine, ProjectRoots, QuestionDock, ReasoningLine, RequestLine, StagePill, TodosCard, ToolGroup, TurnEnd, UsageLimitLine, UserMessage,
   type Tool
 } from '../components/chat'
 import { ComposerInput, expandSaved, useSavedCommands } from '../components/ComposerInput'
@@ -519,6 +519,7 @@ export function ChatScreen({ id }: { id: string }) {
   const items = useMemo(() => withDeliveries(chat?.items ?? [], deliveries ?? []), [chat?.items, deliveries])
   const request = useMemo(() => openRequest(items), [items])
   const state = useMemo(() => latestState(items), [items])
+  const requestTool = useMemo(() => request?.kind === 'approval' ? approvalTool(items, request) : undefined, [items, request])
   // A question asked in passing leaves the agent at work.
   const working = conversation ? turnRunning(conversation) && (!request || (request.kind === 'question' && request.async === true)) : false
   const rows = useMemo(() => rowsOf(items, working, request).reverse(), [items, working, request])
@@ -577,7 +578,7 @@ export function ChatScreen({ id }: { id: string }) {
         <TaskReviews handedOut={handedOut} />
         <WaitersDock id={conversation.id} handedOut={handedOut} />
         <CallerQuestionsDock handedOut={handedOut} />
-        {request && request.kind === 'approval' ? <ApprovalDock key={request.requestId} item={request} conversation={conversation} /> : null}
+        {request && request.kind === 'approval' ? <ApprovalDock key={request.requestId} item={request} tool={requestTool} conversation={conversation} /> : null}
         {request && request.kind === 'question' ? <QuestionDock key={request.requestId} item={request} conversation={conversation} /> : null}
         <QueuedMessages conversation={conversation} state={state} canInsert={canInsert} />
         {caller ? (

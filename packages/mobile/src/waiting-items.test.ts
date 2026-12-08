@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Conversation, type ConversationRequest, type Task } from '@antumi/protocol'
-import { quickAnswer, requestIsCommand, requestText, tasksToReview, waitingContext, waitingConversations } from './waiting-items'
+import { commandFits, opensToAnswer, quickAnswer, requestIsCommand, requestText, tasksToReview, waitingContext, waitingConversations } from './waiting-items'
 
 const approval: ConversationRequest = { requestId: 'r1', kind: 'approval', tool: 'Bash', title: 'npm test /work/app/src', decisions: ['allow', 'deny'], open: 1 }
 
@@ -54,6 +54,28 @@ describe('answering where a waiting conversation is shown', () => {
     const question: ConversationRequest = { requestId: 'q', kind: 'question', tool: null, title: 'Which?', decisions: [], open: 1 }
     expect(quickAnswer(question, true)).toBe(false)
     expect(quickAnswer(null, true)).toBe(false)
+  })
+
+  it('answers a command in place only when all of it fits there', () => {
+    expect(quickAnswer(approval, true, 30)).toBe(true)
+    expect(opensToAnswer(approval, true, 30)).toBe(false)
+    expect(quickAnswer(approval, true, 10)).toBe(false)
+    expect(opensToAnswer(approval, true, 10)).toBe(true)
+    // A first line cut by core, or a command running on past it, is never whole.
+    const cut = { ...approval, title: 'npm run build…' }
+    expect(quickAnswer(cut, true)).toBe(false)
+    expect(opensToAnswer(cut, true)).toBe(true)
+    expect(opensToAnswer(cut, false)).toBe(false)
+    // A file approval is told by its path, which needs no full view to allow.
+    expect(quickAnswer({ ...approval, tool: 'Edit', title: '/work/app/a-very-long-folder-name/and-a-file.ts' }, true, 5)).toBe(true)
+  })
+
+  it('measures a command by its columns on one line', () => {
+    expect(commandFits('npm test', 8)).toBe(true)
+    expect(commandFits('npm test', 7)).toBe(false)
+    expect(commandFits('echo 你好', 9)).toBe(true)
+    expect(commandFits('echo 你好', 8)).toBe(false)
+    expect(commandFits('ls\npwd', 50)).toBe(false)
   })
 
   it('tells the request from the project and marks commands', () => {

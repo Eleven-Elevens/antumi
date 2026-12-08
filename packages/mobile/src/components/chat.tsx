@@ -19,6 +19,7 @@ import { runSummary, toolDetail, toolLabel } from '../tool-labels'
 import { mono, radius, space, type, useTheme } from '../theme'
 import { elapsed } from '../conversation-rows'
 import { ImageViewer } from './image-viewer'
+import { CommandBlock } from './command-block'
 import { Markdown } from './markdown'
 import { Button, confirmTap } from './ui'
 import { useNow } from './quota'
@@ -382,14 +383,21 @@ function DockKicker({ icon, label, open }: { icon: ReactNode; label: string; ope
 
 // The open approval, docked above the composer: what is asked, deny and the plain allow side by side,
 // the lasting allows as links under them.
-export function ApprovalDock({ item, conversation }: { item: Approval; conversation: Conversation }) {
+// The call an approval asks about, where this chat has it.
+export function approvalTool(items: readonly ChatItem[], item: Approval): Tool | undefined {
+  return item.toolItemId ? items.find((each): each is Tool => each.kind === 'tool' && each.id === item.toolItemId && each.stageId === item.stageId) : undefined
+}
+
+// tool: the call it asks about, whose input holds the whole command where the title has only its
+// first line.
+export function ApprovalDock({ item, tool, conversation }: { item: Approval; tool: Tool | undefined; conversation: Conversation }) {
   const theme = useTheme()
   const relative = useRelative()
   const command = isCommandRequest(item.tool)
   // A command reads as code under what the agent says it does; a file approval's detail is
   // often the file's name again.
   const title = command && item.detail ? item.detail : relative(item.title)
-  const code = command ? relative(item.title) : item.detail && !title.endsWith(item.detail.trim()) ? relative(item.detail) : null
+  const code = command ? relative(tool?.input ?? item.title) : item.detail && !title.endsWith(item.detail.trim()) ? relative(item.detail) : null
   const [busy, setBusy] = useState<string | null>(null)
   const plan = isPlanApproval(item)
   const modes = (item.runModes ?? []).filter((mode): mode is ChatPermissionMode => typeof mode === 'string')
@@ -419,8 +427,8 @@ export function ApprovalDock({ item, conversation }: { item: Approval; conversat
           <View style={[styles.plan, { backgroundColor: theme.raised }]}>
             <Markdown text={item.detail} />
           </View>
-        ) : code ? <Text style={[styles.code, { color: command ? theme.text : theme.textMuted, backgroundColor: theme.raised }]} numberOfLines={8}>{code}</Text> : null}
-        {item.reason ? <Text style={[type.caption, { color: theme.textMuted }]}>{item.reason}</Text> : null}
+        ) : code && command ? <CommandBlock command={code} lines={4} />
+          : code ? <Text style={[styles.code, { color: theme.textMuted, backgroundColor: theme.raised }]} numberOfLines={8}>{code}</Text> : null}
         {canOperate() && plan && modes.length > 0 ? (
           <View style={styles.chips}>
             {modes.map((each) => (
@@ -431,6 +439,8 @@ export function ApprovalDock({ item, conversation }: { item: Approval; conversat
           </View>
         ) : null}
       </DockBody>
+      {/* Out of the scrolling part, so the warning is never half cut off above the answers. */}
+      {item.reason ? <Text style={[type.caption, { color: theme.textMuted }]}>{item.reason}</Text> : null}
       {canOperate() ? (
         <>
           <View style={styles.dockButtons}>

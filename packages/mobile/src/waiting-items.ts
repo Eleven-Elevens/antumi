@@ -22,10 +22,34 @@ export function tasksToReview(tasks: Readonly<Record<string, Pick<Task, 'status'
   return Object.values(tasks).filter((task) => task.status === 'review').length
 }
 
+function plainApproval(request: ConversationRequest | null | undefined): request is ConversationRequest {
+  return request?.kind === 'approval' && request.decisions.includes('allow') && request.tool !== null && !/ExitPlanMode|plan/i.test(request.tool)
+}
+
 // A plain approval answered with allow or deny where it is shown; a plan, or a phone that only
-// views, goes to the chat instead.
-export function quickAnswer(request: ConversationRequest | null | undefined, operates: boolean): boolean {
-  return operates && request?.kind === 'approval' && request.decisions.includes('allow') && request.tool !== null && !/ExitPlanMode|plan/i.test(request.tool)
+// views, goes to the chat instead. Nobody allows a command they were not shown in full, so a
+// command is answered in place only when all of it fits there: room is how many characters the
+// place shows (unlimited where the command can be unfolded).
+export function quickAnswer(request: ConversationRequest | null | undefined, operates: boolean, room = Infinity): boolean {
+  return operates && plainApproval(request) && (!isCommandRequest(request.tool) || commandFits(request.title, room))
+}
+
+// A plain approval that quickAnswer leaves to the chat for its length: the place offers to open it.
+export function opensToAnswer(request: ConversationRequest | null | undefined, operates: boolean, room = Infinity): boolean {
+  return operates && plainApproval(request) && !quickAnswer(request, operates, room)
+}
+
+// Whether a command shows whole in room characters on one line. The title core sends stops at the
+// command's first line, marked with an ellipsis when there was more, so that much is never whole.
+export function commandFits(command: string, room: number): boolean {
+  return !command.includes('\n') && !command.endsWith('…') && textWidth(command) <= room
+}
+
+// Wide characters (CJK, full-width forms) take two columns of a monospaced line.
+function textWidth(text: string): number {
+  let width = 0
+  for (const char of text) width += /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]|[\u{20000}-\u{3fffd}]/u.test(char) ? 2 : 1
+  return width
 }
 
 // What the request asks, its paths shown from the project.
