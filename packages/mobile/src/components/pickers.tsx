@@ -35,18 +35,25 @@ export function useStartChoices(initialAgent?: AgentKind) {
 
 export function useReadyAgents(exclude?: AgentKind, initial?: AgentKind) {
   const welcome = useSession((state) => state.welcome)
-  const [result, setResult] = useState<{ welcome: typeof welcome; agents: Awaited<ReturnType<typeof readyAgents>> } | null>(null)
+  const disabledAgents = useSession((state) => state.disabledAgents)
+  const disabledKey = disabledAgents === undefined ? undefined : [...disabledAgents].sort().join(',')
+  const [result, setResult] = useState<{ welcome: typeof welcome; disabledKey: string | undefined; attempt: number; agents: Awaited<ReturnType<typeof readyAgents>> } | null>(null)
   const [pickedAgent, setAgent] = useState<AgentKind | null>(initial ?? null)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
+    if (!welcome) return
+    if (result?.welcome === welcome && result.attempt === attempt && (disabledKey === undefined || result.disabledKey === disabledKey)) return
     let live = true
-    if (welcome) void readyAgents().then((agents) => {
-      if (live) setResult({ welcome, agents })
+    void readyAgents().then((agents) => {
+      if (!live) return
+      const latest = useSession.getState().disabledAgents
+      const resolvedKey = latest === undefined ? undefined : [...latest].sort().join(',')
+      setResult({ welcome, disabledKey: resolvedKey, attempt, agents })
     })
     return () => { live = false }
-  }, [welcome, attempt])
+  }, [welcome, disabledKey, attempt, result])
   const current = result?.welcome === welcome ? result : null
-  const offered = current?.agents?.filter(({ agent }) => agent !== exclude)
+  const offered = current?.agents?.filter(({ agent }) => agent !== exclude && !disabledAgents?.includes(agent))
   const selected = offered?.find(({ agent }) => agent === pickedAgent) ?? offered?.[0]
   return {
     agents: offered?.map(({ agent }) => agent) ?? null,

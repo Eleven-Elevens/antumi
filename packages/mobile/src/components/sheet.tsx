@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Check, X } from 'lucide-react-native'
-import { tap } from './ui'
+import { NoticeToast, tap } from './ui'
 import { t } from '../i18n'
 import { bars, radius, space, type, useTheme } from '../theme'
 
@@ -26,6 +26,8 @@ export function Sheet({ title, onClose, children, animationType = 'slide', extra
           </Pressable>
         </View>
         <ScrollView contentContainerStyle={styles.body}>{children}</ScrollView>
+        {/* The page's toast sits under this modal, so a notice raised here shows in the sheet. */}
+        <NoticeToast bottom={insets.bottom + space.lg} />
       </View>
     </Modal>
   )
@@ -34,7 +36,7 @@ export function Sheet({ title, onClose, children, animationType = 'slide', extra
 export type Choice = { value: string; label: string; detail?: string | null }
 
 // One question of a sheet: its answers in a card, the current one (or several) checked.
-export function ChoiceList({ title, choices, current, onPick, detailLines = 1 }: { title?: string; choices: readonly Choice[]; current: string | readonly string[] | null; onPick: (value: string) => void; detailLines?: number }) {
+export function ChoiceList({ title, choices, current, onPick, detailLines = 1, disabled = false }: { title?: string; choices: readonly Choice[]; current: string | readonly string[] | null; onPick: (value: string) => void; detailLines?: number; disabled?: boolean }) {
   const theme = useTheme()
   if (choices.length === 0) return null
   const checked = (value: string) => (typeof current === 'string' ? value === current : current?.includes(value) ?? false)
@@ -43,7 +45,9 @@ export function ChoiceList({ title, choices, current, onPick, detailLines = 1 }:
       {title ? <Text style={[type.sectionLabel, styles.groupTitle, { color: theme.text3 }]}>{title}</Text> : null}
       <View style={[styles.card, { backgroundColor: theme.surface }]}>
         {choices.map(({ value, label, detail }, index) => (
-          <Pressable key={value} onPress={() => { tap(); onPick(value) }} style={[styles.row, index > 0 && { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
+          <Pressable key={value} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled, selected: checked(value) }}
+            onPress={() => { tap(); onPick(value) }}
+            style={[styles.row, index > 0 && { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }, disabled && styles.rowDisabled]}>
             <View style={styles.flex}>
               <Text style={[type.rowTitle, { color: theme.text, fontWeight: checked(value) ? '600' : '400' }]}>{label}</Text>
               {detail ? <Text style={[type.rowSub, { color: theme.textMuted }]} numberOfLines={detailLines}>{detail}</Text> : null}
@@ -67,5 +71,6 @@ const styles = StyleSheet.create({
   group: { gap: 6 },
   groupTitle: { paddingHorizontal: space.md },
   card: { borderRadius: radius.group, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: 14, paddingVertical: 12, minHeight: 48 }
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: 14, paddingVertical: 12, minHeight: 48 },
+  rowDisabled: { opacity: 0.4 }
 })

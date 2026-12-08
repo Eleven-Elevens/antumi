@@ -23,6 +23,7 @@ import { pop, push, useNavigation } from '../navigation'
 import { canHandOff, canOperate, cancelQueued, computerOf, EMPTY_DRAFT, interrupt, isCurrentPairing, loadOlder, releaseQueued, restoreDelivery, synchronizeDelivery, submitDraft, setDraft, setDraftText, setOption, unwatch, uploadFile, uploadImage, useSession, viewsOnly, watch } from '../session'
 import { withDeliveries } from '../chat-deliveries'
 import { composerBusy, turnRunning } from '../conversation-actions'
+import { memberModeSwitchable, offeredPermissionModes, optionLocks } from '../conversation-options'
 import { openRequest } from '../open-request'
 import { showingConversation } from '../push'
 import { bars, radius, space, type, useTheme } from '../theme'
@@ -219,26 +220,70 @@ function QueuedMessages({ conversation, state, canInsert }: { conversation: Conv
 // offers follows, once it has said.
 function OptionsSheet({ conversation, state, handoff, onClose }: { conversation: Conversation; state: StateItem | null; handoff: boolean; onClose: () => void }) {
   const { id, agent } = conversation
+  const next = conversation.chatOptions
+  // A session outlives its agent process: chat is there only while one is attached to answer.
+  const live = conversation.chat !== null
   const pendingOptions = useStartOptions(conversation.providerChangePending ? agent : null, { modelProvider: conversation.modelProvider ?? null })
   const models = conversation.providerChangePending ? pendingOptions?.models ?? [] : state?.models ?? []
-  const modelId = conversation.providerChangePending ? conversation.chatOptions?.model ?? null : state?.model
-  const effort = conversation.providerChangePending ? conversation.chatOptions?.effort ?? null : state?.effort
+  // What the computer reports. No live agent, that is the next start's choices, which it answers
+  // at once; a live one reports them with the state it sends, which takes a moment to come back.
+  const reportedPermissionMode = (live ? state?.permissionMode : next?.permissionMode ?? state?.permissionMode) ?? null
+  const reportedModelId = (conversation.providerChangePending ? next?.model : live ? state?.model : next?.model ?? state?.model) ?? null
+  const reportedEffort = (conversation.providerChangePending ? next?.effort : live ? state?.effort : next?.effort ?? (next?.model && next.model !== state?.model ? null : state?.effort)) ?? null
+  // A pick shows at once, then gives way as soon as the computer reports a new value, so a slow
+  // agent confirmation does not read as a missed tap.
+  const [picked, setPicked] = useState<Partial<Record<ChatOption, string>>>({})
+  // A change may restart the agent; the rest wait for it rather than race it.
+  const [saving, setSaving] = useState(0)
+  useEffect(() => {
+    setPicked((current) => {
+      const rest = { ...current }
+      let changed = false
+      if (rest.permissionMode !== undefined && rest.permissionMode !== reportedPermissionMode) { delete rest.permissionMode; changed = true }
+      if (rest.model !== undefined && rest.model !== reportedModelId) { delete rest.model; changed = true }
+      if (rest.effort !== undefined && rest.effort !== reportedEffort) { delete rest.effort; changed = true }
+      return changed ? rest : current
+    })
+  }, [reportedPermissionMode, reportedModelId, reportedEffort])
+  const permissionMode = picked.permissionMode ?? reportedPermissionMode
+  const modelId = picked.model ?? reportedModelId
+  const effort = picked.effort ?? reportedEffort
   const model = models.find((each) => each.id === modelId)
-  const pick = (option: ChatOption) => (value: string) => void setOption(id, option, value)
+  // What the computer refuses (a task or team sets them) or would only take later.
+  const switching = saving > 0
+  const memberMode = useSession((s) => memberModeSwitchable(conversation, s.welcome?.features ?? []))
+  const locks = optionLocks(conversation, live, switching, memberMode)
+  const modes = offeredPermissionModes(conversation, state?.permissionModes ?? [], memberMode)
+  const note = locks.note ? t(locks.note) : null
+  const pick = (option: ChatOption) => (value: string) => {
+    setPicked((current) => ({ ...current, [option]: value }))
+    setSaving((count) => count + 1)
+    void setOption(id, option, value).then((saved) => {
+      setSaving((count) => count - 1)
+      // Refused: back to what the computer still reports. A newer pick for it stays.
+      if (saved) return
+      setPicked((current) => {
+        if (current[option] !== value) return current
+        const { [option]: _refused, ...rest } = current
+        return rest
+      })
+    })
+  }
   return (
     <Sheet title={t('options')} onClose={onClose}>
       {handoff ? (
         <ChoiceList title={t('agent')} choices={[{ value: agent, label: agentName(agent), detail: t('handOffAction') }]} current={null}
           onPick={() => { onClose(); push({ name: 'handoff', id }) }} />
       ) : null}
+      {note ? <Muted>{note}</Muted> : null}
       <ProviderChoice agent={agent} value={conversation.modelProvider ?? null}
-        disabled={Boolean(conversation.profile || conversation.helperOf || conversation.squadRunId || conversation.parentConversationId || conversation.discussionId || conversation.starting || conversation.archivedAt) || Boolean(conversation.sessionId && conversation.chat?.turn !== 'idle')}
+        disabled={switching || Boolean(conversation.profile || conversation.helperOf || conversation.squadRunId || conversation.parentConversationId || conversation.discussionId || conversation.starting || conversation.archivedAt) || Boolean(conversation.sessionId && conversation.chat?.turn !== 'idle')}
         onChange={(provider) => Alert.alert(t('provider'), t('providerSwitchConfirm'), [{ text: t('back'), style: 'cancel' }, { text: t('switchProvider'), onPress: () => void switchProvider(id, provider) }])} />
       {state ? (
         <>
-          <ChoiceList title={t('permissionMode')} choices={state.permissionModes.map((mode) => ({ value: mode, label: modeName(agent, mode) }))} current={state.permissionMode} onPick={pick('permissionMode')} />
-          <ChoiceList title={t('model')} choices={models.map((each) => ({ value: each.id, label: each.label, detail: each.description }))} current={modelId ?? null} onPick={pick('model')} />
-          <ChoiceList title={t('effort')} choices={(model?.efforts ?? []).map((effort) => ({ value: effort, label: effortName(effort) }))} current={effort ?? null} onPick={pick('effort')} />
+          <ChoiceList title={t('permissionMode')} choices={modes.map((mode) => ({ value: mode, label: modeName(agent, mode) }))} current={permissionMode} onPick={pick('permissionMode')} disabled={locks.permissionMode} />
+          <ChoiceList title={t('model')} choices={models.map((each) => ({ value: each.id, label: each.label, detail: each.description }))} current={modelId} onPick={pick('model')} disabled={locks.model} />
+          <ChoiceList title={t('effort')} choices={(model?.efforts ?? []).map((effort) => ({ value: effort, label: effortName(effort) }))} current={effort} onPick={pick('effort')} disabled={locks.model} />
         </>
       ) : null}
     </Sheet>
@@ -265,11 +310,19 @@ function Composer({ conversation, state, canInsert, onOptions, tucked }: { conve
   const stop = composerAction(draft, running) === 'stop'
   const canSend = !draftEmpty(draft) && !uploading
   const picking = useRef(false)
-  const modelLabel = state ? state.models.find((each) => each.id === state.model)?.label ?? state.model : null
+  // Before an agent is live, the chips show what the next start will use, which the computer
+  // answers at once; while one is, what it reports.
+  const chosen = conversation.chatOptions
+  const live = conversation.chat !== null
+  const modelId = live ? state?.model : chosen?.model ?? state?.model
+  const permissionMode = live ? state?.permissionMode : chosen?.permissionMode ?? state?.permissionMode
+  // A model picked since takes its own default effort unless one was picked for it too.
+  const effort = live ? state?.effort : chosen?.effort ?? (chosen?.model && chosen.model !== state?.model ? null : state?.effort)
+  const modelLabel = state && modelId ? state.models.find((each) => each.id === modelId)?.label ?? modelId : null
   const chips = state ? [
     modelLabel ? { key: 'model', label: t('chipModel'), value: modelLabel } : null,
-    state.permissionMode ? { key: 'mode', label: t('chipMode'), value: modeName(conversation.agent, state.permissionMode) } : null,
-    state.effort ? { key: 'effort', label: t('chipEffort'), value: effortName(state.effort) } : null
+    permissionMode ? { key: 'mode', label: t('chipMode'), value: modeName(conversation.agent, permissionMode) } : null,
+    effort ? { key: 'effort', label: t('chipEffort'), value: effortName(effort) } : null
   ].filter((chip) => chip !== null) : []
   const pickImage = async () => {
     const computer = computerOf()
