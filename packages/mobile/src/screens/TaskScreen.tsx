@@ -7,6 +7,7 @@ import { conversationStatus, stateWord } from '../conversation-rows'
 import { AgentMark } from '../components/agent-mark'
 import { STATE_WORDS } from '../components/conversation-row'
 import { Markdown } from '../components/markdown'
+import { useModelLabel } from '../components/pickers'
 import { Sheet } from '../components/sheet'
 import { StatusGlyph, statusColor } from '../components/status-glyph'
 import { TaskGlyph, taskStatusSoft } from '../components/task-glyph'
@@ -51,6 +52,7 @@ export function TaskScreen({ id, sendBack }: { id: string; sendBack: boolean }) 
   // The sentence a send-back carries, while its box is open; it starts from the chat's own draft,
   // which it replaces.
   const [word, setWord] = useState<string | null>(() => sendBack ? draftOf(task?.conversationId ?? null) : null)
+  const modelLabel = useModelLabel(task?.agent, task?.launch.modelProvider, task?.launch.model)
   if (!task) {
     return <Screen title={t('task')} onBack={() => pop()}><EmptyState icon={ListTodo} title={t('taskGone')} /></Screen>
   }
@@ -128,7 +130,7 @@ export function TaskScreen({ id, sendBack }: { id: string; sendBack: boolean }) 
             {assignee ? <Tag leading={task.agent ? <AgentMark agent={task.agent} size={14} color={theme.textMuted} /> : undefined} label={t('assignee')} value={assignee} /> : null}
             {task.repos.length > 0 ? <Tag icon={Folder} label={t('project')} value={task.repos.map((repo) => folderName(repo.path)).join(' · ')} /> : null}
             {mode ? <Tag icon={ShieldCheck} label={t('chipMode')} value={task.agent ? modeName(task.agent, mode) : globalPermissionModeName(mode)} /> : null}
-            {task.launch.model ? <Tag icon={Cpu} label={t('chipModel')} value={task.launch.model} /> : null}
+            {task.launch.model ? <Tag icon={Cpu} label={t('chipModel')} value={modelLabel ?? task.launch.model} head={!modelLabel} /> : null}
           </View>
           {blocker ? <Muted>{blocker}</Muted> : null}
           {chats.length > 0 ? <ListGroup>{chats.map((chat) => <ChatLink key={chat.id} id={chat.id} label={chat.label} />)}</ListGroup> : null}

@@ -315,15 +315,24 @@ function RowTile({ icon: Icon, tone }: { icon: LucideIcon; tone: 'plain' | 'dang
 }
 
 // A chip that only tells (a task's status, an agent's model): not pressable, so not dimmed either.
-export function Tag({ icon: Icon, leading, label, value, background, small = false }: { icon?: LucideIcon; leading?: ReactNode; label?: string; value: string; background?: string; small?: boolean }) {
+// head: a value whose end says most (a model's path) is cut from its start instead.
+export function Tag({ icon: Icon, leading, label, value, background, small = false, head = false }: { icon?: LucideIcon; leading?: ReactNode; label?: string; value: string; background?: string; small?: boolean; head?: boolean }) {
   const theme = useTheme()
+  const text = small ? type.meta : type.caption
   return (
     <View accessible accessibilityLabel={label ? `${label} ${value}` : value} style={[styles.chip, small && styles.chipSmall, styles.tag, { backgroundColor: background ?? theme.raised }]}>
       {Icon ? <Icon size={small ? 13 : 14} color={theme.textMuted} strokeWidth={1.9} /> : leading}
-      <Text style={[small ? type.meta : type.caption, styles.chipText, { color: theme.text }]} numberOfLines={1}>
-        {label ? <Text style={{ color: theme.text3 }}>{label} </Text> : null}
-        {value}
-      </Text>
+      {head ? (
+        <>
+          {label ? <Text style={[text, { color: theme.text3 }]}>{label}</Text> : null}
+          <Text style={[text, styles.chipText, { color: theme.text }]} numberOfLines={1} ellipsizeMode="head">{value}</Text>
+        </>
+      ) : (
+        <Text style={[text, styles.chipText, { color: theme.text }]} numberOfLines={1}>
+          {label ? <Text style={{ color: theme.text3 }}>{label} </Text> : null}
+          {value}
+        </Text>
+      )}
     </View>
   )
 }

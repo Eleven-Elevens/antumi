@@ -6,6 +6,7 @@ import { activityText, agentActivity } from '../agent-activity'
 import { handedOutKey, handedOutTarget, workEmpty, workHandedOutText, workRunText, workSections, type WorkActive, type WorkEntry } from '../agent-work'
 import { conversationStatus, type ConversationStatus } from '../conversation-rows'
 import { MoreRow, ROW_STATUS_INSET } from '../components/conversation-row'
+import { useModelLabel } from '../components/pickers'
 import { RingedAvatar } from '../components/ringed-avatar'
 import { RoutineRow } from '../components/routine-row'
 import { StatusGlyph } from '../components/status-glyph'
@@ -48,6 +49,7 @@ export function AgentScreen({ id }: { id: string }) {
   }, [online, load, tasks, members])
   const list = useMemo(() => Object.values(conversations), [conversations])
   const activity = useMemo(() => agentActivity(id, list), [id, list])
+  const modelLabel = useModelLabel(profile?.agent, profile?.modelProvider, profile?.model)
   const bar = <View style={styles.bar}><IconButton icon={ChevronLeft} label={t('back')} onPress={() => pop()} /></View>
   if (!profile) return <Screen title={t('agents')} bar={bar}><EmptyState icon={Bot} title={t('noSavedAgents')} /></Screen>
   const home = homeOf(profile, conversations)
@@ -73,7 +75,7 @@ export function AgentScreen({ id }: { id: string }) {
         {profile.description.trim() ? <Text style={[type.rowSub, styles.centre, { color: theme.textMuted }]} numberOfLines={3}>{profile.description.trim()}</Text> : null}
         <View style={styles.chips}>
           <Tag small value={agentName(profile.agent)} />
-          {profile.model ? <Tag small value={profile.model} /> : null}
+          {profile.model ? <Tag small value={modelLabel ?? profile.model} head={!modelLabel} /> : null}
           {mode ? <Tag small value={globalPermissionModeName(mode)} /> : null}
         </View>
         {home ? <Button label={t('sendMessage')} icon={MessageCircle} kind="primary" wide onPress={() => push({ name: 'chat', id: home.id })} style={styles.message} />

@@ -197,6 +197,23 @@ export function useStartOptions(agent: AgentKind | null, from: { modelProvider?:
   }
 }
 
+// A model's name as its agent's catalog on that provider gives it; null until read, offline, or
+// where the catalog does not list it (then show the id, cut from its head: its end names the model).
+export function useModelLabel(agent: AgentKind | null | undefined, provider: string | null | undefined, model: string | null | undefined): string | null {
+  const online = useSession((state) => state.status === 'online')
+  const key = `${agent ?? ''}|${provider ?? ''}|${model ?? ''}`
+  const [found, setFound] = useState<{ key: string; label: string | null }>()
+  useEffect(() => {
+    if (!agent || !model || !online) return
+    let live = true
+    void agentCatalog(agent, provider ?? null).then((catalog) => {
+      if (live) setFound({ key, label: catalog?.models.find((each) => each.id === model)?.label ?? null })
+    })
+    return () => { live = false }
+  }, [agent, provider, model, online, key])
+  return found?.key === key ? found.label : null
+}
+
 // chip: as a chip in a row of them (the new sheet's) rather than a row of its own.
 export function ProviderChoice({ agent, value, onChange, disabled = false, chip = false }: { agent: AgentKind; value: string | null; onChange(value: string | null): void; disabled?: boolean; chip?: boolean }) {
   const [open, setOpen] = useState(false)
