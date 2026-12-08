@@ -8,6 +8,7 @@ import { where } from '../labels'
 import { push } from '../navigation'
 import { canOperate, useSession } from '../session'
 import { mono, radius, space, type, useTheme } from '../theme'
+import { plainSnippet } from '../search-snippet'
 import { requestIsCommand, requestText, waitingContext } from '../waiting-items'
 import { useNow } from './quota'
 import { StatusGlyph, statusColor } from './status-glyph'
@@ -25,7 +26,7 @@ export const STATE_WORDS = { approval: 'needsApproval', question: 'asksYou', wor
 function preview(conversation: Conversation, snippet: string | undefined): string {
   const status = conversationStatus(conversation)
   if (status === 'waiting') return requestText(conversation)
-  if (snippet) return snippet
+  if (snippet) return plainSnippet(snippet)
   if (status === 'running') return conversation.chat?.doing?.title ?? ''
   if (status === 'failed' && conversationCrashed(conversation) && conversation.lastExit?.code != null) return t('exitedWith', { code: conversation.lastExit.code })
   return ''
