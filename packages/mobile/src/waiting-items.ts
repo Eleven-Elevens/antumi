@@ -66,5 +66,9 @@ export function requestIsCommand(conversation: Conversation): boolean {
 export function waitingContext(conversation: Conversation, caller: Conversation | undefined): string {
   if (caller) return t('delegatedBy', { name: caller.title || where(caller) })
   const project = conversation.projectPaths[0]
-  return project ? folderName(project) : where(conversation)
+  const place = project ? folderName(project) : where(conversation)
+  // A team's or a group chat's member is listed only while it waits: said, so it does not read as
+  // a conversation of the user's own.
+  const member = conversation.squadRunId ? t('teamMember') : conversation.discussionId ? t('groupMember') : null
+  return member ? `${member} · ${place}` : place
 }
