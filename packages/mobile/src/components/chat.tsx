@@ -656,7 +656,7 @@ export function TurnEnd({ item, agent }: { item: Extract<ChatItem, { kind: 'turn
   const capability = agentDescriptor(agent).capabilities.turnMetrics
   const showMetrics = shouldShowTurnPerformance(item, capability)
   const requests = showMetrics ? turnRequestLines(item, capability) : []
-  const expandable = requests.length > 1
+  const expandable = requests.length > 0
   const completed = item.state === 'completed'
   const muted = [type.caption, { color: theme.text3 }]
   return (
@@ -784,7 +784,7 @@ const styles = StyleSheet.create({
   rule: { flex: 1, height: StyleSheet.hairlineWidth },
   retry: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 7, marginLeft: space.lg },
   turnWrap: { gap: 2 },
-  turnLine: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 24 },
+  turnLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4, minHeight: 24 },
   turnRequestsList: { marginLeft: space.sm, paddingLeft: space.sm, borderLeftWidth: StyleSheet.hairlineWidth, gap: 2 },
   output: { borderRadius: radius.tile, padding: space.sm, marginBottom: space.sm },
   outputText: { fontFamily: mono, fontSize: 12, lineHeight: 18 },
