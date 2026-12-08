@@ -5,6 +5,7 @@ import { startModes, agentDescriptor, providerEndpoint, type AgentKind, type Cha
 import { AgentMark } from './agent-mark'
 import { ChoiceList, Sheet } from './sheet'
 import { Button, Chip, ListGroup, ListRow, Muted, SectionLabel, tap } from './ui'
+import { providerChoiceShown, servingProviders } from '../provider-choice'
 import { requestFailure } from '../request-failure'
 import { t } from '../i18n'
 import { agentName, effortName, folderName, globalPermissionModeName, modeDescription, modeName } from '../labels'
@@ -214,13 +215,15 @@ export function useModelLabel(agent: AgentKind | null | undefined, provider: str
   return found?.key === key ? found.label : null
 }
 
-// chip: as a chip in a row of them (the new sheet's) rather than a row of its own.
+// chip: as a chip in a row of them (the new sheet's) rather than a row of its own. Nothing at all
+// where there is no provider to pick.
 export function ProviderChoice({ agent, value, onChange, disabled = false, chip = false }: { agent: AgentKind; value: string | null; onChange(value: string | null): void; disabled?: boolean; chip?: boolean }) {
   const [open, setOpen] = useState(false)
   const providers = useSession((state) => state.providers)
   const supported = useSession((state) => state.welcome?.features.includes('provider-selection-v2') ?? false)
   if (!supported || !agentDescriptor(agent).capabilities.modelProviders.length) return null
-  const choices = providers.filter((provider) => provider.hasKey && providerEndpoint(provider, agent))
+  const choices = servingProviders(providers, agent)
+  if (!providerChoiceShown(value, choices)) return null
   const name = value ? choices.find((provider) => provider.id === value)?.name ?? t('providerUnavailable') : t('ownConfiguration')
   return <>
     {chip ? <Chip label={t('provider')} value={name} disabled={disabled} onPress={() => setOpen(true)} />

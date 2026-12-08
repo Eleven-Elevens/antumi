@@ -470,4 +470,4 @@ Android 的通知提交和本地写盘分属两个系统。提交前先记下本
 
 ### 服务商选择
 
-core 声明 `provider-selection-v2` 时，手机通过只读的 `modelProviders.list` 获取不含 API Key 的服务商列表，并订阅 `modelProviders.changed`。新建任务、会话和移交共用服务商、模型与推理强度选择，选择按电脑和 Agent 记住；服务商不可用时不改查本机模型。聊天选项可在空闲时调用 `conversations.setModelProvider` 更换非托管会话的服务商。手机不开放服务商配置写入，添加或修改仍在电脑端进行。
+core 声明 `provider-selection-v2` 时，手机通过只读的 `modelProviders.list` 获取不含 API Key 的服务商列表，并订阅 `modelProviders.changed`。新建任务、会话和移交共用服务商、模型与推理强度选择，选择按电脑和 Agent 记住；服务商不可用时不改查本机模型。聊天选项可在空闲时调用 `conversations.setModelProvider` 更换非托管会话的服务商。手机不开放服务商配置写入，添加或修改仍在电脑端进行。没有带 Key、能跑这个 Agent 的服务商，且会话或新会话用的是本机配置时，不显示服务商这一项，和电脑上一致；已经在某个服务商上的会话即使它已不可用也照常显示，方便切回（`src/provider-choice.ts`）。
