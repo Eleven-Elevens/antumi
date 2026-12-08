@@ -7,6 +7,7 @@ import { handedOutKey, handedOutTarget, workEmpty, workHandedOutText, workRunTex
 import { conversationStatus, type ConversationStatus } from '../conversation-rows'
 import { MoreRow, ROW_STATUS_INSET } from '../components/conversation-row'
 import { useModelLabel } from '../components/pickers'
+import { LineMeasure } from '../components/line-measure'
 import { RingedAvatar } from '../components/ringed-avatar'
 import { RoutineRow } from '../components/routine-row'
 import { StatusGlyph } from '../components/status-glyph'
@@ -72,7 +73,7 @@ export function AgentScreen({ id }: { id: string }) {
       <View style={styles.head}>
         <RingedAvatar agent={profile.agent} size={72} status={activity?.status ?? null} />
         <Text style={[type.detailTitle, styles.centre, { color: theme.text }]} numberOfLines={2}>{profile.name}</Text>
-        {profile.description.trim() ? <Text style={[type.rowSub, styles.centre, { color: theme.textMuted }]} numberOfLines={3}>{profile.description.trim()}</Text> : null}
+        {profile.description.trim() ? <Description text={profile.description.trim()} /> : null}
         <View style={styles.chips}>
           <Tag small value={agentName(profile.agent)} />
           {profile.model ? <Tag small value={modelLabel ?? profile.model} head={!modelLabel} /> : null}
@@ -109,6 +110,29 @@ export function AgentScreen({ id }: { id: string }) {
         </ListGroup>
       ) : null}
     </Screen>
+  )
+}
+
+// Three lines, unfolding in full on a tap and folding again on the next, where it runs longer.
+const DESCRIPTION_LINES = 3
+
+function Description({ text }: { text: string }) {
+  const theme = useTheme()
+  const [lines, setLines] = useState(0)
+  const [open, setOpen] = useState(false)
+  const long = lines > DESCRIPTION_LINES
+  const style = [type.rowSub, styles.centre, { color: theme.textMuted }]
+  const body = (
+    <>
+      <Text style={style} numberOfLines={open ? undefined : DESCRIPTION_LINES}>{text}</Text>
+      <LineMeasure text={text} style={style} onLines={setLines} />
+    </>
+  )
+  if (!long) return <View style={styles.description}>{body}</View>
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={text} onPress={() => { tap(); setOpen(!open) }} style={styles.description}>
+      {body}
+    </Pressable>
   )
 }
 
@@ -202,6 +226,7 @@ const styles = StyleSheet.create({
   head: { alignItems: 'center', gap: space.xs, paddingBottom: space.xs },
   chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: space.xs },
   message: { marginTop: space.sm },
+  description: { alignSelf: 'stretch' },
   row: { flexDirection: 'row', gap: 4, paddingVertical: 7, paddingLeft: 12, paddingRight: 14, minHeight: 52 },
   status: { width: 24, height: 20, alignItems: 'center', justifyContent: 'center' },
   main: { flex: 1, minWidth: 0, gap: 2 },
