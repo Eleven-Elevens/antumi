@@ -26,6 +26,7 @@ import { Button, confirmTap, tap, useKeyboardHeight } from './ui'
 import { useNow } from './quota'
 import { StatusGlyph } from './status-glyph'
 import { fileSizeLabel, textWithoutUploadedFiles, uploadedFiles, type UploadedFile } from '../uploaded-files'
+import { messageBlocks } from '../message-quotes'
 
 // The conversation's project folders, so paths in the chat read from there.
 export const ProjectRoots = createContext<readonly string[]>([])
@@ -117,8 +118,12 @@ export function UserMessage({ item, agent }: { item: Extract<ChatItem, { kind: '
         </View>
       ))}
       {body ? (
-        <View style={[styles.bubble, { backgroundColor: theme.userBubble }]}>
-          <Text selectable style={[type.body, { color: theme.text }]}>{body}</Text>
+        <View style={[styles.bubble, styles.bubbleBlocks, { backgroundColor: theme.userBubble }]}>
+          {messageBlocks(body).map((block, index) => block.kind === 'quote' ? (
+            <View key={index} style={[styles.bubbleQuote, { borderLeftColor: theme.borderStrong }]}>
+              <Text selectable style={[type.secondary, { color: theme.textMuted }]}>{block.text}</Text>
+            </View>
+          ) : <Text key={index} selectable style={[type.body, { color: theme.text }]}>{block.text}</Text>)}
         </View>
       ) : null}
     </View>
@@ -759,6 +764,8 @@ const styles = StyleSheet.create({
   fileCard: { maxWidth: 250, flexDirection: 'row', alignItems: 'center', gap: space.sm, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.control, paddingHorizontal: space.sm, paddingVertical: space.sm },
   fileIcon: { width: 30, height: 30, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   bubble: { maxWidth: '86%', paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.group },
+  bubbleBlocks: { gap: space.sm },
+  bubbleQuote: { borderLeftWidth: 3, paddingLeft: space.sm },
   // One text column for every step: a 20pt glyph slot, then the sentence.
   stepRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 32 },
   glyph: { width: 20, alignItems: 'center' },

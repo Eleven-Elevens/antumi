@@ -60,7 +60,9 @@ export function openSections(groups: readonly TodoGroup[]): TodoSection[] {
 }
 
 // Handing an item to the agent puts it in the composer for the person to send, as the desktop does:
-// the item quoted, then the ask. A draft already there is kept, the hand-over after it.
+// the item quoted, then the ask. The phone's composer holds plain text, not the desktop's quote
+// cards, so the quote is Markdown, which the sent message draws as a quote (message-quotes.ts). A
+// draft already there is kept, the hand-over after it.
 export function handOverDraft(draft: string, item: string): string {
   const quote = item.trim().split('\n').map((line) => (line.trim() ? `> ${line}` : '>')).join('\n')
   const block = `${quote}\n\n${t('todoHandOverAsk')}`

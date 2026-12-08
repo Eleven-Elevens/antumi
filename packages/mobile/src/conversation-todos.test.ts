@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { TodoGroup } from '@antumi/protocol'
 import { addCheck, doneTodoCount, handOverDraft, openOwnedCount, openSections, openTodoCount, todoChipValue, todoGroupDone, todoSide, todosShown, todosTickable, withChecks } from './conversation-todos'
 import { fill, strings } from './i18n'
+import { messageBlocks } from './message-quotes'
 
 const item = (id: string, done: boolean, owner: 'user' | 'agent' = 'user') => ({ id, text: id, owner, done, createdAt: 1, doneAt: done ? 2 : null })
 const group = (id: string, items: ReturnType<typeof item>[]): TodoGroup => ({ id, title: id, note: null, items, createdAt: 1, updatedAt: 1 })
@@ -53,6 +54,14 @@ describe('a conversation\'s to-dos on the phone', () => {
     expect(handOverDraft('', '  跑一遍发布\n\n核对版本号 ')).toBe(`> 跑一遍发布\n>\n> 核对版本号\n\n${ask}`)
     expect(handOverDraft('先看这个  \n', '跑测试')).toBe(`先看这个\n\n> 跑测试\n\n${ask}`)
     expect(handOverDraft('  \n', '跑测试')).toBe(`> 跑测试\n\n${ask}`)
+  })
+
+  it('hands over what the sent message draws as the item quoted, then the desktop’s ask', () => {
+    expect(messageBlocks(handOverDraft('先看这个', '跑一遍发布\n核对版本号'))).toEqual([
+      { kind: 'text', text: '先看这个' },
+      { kind: 'quote', text: '跑一遍发布\n核对版本号' },
+      { kind: 'text', text: strings.todoHandOverAsk }
+    ])
   })
 
   it('lets only an operating phone tick, and only where the computer offers them', () => {
