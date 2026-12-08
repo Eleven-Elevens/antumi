@@ -24,7 +24,7 @@ const FINISHED = 30
 const open = (task: Task) => push({ name: 'task', id: task.id })
 
 // The task board: what is back for review first, accepted or sent back in place, then what runs,
-// then what is still to start; finished tasks fold into one row.
+// then what is still to start; finished tasks fold into one row, in a group of its own.
 export function TasksScreen() {
   const tasks = useSession((s) => s.tasks)
   const online = useSession((s) => s.status === 'online')
@@ -73,9 +73,9 @@ export function TasksScreen() {
             <MoreRow key="more-pending" label={pendingOpen ? t('showFewer') : t('moreTasks', { count: sections.pending.length - PENDING })}
               expanded={pendingOpen} onPress={() => setPendingOpen(!pendingOpen)} />
           ) : null}
-          {fold}
         </ListGroup>
-      ) : fold.length > 0 ? <ListGroup>{fold}</ListGroup> : null}
+      ) : null}
+      {fold.length > 0 ? <ListGroup>{fold}</ListGroup> : null}
     </TabScreen>
   )
 }
