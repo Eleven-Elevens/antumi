@@ -1,8 +1,13 @@
 // A search hit's text as a list row shows it: the computer sends the message as written, on one
 // line, and a row draws no Markdown, so the marks that would only read as noise go. Bullets and
 // quotes stay: flattened to one line they cannot be told from a dash or a comparison.
+// A table's rule (| --- | --- |) is unmistakable; without one in the hit, a bar stays a bar.
+const TABLE_RULE = /\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?|\|\s*:?-{3,}:?\s*\|/g
+
 export function plainSnippet(snippet: string): string {
-  return snippet
+  const table = snippet.search(TABLE_RULE) !== -1
+  const text = table ? snippet.replace(TABLE_RULE, ' ').replace(/\s*\|\s*/g, ' ') : snippet
+  return text
     .replace(/!?\[([^\]]*)\]\((?=[^)\s]*[./#])[^)\s]*\)/g, '$1')
     // The computer cuts a long hit with an ellipsis, which can fall inside a link's address.
     .replace(/!?\[([^\]]*)\]\((?=[^)\s]*[./#:])[^)\s]*…$/, '$1…')

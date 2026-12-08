@@ -11,6 +11,12 @@ describe('a search hit in a list row', () => {
     expect(plainSnippet('## Zebra 小结 新增 `zebraSort()`，见 [说明](https://exa…')).toBe('Zebra 小结 新增 zebraSort()，见 说明…')
   })
 
+  it('reads a table as its cells, and leaves a bar alone where there is no table', () => {
+    expect(plainSnippet('…改动如下： | 文件 | 改动 | | --- | --- | | todo.js | 新增排序 | 其余不变…')).toBe('…改动如下： 文件 改动 todo.js 新增排序 其余不变…')
+    expect(plainSnippet('| 左 | 右 | |:---|---:| | a | b |')).toBe('左 右 a b')
+    expect(plainSnippet('运行 ls | grep foo | wc -l，或 a || b')).toBe('运行 ls | grep foo | wc -l，或 a || b')
+  })
+
   it('leaves what is not a mark as written', () => {
     expect(plainSnippet('a - b > c，issue #12，2 * 3 * 4，snake_case_name')).toBe('a - b > c，issue #12，2 * 3 * 4，snake_case_name')
     expect(plainSnippet('list[0](1)')).toBe('list[0](1)')
