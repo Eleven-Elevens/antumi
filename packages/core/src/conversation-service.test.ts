@@ -2335,6 +2335,17 @@ describe('ConversationService', () => {
     expect(store.workspacePreparation(created.id)).toBeNull()
   })
 
+  it('lists a task chat with the repository its worktree belongs to as soon as it opens', async () => {
+    const app = path.join(root, 'app')
+    execFileSync('git', ['init', '-q', '-b', 'main', app])
+    execFileSync('git', ['-C', app, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init'])
+    const worktree = path.join(root, 'task-worktree')
+    execFileSync('git', ['-C', app, 'worktree', 'add', '-q', '-b', 'task', worktree])
+    const chat = await service.startForTask({ id: 'task-grouped', title: 'Grouped', agent: 'claude' }, { cwd: worktree, extraDirs: [], planOnly: false, session: 'new' })
+    expect(chat.projectPaths).toEqual([realpathSync(worktree)])
+    expect(service.get(chat.id).projectGroupPath).toBe(realpathSync(app))
+  })
+
   it('works in a worktree of each project on a branch of its own, leaving the projects as they were', async () => {
     const repo = (name: string) => {
       const dir = path.join(root, name)

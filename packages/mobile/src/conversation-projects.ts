@@ -4,9 +4,11 @@ import { folderName } from './labels'
 type TaskProjects = Readonly<Record<string, Pick<Task, 'repos'>>>
 
 export function conversationListProject(conversation: Conversation, tasks: TaskProjects): string | undefined {
-  // The task keeps its original project while the conversation follows its working directory.
+  // The repository the computer lists it under comes first: it is spelled one way for a task's chat
+  // and any other, where the task's own path may reach the same folder through a link. A task's
+  // chat not placed yet keeps its task's project, its own folder being the task's worktree.
   const task = conversation.taskId ? tasks[conversation.taskId] : undefined
-  return task?.repos[0]?.path ?? conversationProject(conversation)
+  return conversation.projectGroupPath ?? task?.repos[0]?.path ?? conversationProject(conversation)
 }
 
 // The projects a list can be narrowed to, by folder name, the full path parting the same names.

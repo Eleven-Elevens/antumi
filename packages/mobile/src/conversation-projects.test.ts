@@ -17,6 +17,14 @@ describe('phone list projects', () => {
     expect(conversationListProject(chat('none'), {})).toBeUndefined()
   })
 
+  it('lists a task chat and any other of one repository as one project, however the task reached it', () => {
+    const tasks = { linked: { repos: [TaskRepo.parse({ path: '/tmp/app', worktreePath: '/worktrees/linked/app', branch: null })] } }
+    const task = chat('task', { taskId: 'linked', workspacePath: '/worktrees/linked/app', projectPaths: ['/worktrees/linked/app'], projectGroupPath: '/private/tmp/app' })
+    const plain = chat('plain', { projectPaths: ['/tmp/app'], projectGroupPath: '/private/tmp/app' })
+    expect(conversationListProject(task, tasks)).toBe('/private/tmp/app')
+    expect(listedProjects([task, plain], tasks, 'en')).toEqual(['/private/tmp/app'])
+  })
+
   it('offers each project once, by folder name, with the same names kept apart by path', () => {
     const conversations = [
       chat('one', { projectPaths: ['/work/app', '/work/secondary'] }),
