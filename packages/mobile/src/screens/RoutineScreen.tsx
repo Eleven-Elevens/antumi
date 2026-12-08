@@ -63,8 +63,10 @@ export function RoutineScreen({ id }: { id: string }) {
   }
   const open = (conversationId: string) => void openRoutineConversation(conversationId)
 
-  return <Screen title={routine?.title ?? t('routines')} onBack={() => pop()}
+  // The bar cuts a long title: it is read in full, wrapping, at the top of the page.
+  return <Screen title={routine ? t('routine') : t('routines')} onBack={() => pop()}
     subtitle={routine ? t(routine.conversationMode === 'reuse' ? 'routineReuseConversation' : 'routineNewConversation') : undefined}>
+    {routine ? <Text style={[type.detailTitle, { color: theme.text }]} selectable>{routine.title}</Text> : null}
     {conversation ? <Button icon={MessageSquare} label={t('openConversation')} onPress={() => open(conversation.id)} /> : null}
     {!routine && online ? <Muted>{t('routineUnavailable')}</Muted> : null}
     {routine && request && !shown ? <Muted>{t('routineLoadingRuns')}</Muted> : null}
