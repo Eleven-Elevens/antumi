@@ -138,8 +138,9 @@ export function NewScreen({ initial, agent: initialAgent }: { initial: NewKind; 
                     trailing={primary && picked.length > 1 ? <Text style={[type.caption, styles.more, { color: theme.text }]}>+{picked.length - 1}</Text> : undefined}
                     disabled={!projects} onPress={() => setSheet('projects')} />
                   {!task && worktreeOffered ? <Chip icon={GitBranch} value={t('newWorktree')} active={worktree} shrink={false} onPress={() => setWorktree(!worktree)} /> : null}
-                  <Chip leading={agent ? <AgentMark agent={agent} size={14} color={theme.textMuted} /> : undefined} label={t(task ? 'assignee' : 'agent')}
-                    value={agent ? agentName(agent) : '…'} onPress={() => setSheet('agent')} />
+                  {/* The mark says what the chip is; a task's still says who will do it. */}
+                  <Chip leading={agent ? <AgentMark agent={agent} size={14} color={theme.textMuted} /> : undefined} label={task ? t('assignee') : undefined}
+                    value={agent ? agentName(agent) : '…'} spoken={`${t(task ? 'assignee' : 'agent')} ${agent ? agentName(agent) : '…'}`} onPress={() => setSheet('agent')} />
                   {agent && options ? <ProviderChoice chip agent={agent} value={options.modelProvider} onChange={options.pickProvider} /> : null}
                   {options && (options.loading || options.models.length > 0) ? (
                     <Chip icon={Cpu} label={t('chipModel')} value={options.model?.label ?? '…'} disabled={options.models.length === 0} onPress={() => setSheet('model')} />
