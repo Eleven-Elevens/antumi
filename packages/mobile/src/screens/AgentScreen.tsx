@@ -7,6 +7,7 @@ import { handedOutKey, handedOutTarget, workEmpty, workHandedOutText, workRunTex
 import { conversationStatus, type ConversationStatus } from '../conversation-rows'
 import { MoreRow, ROW_STATUS_INSET } from '../components/conversation-row'
 import { RingedAvatar } from '../components/ringed-avatar'
+import { RoutineRow } from '../components/routine-row'
 import { StatusGlyph } from '../components/status-glyph'
 import { TaskGlyph } from '../components/task-glyph'
 import { Button, EmptyState, IconButton, ListGroup, Muted, RowDivider, Screen, Tag, tap } from '../components/ui'
@@ -29,6 +30,9 @@ export function AgentScreen({ id }: { id: string }) {
   const profile = useSession((s) => s.agents?.find((each) => each.id === id))
   const conversations = useSession((s) => s.conversations)
   const tasks = useSession((s) => s.tasks)
+  const allRoutines = useSession((s) => s.routines)
+  // Those that run as it; a computer too old to say which they are lists none here.
+  const routines = useMemo(() => allRoutines?.filter((routine) => routine.profileId === id) ?? [], [allRoutines, id])
   const online = useSession((s) => s.status === 'online')
   const members = useSession((s) => handedOutKey(s.conversations))
   const [work, setWork] = useState<AgentWork | null | undefined>(undefined)
@@ -88,6 +92,9 @@ export function AgentScreen({ id }: { id: string }) {
           {group.entries.map((entry) => <EntryRow key={entryKey(entry)} entry={entry} />)}
         </ListGroup>
       ))}
+      {routines.length > 0 ? (
+        <ListGroup title={t('routines')} count={routines.length}>{routines.map((routine) => <RoutineRow key={routine.id} routine={routine} />)}</ListGroup>
+      ) : null}
       {sections && sections.done.length > 0 ? (
         <ListGroup title={t('recentDone')} count={sections.done.length}>
           {done.map((task) => (

@@ -1,18 +1,18 @@
 import { useMemo } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
-import { Bot, Clock } from 'lucide-react-native'
-import type { AgentKind, AgentProfile, Conversation, RoutineSummary } from '@antumi/protocol'
+import { Bot } from 'lucide-react-native'
+import type { AgentKind, AgentProfile, Conversation } from '@antumi/protocol'
 import { activityText, agentActivity } from '../agent-activity'
 import { AgentMark } from '../components/agent-mark'
 import { useReadyAgents } from '../components/pickers'
 import { RingedAvatar } from '../components/ringed-avatar'
+import { RoutineRow } from '../components/routine-row'
 import { TabScreen, useTabShown } from '../components/tab-screen'
-import { EmptyState, ListGroup, ListRow, Muted, RowDivider, SectionLabel, tap } from '../components/ui'
+import { EmptyState, ListGroup, Muted, RowDivider, SectionLabel, tap } from '../components/ui'
 import { listedAgents } from '../handed-out'
 import { ago, t } from '../i18n'
 import { agentName } from '../labels'
 import { push } from '../navigation'
-import { runStatus, runStatusLabel } from '../routines'
 import { agentsSupported, refresh, useSession } from '../session'
 import { radius, space, type, useTheme } from '../theme'
 
@@ -63,19 +63,6 @@ function AgentRow({ profile, conversations, ticking }: { profile: AgentProfile; 
         <Text style={[type.rowSub, { color }, activity && activity.status !== 'idle' && styles.strong]} numberOfLines={1}>{line}</Text>
       </View>
     </Pressable>
-  )
-}
-
-function RoutineRow({ routine }: { routine: RoutineSummary }) {
-  const theme = useTheme()
-  const run = routine.lastRun
-  const status = run ? runStatus(run) : null
-  return (
-    <ListRow icon={Clock} title={routine.title}
-      subtitle={run ? runStatusLabel(run) : t(routine.conversationMode === 'reuse' ? 'routineReuseConversation' : 'routineNewConversation')}
-      subtitleTone={status === 'awaiting' ? 'waiting' : status === 'running' || status === 'starting' ? 'running' : status === 'failed' ? 'danger' : status === 'completed' ? 'success' : 'muted'}
-      trailing={run ? <Text style={[type.meta, { color: theme.text3 }]}>{ago(run.dueAt ?? run.createdAt)}</Text> : undefined}
-      onPress={() => push({ name: 'routine', id: routine.id })} />
   )
 }
 
