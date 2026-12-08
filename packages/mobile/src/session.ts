@@ -1239,7 +1239,8 @@ export function agentWork(id: string): Promise<AgentWork | null> {
   return call('agentProfiles.work', { id })
 }
 
-// Its home conversation: the one it has; the computer makes one, never a phone.
+// Its home conversation: the one it has, or one the computer opens now. An older computer makes
+// none for a phone and says so in the notice.
 export async function openAgentHome(id: string): Promise<void> {
   const route = useNavigation.getState().stack.at(-1)
   const home = await call('agentProfiles.openHome', { id })

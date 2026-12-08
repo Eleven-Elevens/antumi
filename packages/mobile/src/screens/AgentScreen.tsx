@@ -73,7 +73,7 @@ export function AgentScreen({ id }: { id: string }) {
           {mode ? <Tag small value={globalPermissionModeName(mode)} /> : null}
         </View>
         {home ? <Button label={t('sendMessage')} icon={MessageCircle} kind="primary" wide onPress={() => push({ name: 'chat', id: home.id })} style={styles.message} />
-          : profile.homeConversationId && canOperate() && online ? <Button label={t('sendMessage')} icon={MessageCircle} kind="primary" wide onPress={() => void openAgentHome(profile.id)} style={styles.message} />
+          : canOperate() && online ? <Button label={t('sendMessage')} icon={MessageCircle} kind="primary" wide onPress={() => void openAgentHome(profile.id)} style={styles.message} />
           : <Muted center>{t('agentHomeMissing')}</Muted>}
       </View>
       {onHands > 0 ? (
