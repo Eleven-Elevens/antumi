@@ -13,6 +13,9 @@ export function ProjectFilter({ projects, project, onChange }: { projects: reado
   const theme = useTheme()
   const [choosing, setChoosing] = useState(false)
   if (projects.length === 0) return null
+  // The path only where two share a folder name: it is what tells them apart, and otherwise noise.
+  const names = projects.map(folderName)
+  const shared = (path: string) => names.filter((name) => name === folderName(path)).length > 1
   return (
     <View style={styles.chips}>
       <Chip value={t('filterAll')} active={project === null} shrink={false} onPress={() => onChange(null)} />
@@ -25,7 +28,7 @@ export function ProjectFilter({ projects, project, onChange }: { projects: reado
         ) : undefined} />
       {choosing ? (
         <Sheet title={t('filterByProject')} onClose={() => setChoosing(false)}>
-          <ChoiceList choices={projects.map((path) => ({ value: path, label: folderName(path), detail: path }))} current={project}
+          <ChoiceList choices={projects.map((path) => ({ value: path, label: folderName(path), detail: shared(path) ? path : null }))} current={project}
             onPick={(path) => { onChange(path); setChoosing(false) }} />
         </Sheet>
       ) : null}
