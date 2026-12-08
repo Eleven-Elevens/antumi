@@ -308,6 +308,8 @@ const zh = {
   savedToPhotos: '已保存到相册',
   saveToPhotosFailed: '没能保存到相册',
   images: '图片',
+  // A picked picture's name where the library gives none.
+  imageName: '图片',
   addImage: '添加图片',
   uploading: '正在上传…',
   addAttachment: '添加附件',
@@ -850,6 +852,7 @@ const en: Strings = {
   savedToPhotos: 'Saved to Photos',
   saveToPhotosFailed: 'Couldn’t save to Photos',
   images: 'Images',
+  imageName: 'Picture',
   addImage: 'Add image',
   uploading: 'Uploading…',
   addAttachment: 'Add attachment',

@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Brain, Cpu, Folder, GitBranch, ShieldCheck, X } from 'lucide-react-native'
-import type { AgentKind } from '@antumi/protocol'
+import { File as ExpoFile } from 'expo-file-system'
+import { Brain, Cpu, Folder, GitBranch, Plus, ShieldCheck, X } from 'lucide-react-native'
+import { MAX_CHAT_FILES, type AgentKind } from '@antumi/protocol'
+import { AttachmentStrip, useAttachmentPicker } from '../components/attachment-picker'
 import { ComposerInput, expandSaved, useSavedCommands } from '../components/ComposerInput'
 import { AgentMark } from '../components/agent-mark'
 import { ProjectsSheet, ProviderChoice, StartOptionSheet, modelText, startModeNote, useStartChoices, useStartOptions, type StartOptionKind } from '../components/pickers'
@@ -14,10 +16,11 @@ import { agentName, effortName, folderName, modeName } from '../labels'
 import { pop, push } from '../navigation'
 import { exhaustedText } from '../quota-text'
 import { createTask, isGitProject, startConversation, useSession } from '../session'
+import { NEW_IMAGE_LIMIT, carriedAttachments, filesOffered, taskImageRefs, type NewImage, type NewKind, type PickedFile } from '../new-attachments'
 import { newTaskMode, offersStartChoice, runModesOf, type NewTaskStart } from '../task-start'
 import { radius, space, type, useTheme } from '../theme'
 
-export type NewKind = 'conversation' | 'task'
+export type { NewKind }
 
 // One sheet for starting a conversation or writing down a task, switched at its top: what to do,
 // then where, by whom and how as chips, and the button that starts it. A task also has a title and
@@ -47,6 +50,28 @@ export function NewScreen({ initial, agent: initialAgent }: { initial: NewKind; 
   const [start, setStart] = useState<NewTaskStart>('plan')
   const [busy, setBusy] = useState(false)
   const [sheet, setSheet] = useState<'projects' | 'agent' | StartOptionKind | null>(null)
+  // Attached on either side; each carries what it takes (new-attachments.ts).
+  const [attached, setAttached] = useState<{ images: NewImage[]; files: PickedFile[] }>({ images: [], files: [] })
+  const latest = useRef(attached)
+  latest.current = attached
+  const supportsFiles = useSession((s) => Boolean(s.welcome?.features.includes('mobile-file-attachments') && s.welcome.features.includes('chat-references')))
+  const offersFiles = filesOffered(kind, supportsFiles)
+  const carried = carriedAttachments(kind, supportsFiles, attached.images, attached.files)
+  const picker = useAttachmentPicker({
+    images: {
+      count: () => latest.current.images.length, max: NEW_IMAGE_LIMIT,
+      add: (image) => setAttached((current) => current.images.length >= NEW_IMAGE_LIMIT || current.images.some((each) => each.id === image.id)
+        ? current : { ...current, images: [...current.images, image] })
+    },
+    ...(offersFiles ? {
+      files: {
+        count: () => latest.current.files.length,
+        add: async (file: PickedFile) => setAttached((current) => current.files.length >= MAX_CHAT_FILES || current.files.some((each) => each.uri === file.uri)
+          ? current : { ...current, files: [...current.files, file] })
+      }
+    } : {})
+  })
+  const attachedSome = carried.images.length > 0 || carried.files.length > 0
   const browse = useSession((s) => s.welcome?.access === 'operate' && s.welcome.features.includes('mobile-project-folders'))
   const usage = useSession((s) => s.usage)
   const providers = useSession((s) => s.providers)
@@ -70,17 +95,18 @@ export function NewScreen({ initial, agent: initialAgent }: { initial: NewKind; 
   // A task shows its mode only when it runs straight away; planning needs none.
   const modeShown = !task || (choice && start === 'run')
   const note = agent && options && modeShown ? startModeNote(agent, options) : null
-  const ready = task
+  const ready = !picker.uploading && (task
     ? status === 'online' && primary !== null && agent !== null && title.trim() !== '' && !busy
-    : status === 'online' && defaultPermissionMode !== undefined && primary !== null && agent !== null && options !== null && text.trim() !== '' && !busy
+    : status === 'online' && defaultPermissionMode !== undefined && primary !== null && agent !== null && options !== null && (text.trim() !== '' || attachedSome) && !busy)
   const submit = async () => {
-    if (!ready || !agent) return
+    if (!ready || !agent || picker.busy()) return
     confirmTap()
     setBusy(true)
     if (task) {
       const created = await createTask({
         title: title.trim(), details: text.trim(), repos: picked, agent, ...options?.picked,
-        ...(options ? { permissionMode: newTaskMode(start, options.modes, options.mode) } : {})
+        ...(options ? { permissionMode: newTaskMode(start, options.modes, options.mode) } : {}),
+        images: taskImageRefs(carried.images)
       })
       setBusy(false)
       if (created) {
@@ -91,7 +117,8 @@ export function NewScreen({ initial, agent: initialAgent }: { initial: NewKind; 
     }
     if (!options) return setBusy(false)
     const id = await startConversation({
-      agent, projectPaths: picked, worktree: worktree && worktreeOffered, text: expandSaved(text, saved) ?? text.trim(), images: [],
+      agent, projectPaths: picked, worktree: worktree && worktreeOffered, text: expandSaved(text, saved) ?? text.trim(), images: carried.images.map((image) => image.id),
+      files: carried.files.map((file) => ({ name: file.name, read: () => new ExpoFile(file.uri).bytes() })),
       permissionMode: options.mode, ...options.picked
     })
     setBusy(false)
@@ -123,16 +150,24 @@ export function NewScreen({ initial, agent: initialAgent }: { initial: NewKind; 
                   <TextInput key="title" style={[styles.field, { backgroundColor: theme.raised, color: theme.text }]} placeholder={t('taskTitlePlaceholder')} placeholderTextColor={theme.text3}
                     accessibilityLabel={t('taskTitlePlaceholder')} value={title} onChangeText={setTitle} maxLength={200} autoFocus />
                 ) : null}
-                {task ? (
-                  <TextInput key="details" style={[styles.field, styles.multiline, { backgroundColor: theme.raised, color: theme.text }]} placeholder={t('taskDetailsPlaceholder')} placeholderTextColor={theme.text3}
-                    accessibilityLabel={t('taskDetailsPlaceholder')} value={text} onChangeText={setText} multiline />
-                ) : (
-                  <View key="message" style={[styles.field, { backgroundColor: theme.raised }]}>
-                    <ComposerInput agent={agent} projects={picked} saved={saved} provider={options?.modelProvider} mode={options?.mode}
+                <View style={[styles.field, styles.box, { backgroundColor: theme.raised }]}>
+                  {task ? (
+                    <TextInput key="details" style={[styles.input, styles.multiline, { color: theme.text }]} placeholder={t('taskDetailsPlaceholder')} placeholderTextColor={theme.text3}
+                      accessibilityLabel={t('taskDetailsPlaceholder')} value={text} onChangeText={setText} multiline />
+                  ) : (
+                    <ComposerInput key="message" agent={agent} projects={picked} saved={saved} provider={options?.modelProvider} mode={options?.mode}
                       style={[styles.input, styles.multiline, { color: theme.text }]} placeholder={t('whatToDo')} placeholderTextColor={theme.text3}
                       accessibilityLabel={t('whatToDo')} value={text} onChangeText={setText} multiline autoFocus />
-                  </View>
-                )}
+                  )}
+                  <AttachmentStrip images={carried.images} files={carried.files.map((file) => ({ key: file.uri, name: file.name, size: file.size }))} uploading={picker.uploading}
+                    onRemoveImage={(id) => setAttached((current) => ({ ...current, images: current.images.filter((each) => each.id !== id) }))}
+                    onRemoveFile={(uri) => setAttached((current) => ({ ...current, files: current.files.filter((each) => each.uri !== uri) }))} />
+                  <Pressable accessibilityRole="button" accessibilityLabel={t(offersFiles ? 'addAttachment' : 'addImage')} disabled={picker.uploading} hitSlop={4}
+                    onPress={() => { if (offersFiles) tap(); picker.open() }}
+                    style={({ pressed }) => [styles.plus, { opacity: picker.uploading ? 0.5 : pressed ? 0.6 : 1 }]}>
+                    <Plus size={20} color={theme.textMuted} strokeWidth={1.9} />
+                  </Pressable>
+                </View>
                 <View style={styles.chips}>
                   <Chip icon={Folder} label={t('project')} value={primary ? folderName(primary) : '…'}
                     trailing={primary && picked.length > 1 ? <Text style={[type.caption, styles.more, { color: theme.text }]}>+{picked.length - 1}</Text> : undefined}
@@ -174,6 +209,7 @@ export function NewScreen({ initial, agent: initialAgent }: { initial: NewKind; 
           )}
         </KeyboardLift>
       </View>
+      {picker.sheet}
       {sheet === 'projects' && projects ? <ProjectsSheet browse={!task && browse} projects={projects} picked={picked} onChange={setChosen} onClose={() => setSheet(null)} /> : null}
       {sheet === 'agent' ? (
         <Sheet title={t(task ? 'assignee' : 'agent')} onClose={() => setSheet(null)}>
@@ -200,6 +236,8 @@ const styles = StyleSheet.create({
   field: { borderRadius: radius.control, paddingHorizontal: 14, paddingVertical: space.md, fontSize: 15, lineHeight: 22 },
   input: { fontSize: 15, lineHeight: 22, padding: 0 },
   multiline: { minHeight: 96, maxHeight: 220, textAlignVertical: 'top' },
+  box: { gap: space.sm, paddingBottom: space.xs },
+  plus: { width: 36, height: 36, marginLeft: -6, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingTop: space.xs },
   inline: { gap: space.sm },
   start: { gap: 6, paddingTop: space.xs },

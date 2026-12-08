@@ -1438,9 +1438,11 @@ export function setDraftText(id: string, text: string): void {
 }
 
 // While a turn runs, the message waits its turn (queue); otherwise the agent must be idle.
-export async function send(id: string, text: string, images: readonly string[] = [], queue = false): Promise<boolean> {
+export async function send(id: string, text: string, images: readonly string[] = [], queue = false, references: readonly ChatReference[] = []): Promise<boolean> {
   if (images.length > MAX_CHAT_IMAGES) { say(t('draftImagesFull', { count: MAX_CHAT_IMAGES })); return false }
-  return (await call('conversations.send', { id, text, ref: randomUUID(), ...(images.length ? { images: [...images] } : {}), ...(queue ? { queue: true } : {}) })) !== null
+  return (await call('conversations.send', {
+    id, text, ref: randomUUID(), ...(images.length ? { images: [...images] } : {}), ...(queue ? { queue: true } : {}), ...(references.length ? { references: [...references] } : {})
+  })) !== null
 }
 
 // Keep requests ordered, including starting a stopped conversation, without holding the input.
@@ -1639,9 +1641,10 @@ function keepTask(task: Task): void {
 
 // A task in recent projects, the first its primary, for the computer's agent to plan or carry out once started.
 // permissionMode: the mode it runs in when started; left out, it plans first (task-start.ts).
-export async function createTask(options: { title: string; details: string; repos: readonly string[]; agent: AgentKind; modelProvider?: string | null; model?: string; effort?: string; permissionMode?: ChatPermissionMode }): Promise<Task | null> {
+export async function createTask(options: { title: string; details: string; repos: readonly string[]; agent: AgentKind; modelProvider?: string | null; model?: string; effort?: string; permissionMode?: ChatPermissionMode; images?: readonly { id: string; name: string }[] }): Promise<Task | null> {
   const launch = { modelProvider: options.modelProvider ?? null, model: options.model ?? null, effort: options.effort ?? null, ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}) }
-  const task = await call('tasks.create', { title: options.title, ...(options.details ? { details: options.details } : {}), repos: [...options.repos], agent: options.agent, launch })
+  const images = options.images ?? []
+  const task = await call('tasks.create', { title: options.title, ...(options.details ? { details: options.details } : {}), repos: [...options.repos], agent: options.agent, launch, ...(images.length ? { images: [...images] } : {}) })
   if (task) keepTask(task)
   return task
 }
@@ -1730,20 +1733,40 @@ export async function handOff(id: string, options: {
 
 // A model or effort left out is the agent's own default. allowBypass as from the computer, which
 // still refuses bypass where its settings have it off.
+// files: picked on the phone, put in the conversation's folder once it is made and before it
+// starts. One that cannot be takes the conversation away again, so backing out of the error leaves
+// nothing half made.
 export async function startConversation(options: {
   agent: Conversation['agent']; projectPaths: readonly string[]; worktree: boolean; text: string; images: readonly string[]
+  files?: readonly { name: string; read: () => Promise<Uint8Array> }[]
   permissionMode: ChatPermissionMode; model?: string; effort?: string; modelProvider?: string | null
 }): Promise<string | null> {
   if (connection && useSession.getState().defaultPermissionMode === undefined) return null
+  const computer = computerOf()
   const created = await call('conversations.create', {
     agent: options.agent, projectPaths: [...options.projectPaths], deferStart: true, allowBypass: true, permissionMode: options.permissionMode,
     ...(options.modelProvider ? { modelProvider: options.modelProvider } : {}),
     ...(options.model ? { model: options.model } : {}), ...(options.effort ? { effort: options.effort } : {}), ...(options.worktree ? { worktree: true } : {})
   })
   if (!created) return null
+  const uploaded: UploadedFile[] = []
+  for (const file of options.files ?? []) {
+    let done: UploadedFile | null = null
+    try {
+      done = computer ? await uploadFile(await file.read(), file.name, created.id, computer) : null
+    } catch {
+      say(t('filePickFailed'))
+    }
+    if (!done) {
+      await call('conversations.delete', { id: created.id })
+      return null
+    }
+    uploaded.push(done)
+  }
   useSession.setState((state) => ({ conversations: { ...state.conversations, [created.id]: created } }))
   if (!(await call('conversations.continue', { id: created.id }))) return created.id
-  await send(created.id, options.text, options.images)
+  const composed = appendUploadedFiles(options.text, uploaded, options.agent)
+  await send(created.id, composed.text, options.images, false, composed.references)
   return created.id
 }
 

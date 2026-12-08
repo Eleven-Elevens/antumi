@@ -1,16 +1,15 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Alert, ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useIsFocused } from '@react-navigation/native'
-import * as DocumentPicker from 'expo-document-picker'
 import { File as ExpoFile } from 'expo-file-system'
-import * as ImagePicker from 'expo-image-picker'
 import { ArrowUp, ChevronLeft, Clock, MessageSquare, Plus, SlidersHorizontal, Square, Users, X, type LucideIcon } from 'lucide-react-native'
-import { MAX_ATTACHMENT_BYTES, MAX_CHAT_FILES, MAX_CHAT_IMAGES, agentQuestionCallIds, chatItemKey, formatTokens, isSubagent, type ChatContextUse, type ChatItem, type ChatOption, type Conversation } from '@antumi/protocol'
+import { MAX_CHAT_FILES, MAX_CHAT_IMAGES, agentQuestionCallIds, chatItemKey, formatTokens, isSubagent, type ChatContextUse, type ChatItem, type ChatOption, type Conversation } from '@antumi/protocol'
 import {
   ApprovalDock, AssistantText, approvalTool, ChatFileCard, ChatImageView, ChatNotice, NoticeLine, ProjectRoots, QuestionDock, ReasoningLine, RequestLine, StagePill, StepsCard, ToolGroup, TurnEnd, UsageLimitLine, UserMessage,
   type Tool
 } from '../components/chat'
+import { AttachmentStrip, useAttachmentPicker } from '../components/attachment-picker'
 import { ComposerChips } from '../components/composer-chips'
 import { ComposerInput, expandSaved, useSavedCommands } from '../components/ComposerInput'
 import { CallerQuestionsDock, DelegationQuestions, HandedOutContext, TaskReviews, WaitersDock, useHandedOut } from '../components/handed-out'
@@ -21,7 +20,7 @@ import { ProviderChoice, useStartOptions } from '../components/pickers'
 import { switchProvider } from '../session'
 import { agentName, effortName, modeName, where } from '../labels'
 import { pop, push, useNavigation } from '../navigation'
-import { canHandOff, canOperate, cancelQueued, computerOf, EMPTY_DRAFT, interrupt, isCurrentPairing, loadOlder, releaseQueued, restoreDelivery, synchronizeDelivery, submitDraft, setDraft, setDraftText, setOption, unwatch, uploadFile, uploadImage, useSession, viewsOnly, watch } from '../session'
+import { canHandOff, canOperate, cancelQueued, EMPTY_DRAFT, interrupt, isCurrentPairing, loadOlder, releaseQueued, restoreDelivery, synchronizeDelivery, submitDraft, setDraft, setDraftText, setOption, unwatch, uploadFile, useSession, viewsOnly, watch } from '../session'
 import { withDeliveries } from '../chat-deliveries'
 import { composerBusy, turnRunning } from '../conversation-actions'
 import { memberModeSwitchable, offeredPermissionModes, optionLocks } from '../conversation-options'
@@ -33,33 +32,6 @@ import { textWithoutUploadedFiles, uploadedFiles } from '../uploaded-files'
 import { handOffable } from './HandoffScreen'
 
 type StateItem = Extract<ChatItem, { kind: 'state' }>
-
-async function bytesWithin(file: ExpoFile, limit: number): Promise<Uint8Array | null> {
-  const reader = file.readableStream().getReader()
-  const chunks: Uint8Array[] = []
-  let size = 0
-  try {
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      size += value.byteLength
-      if (size > limit) {
-        await reader.cancel()
-        return null
-      }
-      chunks.push(value)
-    }
-  } finally {
-    reader.releaseLock()
-  }
-  const bytes = new Uint8Array(size)
-  let offset = 0
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  return bytes
-}
 
 type Row =
   | { key: string; kind: 'item'; item: ChatItem }
@@ -312,9 +284,31 @@ function Composer({ conversation, state, canInsert, onOptions, tucked }: { conve
   const supportsFiles = useSession((s) => Boolean(s.welcome?.features.includes('mobile-file-attachments') && s.welcome.features.includes('chat-references')))
   const saved = useSavedCommands(conversation.projectPaths)
   const setText = (next: string) => setDraftText(conversation.id, next)
-  const [uploading, setUploading] = useState(false)
-  const [adding, setAdding] = useState(false)
   const [focused, setFocused] = useState(false)
+  const picker = useAttachmentPicker({
+    images: {
+      count: () => useSession.getState().drafts[conversation.id]?.images.length ?? 0, max: MAX_CHAT_IMAGES,
+      add: ({ id, width, height }) => setDraft(conversation.id, (draft) => draft.images.length >= MAX_CHAT_IMAGES || draft.images.some((image) => image.id === id)
+        ? draft : { ...draft, images: [...draft.images, { id, width, height }] })
+    },
+    ...(supportsFiles ? {
+      files: {
+        count: () => useSession.getState().drafts[conversation.id]?.files?.length ?? 0,
+        add: async (file, bytes, computer) => {
+          const data = bytes ?? await new ExpoFile(file.uri).bytes()
+          if (!isCurrentPairing(computer)) return
+          const uploaded = await uploadFile(data, file.name, conversation.id, computer)
+          if (!uploaded || !isCurrentPairing(computer)) return
+          setDraft(conversation.id, (draft) => {
+            const current = draft.files ?? []
+            if (current.length >= MAX_CHAT_FILES || current.some((each) => each.path === uploaded.path)) return draft
+            return { ...draft, files: [...current, uploaded] }
+          })
+        }
+      }
+    } : {})
+  })
+  const uploading = picker.uploading
   // Only the turn counts: an open delegation, or background work between two turns, leaves a message to start the next one.
   const running = composerBusy(conversation)
   const draft = { text, images: images.length, files: files.length, uploading }
@@ -322,7 +316,6 @@ function Composer({ conversation, state, canInsert, onOptions, tucked }: { conve
   const pill = shape === 'pill'
   const stop = composerAction(draft, running) === 'stop'
   const canSend = !draftEmpty(draft) && !uploading
-  const picking = useRef(false)
   // Before an agent is live, the chips show what the next start will use, which the computer
   // answers at once; while one is, what it reports.
   const chosen = conversation.chatOptions
@@ -340,81 +333,14 @@ function Composer({ conversation, state, canInsert, onOptions, tucked }: { conve
     effort ? { key: 'effort', label: t('chipEffort'), value: effortName(effort) } : null
   ].filter((chip) => chip !== null) : []
   const entry = optionsEntry(shape, chips.length, onOptions !== undefined)
-  const pickImage = async () => {
-    const computer = computerOf()
-    if (!computer || picking.current) return
-    if (images.length >= MAX_CHAT_IMAGES) { Alert.alert(t('draftImagesFull', { count: MAX_CHAT_IMAGES })); return }
-    picking.current = true
-    setUploading(true)
-    try {
-      const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], base64: true, quality: 0.8 })
-      if (picked.canceled || !isCurrentPairing(computer)) return
-      const asset = picked.assets[0]
-      if (!asset?.base64) { Alert.alert(t('imagePickFailed')); return }
-      const uploaded = await uploadImage(asset.base64, computer)
-      if (!uploaded || !isCurrentPairing(computer)) return
-      const { id, width, height } = uploaded
-      setDraft(conversation.id, (draft) => draft.images.length >= MAX_CHAT_IMAGES || draft.images.some((image) => image.id === id)
-        ? draft : { ...draft, images: [...draft.images, { id, width, height }] })
-    } catch {
-      if (isCurrentPairing(computer)) Alert.alert(t('imagePickFailed'))
-    } finally {
-      picking.current = false
-      setUploading(false)
-    }
-  }
-  const pickFile = async () => {
-    const computer = computerOf()
-    if (!computer || picking.current) return
-    picking.current = true
-    try {
-      const picked = await DocumentPicker.getDocumentAsync({ type: '*/*', multiple: true, copyToCacheDirectory: true })
-      if (picked.canceled || !isCurrentPairing(computer)) return
-      const room = MAX_CHAT_FILES - (useSession.getState().drafts[conversation.id]?.files?.length ?? 0)
-      if (room <= 0) { Alert.alert(t('draftFilesFull', { count: MAX_CHAT_FILES })); return }
-      const chosen = picked.assets.slice(0, room)
-      if (picked.assets.length > room) Alert.alert(t('draftFilesFull', { count: MAX_CHAT_FILES }))
-      setUploading(true)
-      for (const asset of chosen) {
-        if (!isCurrentPairing(computer)) return
-        if ((asset.size ?? 0) > MAX_ATTACHMENT_BYTES) {
-          Alert.alert(t('fileTooLarge', { size: `${MAX_ATTACHMENT_BYTES / 1024 / 1024} MB` }))
-          continue
-        }
-        const file = new ExpoFile(asset.uri)
-        const bytes = asset.size ? await file.bytes() : await bytesWithin(file, MAX_ATTACHMENT_BYTES)
-        if (!bytes || !isCurrentPairing(computer)) {
-          if (!bytes && isCurrentPairing(computer)) Alert.alert(t('fileTooLarge', { size: `${MAX_ATTACHMENT_BYTES / 1024 / 1024} MB` }))
-          continue
-        }
-        const uploaded = await uploadFile(bytes, asset.name, conversation.id, computer)
-        if (!uploaded || !isCurrentPairing(computer)) continue
-        setDraft(conversation.id, (draft) => {
-          const current = draft.files ?? []
-          if (current.length >= MAX_CHAT_FILES || current.some((each) => each.path === uploaded.path)) return draft
-          return { ...draft, files: [...current, uploaded] }
-        })
-      }
-    } catch {
-      if (isCurrentPairing(computer)) Alert.alert(t('filePickFailed'))
-    } finally {
-      picking.current = false
-      setUploading(false)
-    }
-  }
-  const chooseAttachment = (kind: string) => {
-    setAdding(false)
-    // The sheet is a native modal; let it finish closing before opening the system picker.
-    setTimeout(() => { void (kind === 'photos' ? pickImage() : pickFile()) }, 250)
-  }
   const submit = (steer = false) => {
-    if (picking.current || !canSend || (steer && !canInsert)) return
+    if (picker.busy() || !canSend || (steer && !canInsert)) return
     confirmTap()
     submitDraft(conversation.id, expandSaved(text, saved) ?? undefined, steer)
   }
   const plus = (
     <Pressable key="plus" accessibilityRole="button" accessibilityLabel={t(supportsFiles ? 'addAttachment' : 'addImage')} disabled={uploading} hitSlop={4}
-      onPress={() => { if (supportsFiles) { tap(); setAdding(true) } else void pickImage() }}
+      onPress={() => { if (supportsFiles) tap(); picker.open() }}
       style={({ pressed }) => [styles.round, { opacity: uploading ? 0.5 : pressed ? 0.6 : 1 }]}>
       <Plus size={20} color={theme.textMuted} strokeWidth={1.9} />
     </Pressable>
@@ -443,25 +369,9 @@ function Composer({ conversation, state, canInsert, onOptions, tucked }: { conve
         {pill ? plus : null}
         {pill ? optionsButton : null}
         {!pill && (images.length > 0 || files.length > 0 || uploading) ? (
-          <View key="attachments" style={styles.attachments}>
-            {images.map((image) => (
-              <View key={image.id}>
-                <ChatImageView image={image} size={56} />
-                <Pressable accessibilityLabel={t('close')} hitSlop={6} onPress={() => setDraft(conversation.id, (draft) => ({ ...draft, images: draft.images.filter((each) => each.id !== image.id) }))} style={[styles.remove, { backgroundColor: theme.text }]}>
-                  <X size={11} color={theme.bg} strokeWidth={3} />
-                </Pressable>
-              </View>
-            ))}
-            {files.map((file) => (
-              <View key={file.path}>
-                <ChatFileCard file={file} width={210} />
-                <Pressable accessibilityLabel={t('removeFile')} hitSlop={6} onPress={() => setDraft(conversation.id, (draft) => ({ ...draft, files: (draft.files ?? []).filter((each) => each.path !== file.path) }))} style={[styles.remove, { backgroundColor: theme.text }]}>
-                  <X size={11} color={theme.bg} strokeWidth={3} />
-                </Pressable>
-              </View>
-            ))}
-            {uploading ? <View style={[styles.uploading, { backgroundColor: theme.raised }]}><ActivityIndicator size="small" color={theme.textMuted} /></View> : null}
-          </View>
+          <AttachmentStrip key="attachments" images={images} files={files.map((file) => ({ key: file.path, name: file.name, size: file.size }))} uploading={uploading}
+            onRemoveImage={(id) => setDraft(conversation.id, (draft) => ({ ...draft, images: draft.images.filter((each) => each.id !== id) }))}
+            onRemoveFile={(path) => setDraft(conversation.id, (draft) => ({ ...draft, files: (draft.files ?? []).filter((each) => each.path !== path) }))} />
         ) : null}
         <ComposerInput key="input" id={conversation.id} agent={conversation.agent} projects={conversation.projectPaths} commands={state?.commands} saved={saved}
           style={[type.body, pill ? styles.pillInput : styles.input, { color: theme.text }]}
@@ -490,14 +400,7 @@ function Composer({ conversation, state, canInsert, onOptions, tucked }: { conve
         )}
         {pill ? send : null}
       </View>
-      {adding ? (
-        <Sheet title={t('addAttachment')} onClose={() => setAdding(false)}>
-          <ChoiceList choices={[
-            { value: 'photos', label: t('photos'), detail: t('photosHint') },
-            { value: 'files', label: t('files'), detail: t('filesHint') }
-          ]} current={null} onPick={chooseAttachment} />
-        </Sheet>
-      ) : null}
+      {picker.sheet}
     </View>
   )
 }
@@ -647,8 +550,6 @@ const styles = StyleSheet.create({
   pill: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: 6, borderRadius: radius.floating, borderWidth: StyleSheet.hairlineWidth },
   box: { borderRadius: radius.floating, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.md, paddingTop: 10, paddingBottom: space.sm, gap: space.sm },
   attachments: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  remove: { position: 'absolute', top: -5, right: -5, width: 20, height: 20, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  uploading: { width: 56, height: 56, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   pillInput: { flex: 1, maxHeight: 120, paddingHorizontal: 0, paddingVertical: space.sm },
   input: { maxHeight: 150, paddingHorizontal: space.xs, paddingVertical: 0 },
   actionRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginLeft: -6 },
