@@ -8,7 +8,7 @@ import * as ImagePicker from 'expo-image-picker'
 import { ArrowUp, ChevronLeft, Clock, Ellipsis, MessageSquare, Plus, Square, Users, X, type LucideIcon } from 'lucide-react-native'
 import { MAX_ATTACHMENT_BYTES, MAX_CHAT_FILES, MAX_CHAT_IMAGES, agentQuestionCallIds, chatItemKey, formatTokens, isSubagent, type ChatContextUse, type ChatItem, type ChatOption, type Conversation } from '@antumi/protocol'
 import {
-  ApprovalDock, AssistantText, approvalTool, ChatFileCard, ChatImageView, ChatNotice, NoticeLine, ProjectRoots, QuestionDock, ReasoningLine, RequestLine, StagePill, TodosCard, ToolGroup, TurnEnd, UsageLimitLine, UserMessage,
+  ApprovalDock, AssistantText, approvalTool, ChatFileCard, ChatImageView, ChatNotice, NoticeLine, ProjectRoots, QuestionDock, ReasoningLine, RequestLine, StagePill, StepsCard, ToolGroup, TurnEnd, UsageLimitLine, UserMessage,
   type Tool
 } from '../components/chat'
 import { ComposerChips } from '../components/composer-chips'
@@ -158,7 +158,7 @@ function ItemView({ item, conversation }: { item: ChatItem; conversation: Conver
     case 'notice': return <ChatNotice item={item} conversationId={conversation.id} />
     case 'usageLimit': return <UsageLimitLine item={item} />
     case 'turn': return <TurnEnd item={item} agent={conversation.agent} />
-    case 'todos': return <TodosCard item={item} />
+    case 'todos': return <StepsCard item={item} />
     default: return null
   }
 }
@@ -588,7 +588,7 @@ export function ChatScreen({ id }: { id: string }) {
         <CallerQuestionsDock handedOut={handedOut} />
         {request && request.kind === 'approval' ? <ApprovalDock key={request.requestId} item={request} tool={requestTool} conversation={conversation} /> : null}
         {request && request.kind === 'question' ? <QuestionDock key={request.requestId} item={request} conversation={conversation} /> : null}
-        <ComposerChips conversation={conversation} items={items} state={state} watching={focused && !locked && status === 'online'} />
+        <ComposerChips conversation={conversation} items={items} state={state} watching={focused && !locked && status === 'online'} composes={operate && !caller} />
         <QueuedMessages conversation={conversation} state={state} canInsert={canInsert} />
         {caller ? (
           <Pressable accessibilityRole="button" onPress={() => { tap(); openCaller(caller) }} style={[styles.viewOnly, { borderTopColor: theme.border }]}>

@@ -40,7 +40,7 @@ export function IconButton({ icon: Icon, label, onPress, disabled = false }: { i
 // A small rounded control naming what something is set to, tapped to change or toggle it: an
 // optional quiet key ("模型") before its value. shrink: gives up width to its neighbours when the row
 // is tight, cutting its value short. small: the composer's denser size.
-export function Chip({ icon: Icon, leading, label, value, onPress, active = false, chevron = false, shrink = true, small = false, disabled = false, trailing, maxWidth }: {
+export function Chip({ icon: Icon, leading, label, value, onPress, active = false, chevron = false, shrink = true, small = false, disabled = false, trailing, maxWidth, spoken }: {
   icon?: LucideIcon
   leading?: ReactNode
   label?: string
@@ -54,13 +54,15 @@ export function Chip({ icon: Icon, leading, label, value, onPress, active = fals
   trailing?: ReactNode
   // Caps a chip that does not shrink, as in a scrolling row, its value ending in an ellipsis.
   maxWidth?: number
+  // Read out instead of label and value, where those alone would not say what the chip is.
+  spoken?: string
 }) {
   const theme = useTheme()
   const color = active ? theme.primaryText : theme.text
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label ? `${label} ${value}` : value}
+      accessibilityLabel={spoken ?? (label ? `${label} ${value}` : value)}
       accessibilityState={{ selected: active, disabled }}
       disabled={disabled}
       hitSlop={small ? 8 : 6}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TodoGroup } from '@antumi/protocol'
-import { addCheck, doneTodoCount, openTodoCount, todoGroupDone, todoSide, todosShown, todosTickable, withChecks } from './conversation-todos'
+import { addCheck, doneTodoCount, handOverDraft, openOwnedCount, openSections, openTodoCount, todoChipValue, todoGroupDone, todoSide, todosShown, todosTickable, withChecks } from './conversation-todos'
+import { fill, strings } from './i18n'
 
 const item = (id: string, done: boolean, owner: 'user' | 'agent' = 'user') => ({ id, text: id, owner, done, createdAt: 1, doneAt: done ? 2 : null })
 const group = (id: string, items: ReturnType<typeof item>[]): TodoGroup => ({ id, title: id, note: null, items, createdAt: 1, updatedAt: 1 })
@@ -20,6 +21,38 @@ describe('a conversation\'s to-dos on the phone', () => {
   it('splits open and done, keeping each group with its items on that side', () => {
     expect(todoSide(groups, 'open').map(({ group, items }) => [group.id, items.map((each) => each.id)])).toEqual([['g1', ['a', 'c']]])
     expect(todoSide(groups, 'done').map(({ group, items }) => [group.id, items.map((each) => each.id)])).toEqual([['g1', ['b']], ['g2', ['d', 'e']]])
+  })
+
+  it('counts on the chip only what falls to the person, and says so when only an agent\'s are left', () => {
+    expect(openOwnedCount(groups, 'user')).toBe(1)
+    expect(openOwnedCount(groups, 'agent')).toBe(1)
+    expect(todoChipValue(groups)).toBe('1')
+    const agentsOnly = [group('g1', [item('a', true), item('c', false, 'agent'), item('f', false, 'agent')])]
+    expect(todoChipValue(agentsOnly)).toBe(fill(strings.todosAgentOnly, { count: 2 }))
+    expect(todoChipValue([groups[1]!])).toBe(strings.todosAllFinished)
+  })
+
+  it('splits the open side into the person\'s and the agent\'s, each by group, a mixed group in both', () => {
+    const mixed = [
+      group('mine', [item('m1', false), item('m2', false)]),
+      group('agents', [item('a1', false, 'agent')]),
+      group('both', [item('b1', false), item('b2', false, 'agent'), item('b3', true, 'agent')]),
+      group('done', [item('d1', true)])
+    ]
+    const shape = openSections(mixed).map((section) => [section.owner, section.count, section.views.map(({ group, items }) => [group.id, items.map((each) => each.id)])])
+    expect(shape).toEqual([
+      ['user', 3, [['mine', ['m1', 'm2']], ['both', ['b1']]]],
+      ['agent', 2, [['agents', ['a1']], ['both', ['b2']]]]
+    ])
+    expect(openSections([mixed[0]!]).map((section) => section.owner)).toEqual(['user'])
+    expect(openSections([mixed[3]!])).toEqual([])
+  })
+
+  it('hands an item over as a quote and the ask, after any draft', () => {
+    const ask = strings.todoHandOverAsk
+    expect(handOverDraft('', '  跑一遍发布\n\n核对版本号 ')).toBe(`> 跑一遍发布\n>\n> 核对版本号\n\n${ask}`)
+    expect(handOverDraft('先看这个  \n', '跑测试')).toBe(`先看这个\n\n> 跑测试\n\n${ask}`)
+    expect(handOverDraft('  \n', '跑测试')).toBe(`> 跑测试\n\n${ask}`)
   })
 
   it('lets only an operating phone tick, and only where the computer offers them', () => {

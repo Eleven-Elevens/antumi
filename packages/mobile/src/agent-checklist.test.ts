@@ -4,7 +4,7 @@ import { checklistDone, checklistShown, currentStep } from './agent-checklist'
 
 const todo = (content: string, status: ChatTodo['status'], activeForm: string | null = null): ChatTodo => ({ content, status, activeForm })
 
-describe('the agent\'s checklist', () => {
+describe('the agent\'s steps for the turn', () => {
   it('counts the steps done and names the one under way as the agent words it then', () => {
     const todos = [todo('读代码', 'completed'), todo('写测试', 'in_progress', '正在写测试'), todo('提交', 'pending')]
     expect(checklistDone(todos)).toBe(1)

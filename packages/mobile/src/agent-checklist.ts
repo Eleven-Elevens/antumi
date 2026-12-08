@@ -1,7 +1,8 @@
 import type { ChatTodo } from '@antumi/protocol'
 
-// The agent's own step list for the running turn (the stage state's todos): how far along, and the
-// step under way in the words it uses while at it.
+// The agent's own steps for the running turn (the stage state's todos), shown as 步骤: progress it
+// replaces at will, gone after the turn, never a to-do. How far along, and the step under way in the
+// words it uses while at it.
 
 export function checklistDone(todos: readonly ChatTodo[]): number {
   return todos.filter((todo) => todo.status === 'completed').length

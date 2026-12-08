@@ -692,14 +692,15 @@ export function TurnEnd({ item, agent }: { item: Extract<ChatItem, { kind: 'turn
   )
 }
 
-export function TodosCard({ item }: { item: Extract<ChatItem, { kind: 'todos' }> }) {
+// The agent's steps for a turn, as it last reported them: progress, not to-dos.
+export function StepsCard({ item }: { item: Extract<ChatItem, { kind: 'todos' }> }) {
   const theme = useTheme()
   const done = item.todos.filter((todo) => todo.status === 'completed').length
   return (
     <View style={[styles.card, { borderColor: theme.border }]}>
       <View style={styles.cardHead}>
         <ListChecks size={15} color={theme.textMuted} />
-        <Text style={[type.secondary, { color: theme.text, fontWeight: '600' }]}>{t('todos')}</Text>
+        <Text style={[type.secondary, { color: theme.text, fontWeight: '600' }]}>{t('checklistTitle')}</Text>
         <Text style={[type.caption, { color: theme.text3 }]}>{done}/{item.todos.length}</Text>
       </View>
       <ChecklistSteps todos={item.todos} />
