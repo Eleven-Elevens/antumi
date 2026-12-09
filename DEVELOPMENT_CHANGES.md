@@ -105,6 +105,38 @@ omp / Hermes Agent / Qoder CN（国内版）/ 豆包工作 / 小浣熊 / DeepAI 
 单独调试桌面端时应分开启动 `pnpm dev:daemon`、`pnpm dev:core` 和
 `pnpm --filter @antumi/desktop run dev --remoteDebuggingPort 9333`。
 
+### 对话验证（2026-12-09）
+
+三个 Agent 各发一条「只回复两个字：好了」，结果：
+
+| Agent | 结果 | 回复 |
+|-------|------|------|
+| 小浣熊 | ✅ | 好了 |
+| 豆包工作 | ✅ | 好了 |
+| DeepAI Code | ✅ | 好了 |
+
+**修复过程中发现并解决的三处问题：**
+
+1. **三个 adapter 原先直接跑裸服务，缺少 ACP 包装层**
+   - 小浣熊：`box-agent-acp.exe` 不返回 `configOptions`、没有模型目录 RPC，
+     必须走 `~/.antumi/bridges/box-agent-acp-wrap.mjs`
+   - 豆包：`doubao acp serve` 没有模型目录 RPC，必须走
+     `~/.antumi/bridges/doubao-acp-wrap.mjs`
+   - DeepAI：继续走 `~/.antumi/bridges/deepai-acp-bridge.mjs`
+   - 三个 dialect 都补了 `models: { method: 'antumi/list_models', parse }`
+
+2. **豆包的权限配置 id 与值不同**
+   - 实际 `session/new` 返回的权限选项 id 是 `_permissions`，
+     值为 `ask_always` / `ask_risky` / `always_allow`
+   - 映射改为 `{ ask: 'ask_always', auto: 'ask_risky', bypass: 'always_allow' }`
+
+3. **豆包不能接收 Antumi 的 MCP**
+   - 通过 `session/new` 注入 Antumi MCP 会报 `MCP server startup failed`
+   - dialect 设 `ownMcpOnCommand: true`，豆包使用自带的 bash/read/write/sandbox 工具
+
+**遗留**：三个包装层仍在 `~/.antumi/bridges/`，尚未内联进仓库；后续可把逻辑
+移入 TypeScript adapter，避免依赖用户目录里的 .mjs 文件。
+
 ### 后续工作
 
 1. **桥接脚本**：DeepAI 目前依赖 `~/.antumi/bridges/deepai-acp-bridge.mjs`；
