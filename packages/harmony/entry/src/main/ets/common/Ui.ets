@@ -427,6 +427,8 @@ export struct Chip {
       .fontWeight(500)
       .maxLines(1)
       .textOverflow({ overflow: TextOverflow.Ellipsis })
+      // Cut anywhere: cut at a word, a long model's name left half the chip empty.
+      .wordBreak(WordBreak.BREAK_ALL)
       .flexShrink(1)
       if (this.trailing.length > 0) {
         Text(this.trailing)
