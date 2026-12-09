@@ -7,10 +7,11 @@ import { fileURLToPath } from 'node:url'
 // core.mjs (out/backend/bridges). Older installs may still have a copy under ~/.antumi/bridges.
 export function bridgePath(name: string): string {
   const here = path.dirname(fileURLToPath(import.meta.url))
+  const fallback = path.join(os.homedir(), '.antumi', 'bridges', name)
   const candidates = [
     path.join(here, '..', '..', 'bridges', name),
     path.join(here, 'bridges', name),
-    path.join(os.homedir(), '.antumi', 'bridges', name)
+    fallback
   ]
-  return candidates.find((candidate) => existsSync(candidate)) ?? candidates[candidates.length - 1]
+  return candidates.find((candidate) => existsSync(candidate)) ?? fallback
 }

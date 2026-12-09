@@ -56,6 +56,9 @@ export const opencode: AgentAdapter = {
   command: (launch) => ({
     command: 'opencode',
     args: ['acp'],
+    // A machine-wide xAI key would otherwise add its models to OpenCode's catalog; Antumi offers
+    // OpenCode's own free models here and leaves the user's other tools to use that key.
+    unsetEnv: ['XAI_API_KEY', 'GROK_MODELS_BASE_URL'],
     env: {
       OPENCODE_CONFIG_CONTENT: opencodeConfig(launch),
       OPENCODE_DISABLE_AUTOUPDATE: '1',

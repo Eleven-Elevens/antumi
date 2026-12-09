@@ -16,9 +16,13 @@ const execute = promisify(execFile)
 
 const CATALOG_TIMEOUT_MS = 60_000
 
-async function output(command: string, args: string[], cwd?: string, timeout = 10_000, maxBuffer = 1024 * 1024): Promise<string> {
+// OpenCode lists a provider whose key is in the environment. Antumi offers OpenCode's own free
+// models, so keep a machine-wide xAI key out of its process; the user's other tools still see it.
+const UNSET_PROVIDER_ENV = ['XAI_API_KEY', 'GROK_MODELS_BASE_URL'] as const
+
+async function output(command: string, args: string[], cwd?: string, timeout = 10_000, maxBuffer = 1024 * 1024, unsetEnv: readonly string[] = []): Promise<string> {
   await refreshActiveAgentProxy()
-  const launch = launchFile(command, args, buildActiveAgentChildEnv('opencode', { OPENCODE_DISABLE_AUTOUPDATE: '1' }))
+  const launch = launchFile(command, args, buildActiveAgentChildEnv('opencode', { OPENCODE_DISABLE_AUTOUPDATE: '1' }, unsetEnv))
   const pending = execute(launch.file, launch.args, { cwd, env: launch.env, timeout, maxBuffer, windowsHide: true })
   pending.child.stdin?.end()
   const result = await pending
@@ -79,14 +83,14 @@ export function parseOpenCodeModels(printed: string): ChatCatalog | null {
 export async function opencodeCatalog(cwd: string): Promise<ChatCatalog | null> {
   const command = await requireOpenCode()
   // Use a private server so discovery does not start a shared service.
-  const printed = await output(command, ['api', '--standalone', 'GET', '/api/model', '--param', `location[directory]=${cwd}`], cwd, 30_000).catch(() => '')
+  const printed = await output(command, ['api', '--standalone', 'GET', '/api/model', '--param', `location[directory]=${cwd}`], cwd, 30_000, 1024 * 1024, UNSET_PROVIDER_ENV).catch(() => '')
   const catalog = parseOpenCodeModels(printed)
   if (catalog) return catalog
   // The standalone snapshot can arrive before providers finish loading. ACP waits for them,
   // and the in-memory database keeps its probe session out of the user's history.
   return probeChatCatalog(
     new AcpDriver(opencodeDialect, 'catalog', { cwd, extraDirs: [], resume: null }, true),
-    { command, args: ['acp'], env: { OPENCODE_DISABLE_AUTOUPDATE: '1', OPENCODE_DB: ':memory:' } },
+    { command, args: ['acp'], env: { OPENCODE_DISABLE_AUTOUPDATE: '1', OPENCODE_DB: ':memory:' }, unsetEnv: UNSET_PROVIDER_ENV },
     cwd, CATALOG_TIMEOUT_MS, 'opencode'
   )
 }

@@ -280,3 +280,27 @@ claude/dsh/pi 的默认服务商是书生（`custom-559cae`），但书生的 4 
 - 其他 Agent：opencode、kimi、qodercn、omp、zcode 的模型目录本身带档位；
   codearts 和 Hermes 的多数模型没有暴露 reasoning effort。
 - 正式版 `~/.antumi/model-providers.json` 的书生仍为空；需要的话可同样补上。
+
+**OpenCode 屏蔽 xAI 环境变量（2026-12-09）**：
+
+OpenCode 的模型列表里一直有 xAI，但 `~/.local/share/opencode/auth.json`
+里没有 xai；`opencode auth list` 显示它的来源是 `environment`。根因是
+Windows 用户级环境变量 `XAI_API_KEY` 和 `GROK_MODELS_BASE_URL`，OpenCode
+自动把带 key 的 provider 列出来，所以删配置无效。
+
+- `packages/core/src/agents/opencode/opencode-adapter.ts`：启动 OpenCode 的
+  `command` 增加 `unsetEnv: ['XAI_API_KEY', 'GROK_MODELS_BASE_URL']`，只影响
+  Antumi 拉起的 OpenCode 进程，不影响用户其他工具。
+- `packages/core/src/agents/opencode/opencode-cli.ts`：目录探测的
+  `output` 支持 `unsetEnv`，`opencode api --standalone` 和 ACP fallback
+  两条路径都屏蔽这两个变量，模型列表与实际会话看到的一致。
+- 顺带修掉 `packages/core/src/agents/bridge-path.ts` 的
+  `noUncheckedIndexedAccess` 类型错误（fallback 改为具名变量）。
+- 手机端 `agent-brand-artwork.ts` / `agent-mark.tsx` 补上豆包、小浣熊、
+  DeepAI 的图标（复用桌面 PNG 的 data URI），否则 `pnpm typecheck`
+  的 mobile 包会因 `Record<AgentKind, Mark>` 缺项失败。
+
+验证：`pnpm typecheck` 全绿；重启开发 core 后
+`conversations.chatCatalog({agent:'opencode'})` 只剩 OpenCode 自带的
+`opencode/*-free` 和用户自己配置的 `66666`、`ss` 服务商，xAI 消失；
+在已有 OpenCode 会话里发「只回复两个字：好了」仍返回「好了」。
