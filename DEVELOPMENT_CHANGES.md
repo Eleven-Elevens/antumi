@@ -54,8 +54,10 @@
   - 新增三个图标组件：`DoubaoMark`、`RaccoonMark`、`DeepaiMark`
   - 在 `AGENT_MARKS` 对象中登记三个新图标
   - 使用从已安装应用提取的**官方图标**（PNG，经 Vite 资源导入后以 `<image href>` 渲染）：
-    - `assets/doubao.png` — 豆包工作 `Logo.png`（600×600）
-    - `assets/raccoon.png` — 小浣熊 `icon.ico` 转 PNG（128×128）
+    - `assets/doubao.png` — `DoubaoWork.exe` 的 exe 图标（256×256，官方 3D 助手形象；
+      注意 `app/Logo.png` 是用户头像，不是产品图标）
+    - `assets/raccoon.png` — `商汤小浣熊.exe` 的 exe 图标（256×256；
+      `resources/assets/icon.ico` 转 PNG 会得到噪点，不可用）
     - `assets/deepai.png` — DeepAI Code exe 图标（256×256，`PrivateExtractIcons`）
 - `packages/desktop/src/renderer/src/components/McpSettingsSection.tsx`
   - `SOURCE_TEXT` 补上三个新 Agent 的原生 MCP 配置路径：
