@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { detectKimi, kimiCompatible, kimiInstallation } from './kimi-cli'
+import { detectKimi, kimiCompatible, kimiEfforts, kimiInstallation, withKimiEfforts } from './kimi-cli'
 import { kimi } from './kimi-adapter'
 
 let root: string
@@ -33,5 +33,20 @@ describe('Kimi Code CLI', () => {
     expect(kimi.command({ providerSessionId: null, resume: false, handoffPath: null, extraProjects: [] })).toEqual({ command: 'kimi', args: ['acp'] })
     // Its native fork retains the source MCP servers; Antumi must create a scoped handoff instead.
     expect(kimi.session.nativeFork).toBe('none')
+  })
+
+  it('fills the thought levels its ACP leaves out from its own model config', () => {
+    const levels = kimiEfforts({ models: { 'kimi-k3.1-pro': { support_efforts: ['low', 'high'] }, glm: { support_efforts: [] }, other: {} } })
+    expect(levels).toEqual({ 'kimi-k3.1-pro': ['low', 'high'], glm: [] })
+    const catalog = {
+      models: [
+        { id: 'kimi-k3.1-pro', label: 'Kimi', description: null, efforts: ['off', 'low'], isDefault: true },
+        { id: 'glm', label: 'GLM', description: null, efforts: [], isDefault: false },
+        { id: 'other', label: 'Other', description: null, efforts: [], isDefault: false }
+      ]
+    }
+    // A level the ACP already reported wins; an empty config leaves the model as it was.
+    expect(withKimiEfforts(catalog, levels)?.models.map((model) => model.efforts)).toEqual([['off', 'low'], [], []])
+    expect(withKimiEfforts(null, levels)).toBeNull()
   })
 })

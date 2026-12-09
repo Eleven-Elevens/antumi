@@ -1,6 +1,10 @@
 import { refreshActiveAgentProxy, buildActiveAgentChildEnv } from '../../agent-proxy'
 import { execFile } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
 import { promisify } from 'node:util'
+import { parse as parseToml } from 'smol-toml'
 import type { AgentCliInstallation, ChatCatalog } from '@antumi/protocol'
 import { launchFile } from '@antumi/protocol/node'
 import { findOnPath, parseVersion } from '../../environment-check'
@@ -45,9 +49,44 @@ export async function requireKimi(): Promise<string> {
   return command
 }
 
+// Kimi's ACP reports thought levels only for the model it is on. Its config names the levels each
+// custom model takes, so the catalog can offer them without switching through every model.
+export function kimiEfforts(config: unknown): Record<string, string[]> {
+  if (typeof config !== 'object' || config === null || !('models' in config)) return {}
+  const models = config.models
+  if (typeof models !== 'object' || models === null) return {}
+  const found: Record<string, string[]> = {}
+  for (const [id, value] of Object.entries(models)) {
+    if (typeof value !== 'object' || value === null || !('support_efforts' in value)) continue
+    const levels = value.support_efforts
+    if (Array.isArray(levels)) found[id] = levels.filter((level): level is string => typeof level === 'string')
+  }
+  return found
+}
+
+export function withKimiEfforts(catalog: ChatCatalog | null, efforts: Record<string, string[]>): ChatCatalog | null {
+  if (!catalog) return null
+  return {
+    models: catalog.models.map((model) => {
+      const levels = efforts[model.id]
+      return model.efforts.length || !levels?.length ? model : { ...model, efforts: levels }
+    })
+  }
+}
+
+async function kimiConfiguredEfforts(env: NodeJS.ProcessEnv = process.env): Promise<Record<string, string[]>> {
+  const home = env.KIMI_CODE_HOME || path.join(os.homedir(), '.kimi-code')
+  try {
+    return kimiEfforts(parseToml(await readFile(path.join(home, 'config.toml'), 'utf8')))
+  } catch {
+    return {}
+  }
+}
+
 // Session creation lists configured models without sending anything to the model or signing in.
 export async function kimiCatalog(cwd: string): Promise<ChatCatalog | null> {
-  return probeChatCatalog(new AcpDriver(kimiDialect, 'catalog', { cwd, extraDirs: [], resume: null }), { command: await requireKimi(), args: ['acp'] }, cwd, undefined, 'kimi')
+  const catalog = await probeChatCatalog(new AcpDriver(kimiDialect, 'catalog', { cwd, extraDirs: [], resume: null }), { command: await requireKimi(), args: ['acp'] }, cwd, undefined, 'kimi')
+  return withKimiEfforts(catalog, await kimiConfiguredEfforts())
 }
 
 export function kimiInstallation(platform: NodeJS.Platform): AgentCliInstallation {

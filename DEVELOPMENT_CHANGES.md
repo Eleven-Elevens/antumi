@@ -346,3 +346,21 @@ omp 会话的模型是 `dd/deepseek-v4.1-flash-1017`，但
 - 验证：`conversations.chatCatalog({agent:'omp'})` 中两个模型都返回
   完整档位；把 omp 会话切到 `effort: high` 后发消息返回「好了」。
 - 已在运行的 omp 会话要停止后重新打开，才会读到新的模型档位。
+
+**Kimi 书生思考档位（2026-12-09）**：
+
+Kimi 的模型目录里只有 `kimi-k3.1-pro` 有思考档位，`glm-5.3`、
+`deepseek-v4.1-flash-1017`、`Sage-S2.1-Flash` 都是空数组。原因是 Kimi 的
+ACP 只在当前模型上返回 `thought_level`，目录探测不会逐个切换模型；
+而 `~/.kimi-code/config.toml` 里这 4 个模型都写了 `support_efforts`。
+
+- `packages/core/src/agents/kimi/kimi-cli.ts`：目录探测后只读解析
+  `KIMI_CODE_HOME`（默认 `~/.kimi-code`）的 `config.toml`，把
+  `support_efforts` 补到 ACP 没报档位的模型上；ACP 已报的档位优先，
+  解析失败则保持原样。
+- `kimi-cli.test.ts` 增加 `kimiEfforts` / `withKimiEfforts` 的用例。
+- `kimi-acp.test.ts` 的权限模式断言改为当前映射：`auto→yolo`、
+  `bypass→auto`，模式顺序为 `ask/plan/bypass/auto`（原断言是映射修正前的）。
+
+验证：`conversations.chatCatalog({agent:'kimi'})` 现在 4/4 有档位；
+把 Kimi 会话切到 `glm-5.3` + `effort: high` 后发消息返回「好了」。
