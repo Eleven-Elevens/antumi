@@ -41,6 +41,9 @@ export struct SheetBody {
       .padding({ left: Space.inset, right: Space.inset, top: Space.xs, bottom: Space.xxl + this.gestureBar })
     }
     .width('100%')
+    // No taller than the sheet: sized to its content, a body longer than a medium sheet was cut off
+    // and never scrolled. A fitted sheet still takes the content's height.
+    .constraintSize({ maxHeight: '100%' })
     .scrollBar(BarState.Off)
     .align(Alignment.Top)
     .backgroundColor(this.colors.bg)
