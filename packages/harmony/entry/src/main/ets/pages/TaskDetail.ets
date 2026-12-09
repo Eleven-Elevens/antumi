@@ -371,6 +371,8 @@ struct TaskPage {
         } })
       }
     }
+    // The bar's height, so the button centres on the back button rather than sitting at the top.
+    .height(56)
     .padding({ right: Space.md })
   }
 

@@ -452,6 +452,8 @@ struct ChatPage {
         } })
       }
     }
+    // The bar's height, so the button centres on the back button rather than sitting at the top.
+    .height(TITLE_BAR_HEIGHT)
     .padding({ right: Space.md })
   }
 
