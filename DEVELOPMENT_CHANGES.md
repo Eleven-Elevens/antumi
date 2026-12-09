@@ -136,13 +136,39 @@ omp / Hermes Agent / Qoder CN（国内版）/ 豆包工作 / 小浣熊 / DeepAI 
    - 通过 `session/new` 注入 Antumi MCP 会报 `MCP server startup failed`
    - dialect 设 `ownMcpOnCommand: true`，豆包使用自带的 bash/read/write/sandbox 工具
 
-**遗留**：三个包装层仍在 `~/.antumi/bridges/`，尚未内联进仓库；后续可把逻辑
-移入 TypeScript adapter，避免依赖用户目录里的 .mjs 文件。
+**桥接文件进仓库（2026-12-09）**：三个包装层已从 `~/.antumi/bridges/` 复制到
+`packages/core/bridges/`，fork 不再依赖用户目录里的副本：
+
+- `packages/core/bridges/box-agent-acp-wrap.mjs`
+- `packages/core/bridges/doubao-acp-wrap.mjs`
+- `packages/core/bridges/deepai-acp-bridge.mjs`
+
+新增 `packages/core/src/agents/bridge-path.ts` 解析路径：优先源码目录
+`packages/core/bridges/`，其次打包后的 `out/backend/bridges/`，最后回落到
+`~/.antumi/bridges/`。`packages/desktop/scripts/bundle-backend.mjs` 会把
+`packages/core/bridges` 复制到 `out/backend/bridges`，打包版同样自包含。
+
+**思考档位（2026-12-09）**：包装层的 `antumi/list_models` 返回每个模型的
+`configOptions`，但没有 `currentValue`；上游 `AcpConfig` 要求该字段必填，
+导致整个列表解析失败，界面只剩 `session/new` 里默认模型的那一档。
+新增 `packages/core/src/agents/acp/list-models.ts` 的 `parseAntumiModels`，
+兼容缺少 `currentValue` 的列表并补空串，三个 dialect 统一使用它。
+
+验证结果（`conversations.chatCatalog`）：
+
+- 小浣熊 11 个模型，每个都带自己的档位（如 SenseNova-6.8-Flash：
+  minimal/low/medium/high/max）
+- 豆包 18 个模型，每个都带档位（如 DeepSeek V4.1 Flash：
+  low/medium/high/xhigh/max）
+- DeepAI 32 个模型，每个都带档位（如 GLM 5.3 Flash：
+  off/minimal/low/medium/high/xhigh/max）
+
+真实对话复测：raccoon「好了。」、doubao「好了」、deepai「好了」。
 
 ### 后续工作
 
-1. **桥接脚本**：DeepAI 目前依赖 `~/.antumi/bridges/deepai-acp-bridge.mjs`；
-   后续可把桥接逻辑内联进 TypeScript adapter，去掉外部 .mjs 依赖
+1. **桥接脚本**：三个 .mjs 已进仓库（`packages/core/bridges/`）；后续可选择把它们
+   内联进 TypeScript adapter，进一步减少独立进程
 2. **配置文件**：
    - 小浣熊：`~/.antumi/raccoon-home/config/config.yaml` 和 `auth.json`（已存在）
    - 豆包：Magpie 网关配置（已有 `doubao` CLI 2.39.2）

@@ -1,13 +1,11 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
-import { z } from 'zod'
 import type { AgentAdapter, AgentDetection } from '../agent-adapter'
 import type { AcpDialect } from '../acp/acp-dialect'
-import { AcpConfig } from '../acp/acp-schema'
+import { parseAntumiModels } from '../acp/list-models'
 import { AcpDriver } from '../acp/acp-driver'
-
-const Models = z.object({ models: z.array(z.object({ value: z.string(), name: z.string(), contextWindow: z.number().nullable().optional(), costRate: z.string().nullable().optional(), configOptions: z.array(AcpConfig) })) })
+import { bridgePath } from '../bridge-path'
 
 const dialect: AcpDialect = {
   name: 'DeepAI Code',
@@ -16,7 +14,7 @@ const dialect: AcpDialect = {
   modes: { ask: 'default', auto: 'auto', bypass: 'bypassPermissions' },
   preferResume: true,
   formQuestions: true,
-  models: { method: 'antumi/list_models', parse: (result) => Models.safeParse(result).data?.models ?? null },
+  models: { method: 'antumi/list_models', parse: parseAntumiModels },
   startNote: ({ extraDirs }) => extraDirs.length ? `此会话还包含以下项目，请按绝对路径访问：\n${extraDirs.join('\n')}` : null
 }
 
@@ -25,7 +23,7 @@ function deepaiHome(): string {
 }
 
 function bridgeScript(): string {
-  return path.join(os.homedir(), '.antumi', 'bridges', 'deepai-acp-bridge.mjs')
+  return bridgePath('deepai-acp-bridge.mjs')
 }
 
 function clientRuntime(): string {
