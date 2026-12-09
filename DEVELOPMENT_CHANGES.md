@@ -240,3 +240,16 @@ omp / Hermes Agent / Qoder CN（国内版）/ 豆包工作 / 小浣熊 / DeepAI 
 - 走服务商正常：pi、dsh、zcode
 - 配置待修：omp（自己的 xAI key 无效）
 - 未安装：codex、cursor、antigravity、gemini、codebuddy、trae、workbuddy、mcode、qoder、kiro
+
+**omp 书生配置（2026-12-09）**：omp 不支持 Antumi 的 model provider（`modelProviders: []`），
+所以把书生（quat/pool）直接写进 omp 自己的配置：
+
+- `~/.omp/agent/models.yml`：`dd` provider 的 `apiKey` 更新为 Antumi 书生
+  （`custom-559cae`）的 key；baseUrl 仍是 `https://codex.quat.cc/pool/v1`。
+  原文件备份为 `models.yml.bak-shusheng-20261209`。
+- `~/.omp/agent/config.yml`：设置
+  `modelRoles.default: dd/kimi-k3.1-pro`、
+  `modelRoles.smol: dd/deepseek-v4.1-flash-1017`。
+
+验证：`omp -p "只回复两个字：好了"`（不带 `--model`）返回「好了」；
+Antumi 里 omp 会话（不指定模型）同样返回「好了」。
