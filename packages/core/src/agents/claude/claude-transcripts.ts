@@ -74,7 +74,15 @@ export function claudePrompt(line: Line): string | null {
     text = content
   } else {
     if (content.some((block) => block.type === 'tool_result')) return null
-    text = content.map((block) => (block.type === 'text' ? block.text ?? '' : block.type === 'image' ? '[图片]' : '')).filter(Boolean).join('\n')
+    // Claude Code puts harness turns (a worktree reminder, a hook's message) in their own text
+    // blocks before the user's prompt; drop those blocks, not the whole turn.
+    text = content
+      .map((block) => (block.type === 'text' ? block.text ?? '' : block.type === 'image' ? '[图片]' : ''))
+      .filter((block) => {
+        const head = block.trimStart().toLowerCase()
+        return head && !HARNESS_PREFIXES.some((prefix) => head.startsWith(prefix))
+      })
+      .join('\n')
   }
   const command = COMMAND.exec(text)
   if (command) return `/${command[1]!.trim()} ${COMMAND_ARGS.exec(text)?.[1]?.trim() ?? ''}`.trim()

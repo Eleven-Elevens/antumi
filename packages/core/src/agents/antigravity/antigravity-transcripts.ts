@@ -16,7 +16,13 @@ export function antigravitySessionsRoot(env: NodeJS.ProcessEnv = process.env, ho
 export function antigravityAgyCliSessionsRoot(env: NodeJS.ProcessEnv = process.env, home = os.homedir()): string {
   return path.join(path.dirname(path.dirname(antigravitySessionsRoot(env, home))), 'antigravity-cli-acp', 'conversations')
 }
-export const antigravitySessionRoots = (env: NodeJS.ProcessEnv = process.env, home = os.homedir()): readonly string[] => [antigravitySessionsRoot(env, home), antigravityAgyCliSessionsRoot(env, home)]
+// The Antigravity desktop app keeps its conversations beside the ACP service's, under
+// antigravity/conversations rather than antigravity-acp/conversations.
+export function antigravityDesktopSessionsRoot(env: NodeJS.ProcessEnv = process.env, home = os.homedir()): string {
+  const configured = env.GEMINI_HOME || path.join(home, '.gemini')
+  return path.join(configured.startsWith('~/') ? path.join(home, configured.slice(2)) : configured, 'antigravity', 'conversations')
+}
+export const antigravitySessionRoots = (env: NodeJS.ProcessEnv = process.env, home = os.homedir()): readonly string[] => [antigravitySessionsRoot(env, home), antigravityAgyCliSessionsRoot(env, home), antigravityDesktopSessionsRoot(env, home)]
 
 export async function discoverAntigravitySessionRoots(env: NodeJS.ProcessEnv = process.env, home = os.homedir()): Promise<readonly string[]> {
   const directories = [...antigravitySessionRoots(env, home)]

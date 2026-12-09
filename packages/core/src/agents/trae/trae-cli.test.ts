@@ -15,8 +15,10 @@ const executable = (version: string | null, signedIn: boolean) => writeFileSync(
 
 describe('TRAE CLI', () => {
   it('requires TRAE CLI 2.0, whose ACP Antumi was verified against', () => {
-    for (const version of [null, '0.1.0', '0.216.9']) expect(traeCompatible(version)).toBe(false)
-    for (const version of ['0.217.0', '0.218.1', '1.0.0']) expect(traeCompatible(version)).toBe(true)
+    // The desktop app (1.107.1 and the like) shares the major number with a hypothetical 1.x CLI
+    // but speaks no ACP, so only the CLI's own 0.217+ line passes.
+    for (const version of [null, '0.1.0', '0.216.9', '1.0.0', '1.107.1']) expect(traeCompatible(version)).toBe(false)
+    for (const version of ['0.217.0', '0.218.1']) expect(traeCompatible(version)).toBe(true)
   })
 
   it.skipIf(process.platform === 'win32')('tells missing, old, unresponsive, signed-out and signed-in installs apart', async () => {

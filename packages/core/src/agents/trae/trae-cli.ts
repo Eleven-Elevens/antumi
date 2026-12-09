@@ -15,10 +15,11 @@ import { traeDialect } from './trae-dialect'
 const execute = promisify(execFile)
 
 // TRAE CLI 2.0, whose ACP server Antumi was verified against at 0.217.0; 1.0 speaks none.
+// The desktop app's own version (1.107.1) is not this CLI and must not pass.
 export function traeCompatible(version: string | null): boolean {
   if (!version) return false
   const [major = 0, minor = 0] = version.split('.').map(Number)
-  return major > 0 || minor >= 217
+  return major === 0 && minor >= 217
 }
 
 async function traeVersion(command: string): Promise<string | null> {

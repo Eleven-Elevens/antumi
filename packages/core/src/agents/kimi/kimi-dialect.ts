@@ -6,7 +6,8 @@ const PermissionPrompt = z.looseObject({ toolCall: z.looseObject({ title: z.stri
 export const kimiDialect: AcpDialect = {
   name: 'Kimi Code',
   idPrefix: 'kimi',
-  modes: { ask: 'default', plan: 'plan', auto: 'auto', bypass: 'yolo' },
+  // Kimi CLI: `--yolo` asks only when necessary (Antumi's auto); `--auto` never asks (bypass).
+  modes: { ask: 'default', plan: 'plan', auto: 'yolo', bypass: 'auto' },
   // Kimi uses title rather than the optional name extension for its tool identifier.
   toolName: (_input, _name, title) => {
     if (title?.startsWith('mcp__')) return title.replace(/^mcp__(.+?)__/, '$1.')

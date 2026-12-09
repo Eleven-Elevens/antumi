@@ -216,3 +216,27 @@ omp / Hermes Agent / Qoder CN（国内版）/ 豆包工作 / 小浣熊 / DeepAI 
 - 原始实现参考：session sess_02ca16ce-dc9f-4abd-b494-632e70fa3f9f
 - 桥接脚本位置：`~/.antumi/bridges/`
 - 配置文件位置：`~/.antumi/`
+### 原有 Agent 审计（2026-12-09）
+
+**已修复的代码问题：**
+
+1. **Kimi**：`auto`/`bypass` 映射反了。Kimi CLI 的 `--yolo` 是「必要时询问」（Antumi 的 auto），`--auto` 是「从不询问」（bypass）；改为 `{ auto: 'yolo', bypass: 'auto' }`。
+2. **Claude 会话导入**：worktree 会话的第一条用户消息前会插入 `<system-reminder>` 块，旧逻辑把整条提示判为 harness 消息丢弃，导致会话不被扫描；改为逐块剔除 harness 前缀块再拼接。
+3. **TRAE**：`traeCompatible` 原先把 `major > 0` 一律视为兼容，桌面版 `1.107.1` 会被误判；改为只接受 CLI 的 `0.217+`（major 0）。
+4. **Antigravity 会话导入**：补上桌面版的 `~/.gemini/antigravity/conversations` 根目录（之前只找 `antigravity-acp`）。
+5. **omp**：Windows 上 `execFile('whoami')` 会命中 Git Bash 的 GNU whoami（不支持 `/user`），导致 `privateDir` 拒绝启动；改为在 `runCommand` 里解析 `System32\whoami.exe` / `icacls.exe`。
+
+**配置问题（不是适配器）：**
+
+- 开发实例 `.antumi-verify` 原先没有 model providers，Pi/dsh/omp 回退到各自配置：
+  - Pi 的 `~/.pi/agent/models-store.json` 只有 xAI（无效 key），所以报 xAI 400；复制正式版 5 个服务商到开发实例后，Pi 走 `custom-3ed103` 正常回复。
+  - dsh 自己的 DeepSeek key 无效；走 Antumi 服务商后正常。
+  - zcode 走 Antumi 服务商正常；不配服务商时 ZCode 4.1.2 的 `interaction/requestCredentialCipher` 上游未实现。
+  - omp 的 descriptor `modelProviders: []`，不支持 Antumi 服务商，只能用它自己的配置；它的 xAI key 无效，需要用户自行修正。
+
+**抽测结果：**
+
+- 正常：claude、opencode、kimi（修复后）、codearts、hermes、qodercn
+- 走服务商正常：pi、dsh、zcode
+- 配置待修：omp（自己的 xAI key 无效）
+- 未安装：codex、cursor、antigravity、gemini、codebuddy、trae、workbuddy、mcode、qoder、kiro

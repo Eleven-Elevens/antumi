@@ -13,7 +13,13 @@ export type StageRef = { sessionsRoot: string; conversationId: string; stageId: 
 
 const execute = promisify(execFile)
 export type CommandRunner = (file: string, args: readonly string[]) => Promise<string>
-const runCommand: CommandRunner = async (file, args) => (await execute(file, [...args], { windowsHide: true, timeout: 10_000 })).stdout
+// A Git Bash/MSYS whoami earlier on PATH is the GNU one, which has no /user; resolve the Windows
+// tools by their own path instead. Tests pass their own runner and keep naming them plainly.
+const windowsTool = (file: string): string =>
+  process.platform === 'win32' && (file === 'whoami' || file === 'icacls')
+    ? path.join(process.env.SystemRoot ?? process.env.windir ?? 'C:\\Windows', 'System32', `${file}.exe`)
+    : file
+const runCommand: CommandRunner = async (file, args) => (await execute(windowsTool(file), [...args], { windowsHide: true, timeout: 10_000 })).stdout
 
 export function launchRoot(sessionsRoot: string, conversationId: string): string {
   return path.join(sessionsRoot, conversationId, 'launch')
