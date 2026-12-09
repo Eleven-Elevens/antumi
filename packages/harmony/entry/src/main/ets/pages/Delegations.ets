@@ -202,7 +202,11 @@ struct DelegationsPage {
   Details() {
     SheetBody() {
       if (this.details() !== null) {
-        this.State(this.details()!)
+        // At the start, with the text under it; alone in the sheet's column it sat centred.
+        Row() {
+          this.State(this.details()!)
+        }
+        .width('100%')
         Column({ space: Space.sm }) {
           Text($r('app.string.delegation_task'))
             .fontSize(Type.meta.size)
