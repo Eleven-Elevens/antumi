@@ -45,7 +45,11 @@ export async function requireHermes(): Promise<string> {
   return command
 }
 
+// Hermes lists a provider whose key is in the environment. Antumi runs it with the user's own
+// configured providers, so a machine-wide xAI key stays out of its process.
+export const HERMES_UNSET_ENV = ['XAI_API_KEY', 'GROK_MODELS_BASE_URL'] as const
+
 // Session creation lists configured models and modes without sending anything to the model.
 export async function hermesCatalog(cwd: string): Promise<ChatCatalog | null> {
-  return probeChatCatalog(new AcpDriver(hermesDialect, 'catalog', { cwd, extraDirs: [], resume: null }), { command: await requireHermes(), args: ['acp'] }, cwd, undefined, 'hermes')
+  return probeChatCatalog(new AcpDriver(hermesDialect, 'catalog', { cwd, extraDirs: [], resume: null }), { command: await requireHermes(), args: ['acp'], unsetEnv: HERMES_UNSET_ENV }, cwd, undefined, 'hermes')
 }

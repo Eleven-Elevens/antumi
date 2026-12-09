@@ -380,3 +380,18 @@ Pi 的内置 xAI provider 见到 `XAI_API_KEY` 就把模型列出来：
   xAI 为 0；走 Antumi 书生服务商仍是 4/4 有档位，发消息返回「好了」。
 - Pi 自己的 `models.json` 里 quat/magpie 模型仍标着 `reasoning: false`，
   选这两个自有服务商时没有思考档位；默认的书生服务商不受影响。
+
+**Hermes 屏蔽 xAI 环境变量（2026-12-09）**：
+
+Hermes 目录里的 9 个 xAI 模型也来自旧环境变量。给它的启动命令和目录
+探测加上同样的 `unsetEnv` 后，xAI 从 9 个降到 1 个，剩下的是
+`openrouter:x-ai/grok-4.7`，属于 OpenRouter 的模型目录，不是环境变量
+带进来的 xAI provider。
+
+- `packages/core/src/agents/hermes/hermes-cli.ts`：新增
+  `HERMES_UNSET_ENV`，目录探测传入 `unsetEnv`。
+- `packages/core/src/agents/hermes/hermes-adapter.ts`：启动命令带
+  `unsetEnv`。
+- 验证：Hermes 目录 146 个模型，默认的
+  `custom:magpie:auto/deepseek-v4.1-flash` 带完整档位，`effort: high`
+  返回「好了」；OpenRouter 模型因 key 无效（401）暂不可用。

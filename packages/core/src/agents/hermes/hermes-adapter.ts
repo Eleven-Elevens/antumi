@@ -3,7 +3,7 @@ import path from 'node:path'
 import type { AgentAdapter } from '../agent-adapter'
 import { AcpDriver } from '../acp/acp-driver'
 import { hermesDialect } from './hermes-dialect'
-import { detectHermes, hermesCatalog, requireHermes } from './hermes-cli'
+import { detectHermes, hermesCatalog, HERMES_UNSET_ENV, requireHermes } from './hermes-cli'
 
 export const hermes: AgentAdapter = {
   kind: 'hermes',
@@ -15,7 +15,7 @@ export const hermes: AgentAdapter = {
     ]
   },
   createDriver: (stageId, options) => new AcpDriver(hermesDialect, stageId, options),
-  command: () => ({ command: 'hermes', args: ['acp'] }),
+  command: () => ({ command: 'hermes', args: ['acp'], unsetEnv: HERMES_UNSET_ENV }),
   permissionModes: Object.keys(hermesDialect.modes),
   fallbackMode: 'ask',
   // A session belongs to the folder it started in; its ACP fork takes a session whole (session/fork).
