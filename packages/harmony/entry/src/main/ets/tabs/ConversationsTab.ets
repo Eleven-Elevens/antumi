@@ -94,7 +94,8 @@ export struct ConversationsTab {
         this.computerKey = session.current;
         this.project = '';
       }
-      if (this.needle().length > 0 && session.status === 'online' && session.welcome !== this.searchedOn) this.search();
+      // Typed while offline, or answered over a link since lost: asked again over this one.
+      if (this.needle().length > 0 && this.searchTimer === -1 && session.status === 'online' && session.welcome !== this.searchedOn) this.search();
       this.reportWaiting();
     });
     this.version = session.version;
@@ -173,6 +174,7 @@ export struct ConversationsTab {
 
   private clearSearch(): void {
     clearTimeout(this.searchTimer);
+    this.searchTimer = -1;
     this.searchRound += 1;
     this.query = '';
     this.hits = null;
@@ -186,10 +188,14 @@ export struct ConversationsTab {
     this.hits = null;
     this.searchFailed = false;
     clearTimeout(this.searchTimer);
+    this.searchTimer = -1;
     this.searchRound += 1;
     this.searchedOn = null;
     if (this.needle().length > 0 && this.live().status === 'online') {
-      this.searchTimer = setTimeout(() => this.search(), SEARCH_PAUSE_MS);
+      this.searchTimer = setTimeout(() => {
+        this.searchTimer = -1;
+        this.search();
+      }, SEARCH_PAUSE_MS);
     }
     this.reportWaiting();
   }
@@ -481,7 +487,7 @@ export struct ConversationsTab {
 
   build() {
     Stack({ alignContent: Alignment.Bottom }) {
-      this.List()
+      this.Page()
       // Keyed by the conversation, so each archive starts its own few seconds.
       ForEach(this.archivedId.length > 0 ? [this.archivedId] : [], (id: string) => {
         ActionToast({
@@ -504,7 +510,7 @@ export struct ConversationsTab {
   }
 
   @Builder
-  List() {
+  Page() {
     TabRefresh({ pulls: this.live().status === 'online', refresh: () => this.live().refresh() }) {
       Scroll(this.scroller) {
         Column({ space: Space.lg }) {
