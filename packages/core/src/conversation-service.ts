@@ -1104,6 +1104,9 @@ export class ConversationService {
     const projectPaths = [cwd, ...extraDirs]
     const referencePaths = await Promise.all((launch.referenceDirs ?? []).map((dir) => realpath(dir)))
     const images = await this.chatImages(launch.images ?? [])
+    // A new one is listed with its repository from the start, as any conversation is, not only once
+    // a restart places it.
+    const group = this.store.byTask(task.id) ? null : await projectGroupPath(cwd) ?? null
     const existing = this.store.byTask(task.id)
     if (existing && this.configurationChanges.has(existing.id)) throw new Rejection('chat-busy')
     // The provider is settled with the conversation: a later start may only name the same one,
@@ -1114,7 +1117,7 @@ export class ConversationService {
     const rerouted = launch.handoffProvider !== undefined
     const provider = rerouted ? launch.handoffProvider ?? null : existing ? undefined : launch.modelProvider ?? null
     if (provider) this.requireProvider(provider, task.agent)
-    const conversation = existing ?? this.store.create(task.agent, cwd, projectPaths, randomUUID(), {}, { id: task.id, title: task.title })
+    const conversation = existing ?? this.store.create(task.agent, cwd, projectPaths, randomUUID(), {}, { id: task.id, title: task.title }, null, null, null, null, group)
     if (!existing && provider) this.store.setModelProvider(conversation.id, provider)
     const { id } = conversation
     if (this.launching.has(id)) throw new Rejection('conversation-running')

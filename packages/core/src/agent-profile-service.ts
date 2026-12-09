@@ -177,9 +177,8 @@ export class AgentProfileService {
   // goes on without starting it again. One the user archived or deleted, or opened while the agent
   // ran on another agent or could do more or less than it can now (homeFollows), is no longer its
   // home: another is opened.
-  // make: false only returns the one it has (a phone's), refusing where there is none.
-  openHome(id: string, make = true): Promise<Conversation> {
-    return this.homes(id, () => this.home(id, make))
+  openHome(id: string): Promise<Conversation> {
+    return this.homes(id, () => this.home(id))
   }
   // Puts its home conversation away, where its history stays to read, and opens another: for a
   // conversation grown too long, or one whose agent keeps instructions it was given long ago.
@@ -195,11 +194,10 @@ export class AgentProfileService {
       return this.home(id)
     })
   }
-  private async home(id: string, make = true): Promise<Conversation> {
+  private async home(id: string): Promise<Conversation> {
     const profile = this.get(id)
     const current = profile.homeConversationId ? this.found(profile.homeConversationId) : null
     if (current && homeFollows(current, profile)) return current
-    if (!make) throw new Rejection('agent-home-missing', '这个智能体还没有常驻会话，请在电脑上打开')
     // One that only reads is told so, not fenced: it starts in its agent's read-only mode where it
     // has one, as a conversation the user opens does, and the user may switch it.
     const reading = profile.capability !== 'develop' && agentSupportsReadOnly(profile.agent) ? agentDescriptor(profile.agent).readOnlyMode : undefined

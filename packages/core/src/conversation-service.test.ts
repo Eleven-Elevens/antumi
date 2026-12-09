@@ -578,7 +578,7 @@ describe('ConversationService', () => {
     } finally { await profiles.close() }
   })
 
-  it('lets a phone open an agent\'s home only where it has one, and answer or send back only as the user', async () => {
+  it('lets a phone open an agent\'s home, and answer or send back only as the user', async () => {
     const parent = store.create('claude', root, [root])
     const records = new AgentProfileStore(path.join(root, 'antumi.db'))
     const profiles = new AgentProfileService(records, service, { profile() {}, call() {} })
@@ -588,11 +588,10 @@ describe('ConversationService', () => {
       await withLimits(async (limits) => {
         const handlers = chatRpc(limits, profiles)
         const phone: Connection = { ...connection, mobile: { deviceId: 'phone', access: 'operate' } }
-        // Making one is the computer's: the phone is told so, and none is made.
-        await expect(handlers['agentProfiles.openHome']({ id: profile.id }, phone)).rejects.toMatchObject({ reason: 'agent-home-missing' })
-        expect(profiles.saved(profile.id)?.homeConversationId ?? null).toBeNull()
-        const home = await handlers['agentProfiles.openHome']({ id: profile.id }, connection)
-        expect((await handlers['agentProfiles.openHome']({ id: profile.id }, phone)).id).toBe(home.id)
+        // The phone's first message to it opens one, the same one the computer then gets.
+        const home = await handlers['agentProfiles.openHome']({ id: profile.id }, phone)
+        expect(profiles.saved(profile.id)?.homeConversationId).toBe(home.id)
+        expect((await handlers['agentProfiles.openHome']({ id: profile.id }, connection)).id).toBe(home.id)
         const callId = randomUUID()
         expect(() => handlers['agentCalls.reply']({ id: parent.id, callId, answer: '好', by: 'caller' }, phone)).toThrow(expect.objectContaining({ reason: 'mobile-not-allowed' }))
         expect(() => handlers['taskCalls.message']({ id: parent.id, callId, text: '再改改' }, phone)).toThrow(expect.objectContaining({ reason: 'mobile-not-allowed' }))
@@ -2430,6 +2429,17 @@ describe('ConversationService', () => {
     await starting
     expect(daemon.spawns).toHaveLength(1)
     expect(store.workspacePreparation(created.id)).toBeNull()
+  })
+
+  it('lists a task chat with the repository its worktree belongs to as soon as it opens', async () => {
+    const app = path.join(root, 'app')
+    execFileSync('git', ['init', '-q', '-b', 'main', app])
+    execFileSync('git', ['-C', app, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init'])
+    const worktree = path.join(root, 'task-worktree')
+    execFileSync('git', ['-C', app, 'worktree', 'add', '-q', '-b', 'task', worktree])
+    const chat = await service.startForTask({ id: 'task-grouped', title: 'Grouped', agent: 'claude' }, { cwd: worktree, extraDirs: [], planOnly: false, session: 'new' })
+    expect(chat.projectPaths).toEqual([realpathSync(worktree)])
+    expect(service.get(chat.id).projectGroupPath).toBe(realpathSync(app))
   })
 
   it('works in a worktree of each project on a branch of its own, leaving the projects as they were', async () => {
