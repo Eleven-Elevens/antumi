@@ -8,6 +8,10 @@
 
 - Antumi 中转的安装脚本可换端口：执行前 `export ANTUMI_BRIDGE_PORT=8443`；重新执行脚本升级时保留原来的端口。
 
+### 修复
+
+- Claude Code 后台子 Agent 的审批不再在下一轮结束后消失，可在总览「等你处理」和输入框上方处理（感谢 @singleton-altman 贡献）。
+
 ## 0.23.1-beta.2 — 2026-12-09
 
 ### 新功能
