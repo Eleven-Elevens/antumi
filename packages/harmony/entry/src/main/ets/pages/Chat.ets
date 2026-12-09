@@ -998,7 +998,7 @@ struct ChatPage {
         // One card per request: a new request starts with nothing picked and nothing pending.
         ForEach([this.requestId()], (id: string) => {
           ApprovalCard({
-            item: this.request()!, command: this.requestCommand(), roots: this.roots(), agent: this.conversation()!.agent, operate: this.operate(),
+            item: this.request()!, command: this.requestCommand(), roots: this.roots(), agent: this.conversation()!.agent, operate: this.live().canOperate(),
             viewOnly: this.live().access() === 'view', conversationId: this.conversationId, onUnfold: () => this.dismissKeyboard()
           })
         }, (id: string) => id)
@@ -1006,7 +1006,7 @@ struct ChatPage {
       if (this.request() !== null && this.request()!.question !== null) {
         ForEach([this.requestId()], (id: string) => {
           QuestionCard({
-            item: this.request()!, operate: this.operate(), viewOnly: this.live().access() === 'view', conversationId: this.conversationId,
+            item: this.request()!, operate: this.live().canOperate(), viewOnly: this.live().access() === 'view', conversationId: this.conversationId,
             onUnfold: () => this.dismissKeyboard()
           })
         }, (id: string) => id)
