@@ -139,8 +139,10 @@ struct Index {
       SymbolGlyph($r('sys.symbol.chevron_down'))
         .fontSize(16)
         .fontColor([this.colors.text3])
+        .flexShrink(0)
     }
     .height(36)
+    .padding({ left: Space.md })
     .accessibilityGroup(true)
     .accessibilityText(say('switch_computer'))
     .onClick(() => {
@@ -237,7 +239,10 @@ struct Index {
       TabBar({ tab: this.tab, waiting: this.waiting(), review: this.review(), onPick: (tab: string) => this.pick(tab) })
     }
     .width('100%')
-    .height('100%')
+    // Laid out under the gesture bar too, so that the tab bar's colour reaches the screen's edge;
+    // the bar keeps its tabs above it (TabBar pads by the gesture bar).
+    .height(LayoutPolicy.matchParent)
+    .ignoreLayoutSafeArea([LayoutSafeAreaType.SYSTEM], [LayoutSafeAreaEdge.BOTTOM])
   }
 
   @Builder
@@ -326,6 +331,8 @@ struct Index {
         barStyle: BarStyle.SAFE_AREA_PADDING, backgroundColor: withAlpha(this.colors.bg, 0.6), backgroundBlurStyle: BlurStyle.COMPONENT_THICK, systemMaterial: barGlass()
       })
       .hideTitleBar(this.live().computers.length === 0)
+      // Mini mode draws a back arrow on the home page itself, which has nowhere to go back to.
+      .hideBackButton(true)
       .menus(this.Actions())
       .mode(NavigationMode.Auto)
       // Room in the left pane of a wide screen for the tabs' rows and their bar.

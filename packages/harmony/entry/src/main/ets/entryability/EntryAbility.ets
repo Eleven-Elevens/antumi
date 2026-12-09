@@ -7,6 +7,7 @@ import { Session } from '../session/session';
 import { systemModeChanged, useTheme } from '../common/Theme';
 import { followMotion } from '../common/Motion';
 import { followKeyboard } from '../platform/Keyboard';
+import { followGestureBar } from '../platform/GestureBar';
 
 // A tapped push hands the app its chat link (antumi://chat?…) in the want's parameters.
 function openFrom(want: Want, session: Session): void {
@@ -62,6 +63,7 @@ export default class EntryAbility extends UIAbility {
         console.info(`[antumi] keyboard mode skipped: ${JSON.stringify(error)}`);
       }
       followKeyboard(windowStage.getMainWindowSync());
+      followGestureBar(windowStage.getMainWindowSync());
     });
   }
 }
