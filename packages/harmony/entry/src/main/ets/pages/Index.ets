@@ -1,7 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { Session } from '../session/session';
 import { Computer } from '../session/computers';
-import { waitingCount } from '../model/conversation';
+import { waitingCount } from '../model/listed-conversations';
 import { tasksToReview } from '../model/task-board';
 import { backGoesHome, needsYouShown } from '../model/home-tabs';
 import { say } from '../model/words';
@@ -104,7 +104,7 @@ struct Index {
   }
 
   private waiting(): number {
-    return waitingCount(this.live().conversations.values());
+    return waitingCount(this.live().conversations.values(), this.live().tasks);
   }
 
   private review(): number {

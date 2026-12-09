@@ -20,6 +20,8 @@ import type { AgentProfile } from '../model/agents'
 import { parseAgentWork } from '../model/agent-work'
 import type { AgentWork } from '../model/agent-work'
 import { parseRoutineRuns, parseRoutines } from '../model/routines'
+import { parseSearchHits } from '../model/search-snippet'
+import type { SearchHit } from '../model/search-snippet'
 import type { RoutineRun, RoutineSummary } from '../model/routines'
 import type { Task } from '../model/task'
 import type { TaskImageRef } from '../model/new-attachments'
@@ -621,8 +623,11 @@ export class Session {
         if (this.rpc !== rpc) return
         if (Array.isArray(providers)) this.providers = this.providersOf(providers)
       }
-      // Delegated members too: one waiting on the user is answered here, as on the computer.
-      const list = await rpc.call('conversations.list', { includeTasks: true, includeDelegates: true })
+      // Delegated members too, and a team's or a group chat's waiting ones where the computer
+      // can say: what waits on the user stays reachable after a reconnect, as on the computer.
+      const params: JsonRecord = { includeTasks: true, includeDelegates: true }
+      if (this.hasFeature('waiting-members')) params['includeWaitingMembers'] = true
+      const list = await rpc.call('conversations.list', params)
       if (this.rpc !== rpc) return
       const conversations = new Map<string, Conversation>()
       if (Array.isArray(list)) {
@@ -631,8 +636,19 @@ export class Session {
           if (conversation !== null) conversations.set(conversation.id, conversation)
         }
       }
+      // An open chat stays while its page shows it: a member's leaves the snapshot once it no
+      // longer waits, and the page would go blank. It is read again for what it is now.
+      const kept: string[] = []
+      this.watched.forEach((id: string) => {
+        const held = this.conversations.get(id)
+        if (held !== undefined && !conversations.has(id)) {
+          conversations.set(id, held)
+          kept.push(id)
+        }
+      })
       this.conversations = conversations
       this.changed()
+      for (const id of kept) void this.readAgain(rpc, id)
       const tasks = await rpc.call('tasks.list', {})
       if (this.rpc !== rpc) return
       const held = new Map<string, Task>()
@@ -653,6 +669,17 @@ export class Session {
     await Promise.all([this.loadUsage(rpc), this.loadRoutines(rpc), this.loadChatDefaults(rpc)])
     // Apart from the rest too: the list of conversations does not wait on the agents.
     await this.loadAgents(rpc)
+  }
+
+  private async readAgain(rpc: RpcClient, id: string): Promise<void> {
+    try {
+      const read = parseConversation(await rpc.call('conversations.get', { id: id }))
+      if (this.rpc !== rpc || read === null || !this.watched.has(id)) return
+      this.conversations.set(read.id, read)
+      this.changed()
+    } catch (error) {
+      console.info(`[antumi] open conversation not read again: ${asError(error).message}`)
+    }
   }
 
   private async loadAgents(rpc: RpcClient): Promise<void> {
@@ -746,6 +773,39 @@ export class Session {
     this.conversations.set(read.id, read)
     this.changed()
     return read.id
+  }
+
+  // The conversations whose chat text holds the query, each with a snippet of where; null where it
+  // could not be asked. Shown only within what the list shows (the list filters by the ids).
+  async searchConversations(query: string): Promise<SearchHit[] | null> {
+    const rpc = this.rpc
+    if (rpc === null) return null
+    try {
+      const hits = parseSearchHits(await rpc.call('conversations.search', { query: query, includeTasks: true, includeDelegates: true }))
+      return this.rpc === rpc ? hits : null
+    } catch (error) {
+      // The list reports a failure only for the query it still shows.
+      console.info(`[antumi] search failed: ${asError(error).message}`)
+      return null
+    }
+  }
+
+  // Archive and delete from the list (mobile-conversation-actions), for a phone that operates.
+  conversationActionsSupported(): boolean {
+    return this.status === 'online' && this.canOperate() && this.hasFeature('mobile-conversation-actions')
+  }
+
+  async archiveConversation(id: string): Promise<boolean> {
+    return (await this.call('conversations.setArchived', { id: id, archived: true })) !== null
+  }
+
+  // Taking an archive back, as the list's undo does.
+  async unarchiveConversation(id: string): Promise<boolean> {
+    return (await this.call('conversations.setArchived', { id: id, archived: false })) !== null
+  }
+
+  async deleteConversation(id: string): Promise<boolean> {
+    return (await this.call('conversations.delete', { id: id })) !== null
   }
 
   // A page of a routine's runs, latest first, before the given creation time; null where the

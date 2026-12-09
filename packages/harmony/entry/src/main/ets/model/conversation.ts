@@ -63,6 +63,14 @@ export interface Conversation {
   squadRunId: string | null
   // Read-only because its brief says so rather than fenced: its mode stays the user's.
   readOnlyByInstruction: boolean
+  // A group chat's member, which the user answers only while it waits on them.
+  discussionId: string | null
+  // A chat platform conversation the agent answers locked down: it lives on the platform alone.
+  locked: boolean
+  // The repository the computer lists it under, spelled the one way for a task's chat and others.
+  projectGroupPath: string | null
+  // The routine whose run made it, reached from the routine rather than the list.
+  routineId: string | null
 }
 
 function requestOf(value: JsonValue | undefined): ConversationRequest | null {
@@ -95,6 +103,7 @@ export function parseConversation(value: JsonValue | undefined): Conversation | 
   const lastTurn = recordOrNull(record['lastTurn'])
   const turn = chat === null ? null : textOf(chat['turn'], 'idle')
   const profile = recordOrNull(record['profile'])
+  const channel = recordOrNull(record['channel'])
   return {
     id: id,
     title: textOf(record['title'], ''),
@@ -128,7 +137,12 @@ export function parseConversation(value: JsonValue | undefined): Conversation | 
     workspaceReadOnly: flagOf(record['workspaceReadOnly']),
     referencesOnly: textsOf(record['projectPaths']).length === 0 && textsOf(record['referencePaths']).length > 0,
     squadRunId: textOrNull(record['squadRunId']),
-    readOnlyByInstruction: flagOf(record['readOnlyByInstruction'])
+    readOnlyByInstruction: flagOf(record['readOnlyByInstruction']),
+    discussionId: textOrNull(record['discussionId']),
+    // As protocol's isLocked: a channel that is not opened.
+    locked: channel !== null && channel['open'] !== true,
+    projectGroupPath: textOrNull(record['projectGroupPath']),
+    routineId: textOrNull(record['routineId'])
   }
 }
 
@@ -173,7 +187,11 @@ export function parseCachedConversation(value: JsonValue | undefined): Conversat
     workspaceReadOnly: flagOf(record['workspaceReadOnly']),
     referencesOnly: flagOf(record['referencesOnly']),
     squadRunId: textOrNull(record['squadRunId']),
-    readOnlyByInstruction: flagOf(record['readOnlyByInstruction'])
+    readOnlyByInstruction: flagOf(record['readOnlyByInstruction']),
+    discussionId: textOrNull(record['discussionId']),
+    locked: flagOf(record['locked']),
+    projectGroupPath: textOrNull(record['projectGroupPath']),
+    routineId: textOrNull(record['routineId'])
   }
 }
 
@@ -253,23 +271,6 @@ export function ago(at: number, now: number): string {
   if (minutes < 60) return say('minutes_ago', minutes)
   if (minutes < 24 * 60) return say('hours_ago', Math.floor(minutes / 60))
   return say('days_ago', Math.floor(minutes / 1440))
-}
-
-// What the list shows, from what the computer sent: no helpers, nothing archived, and a delegated
-// member only while it waits on the user.
-export function listed(conversation: Conversation): boolean {
-  if (conversation.helper || conversation.archived) return false
-  return conversation.parentId === null || conversationWaiting(conversation) || conversationAsking(conversation)
-}
-
-// What the app's icon counts: the list's first section, those waiting on the user; the computer's
-// pushes count the same (protocol's waitingCount) while the app is closed.
-export function waitingCount(conversations: Iterable<Conversation>): number {
-  let count = 0
-  for (const conversation of conversations) {
-    if (listed(conversation) && (conversationWaiting(conversation) || conversationAsking(conversation))) count += 1
-  }
-  return count
 }
 
 // Whether a conversation's agent is the user's to change, as on the computer: saved agents, group

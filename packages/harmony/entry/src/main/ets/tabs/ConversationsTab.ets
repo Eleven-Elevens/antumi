@@ -1,13 +1,17 @@
 import { common } from '@kit.AbilityKit';
 import { Session } from '../session/session';
 import { Conversation } from '../model/conversation';
-import { ConversationSections, commandRoom, conversationSections, turnStart } from '../model/conversation-rows';
+import { ConversationSections, commandRoom, conversationSections, turnStart, waitingContext } from '../model/conversation-rows';
+import { listedConversations } from '../model/listed-conversations';
+import { AgentProfile, conversationProfile } from '../model/agents';
+import { RoutineSummary, groupedUnderRoutine } from '../model/routines';
 import { say } from '../model/words';
 import { sessionFor } from '../common/SessionPage';
 import { PALETTE_KEY, Space, currentColors } from '../common/Theme';
 import { PaletteColors } from '../model/palettes';
 import { ListGroup, MoreRow } from '../common/ListGroup';
 import { ConversationRow } from '../common/ConversationRow';
+import { faceColorOf, faceIdOf, mascotOf } from '../common/AgentFace';
 import { LinkBanner, TabTitle } from '../common/TabPage';
 import { EmptyState } from '../common/Ui';
 import { arrival } from '../common/Motion';
@@ -73,10 +77,19 @@ export struct ConversationsTab {
   private sections(): ConversationSections {
     const session = this.live();
     if (this.cached === null || this.cachedAt !== this.version) {
-      this.cached = conversationSections(Array.from(session.conversations.values()));
+      this.cached = conversationSections(this.shownConversations());
       this.cachedAt = this.version;
     }
     return this.cached;
+  }
+
+  // What the list shows: a routine's runs are reached from the routine, where the computer offers
+  // routines; an older one lists them here.
+  private shownConversations(): Conversation[] {
+    const session = this.live();
+    const routineIds = new Set<string>((session.routines ?? []).map((routine: RoutineSummary) => routine.id));
+    return listedConversations(session.conversations.values(), session.tasks)
+      .filter((conversation: Conversation) => !groupedUnderRoutine(conversation, routineIds));
   }
 
   private timing(): boolean {
@@ -93,11 +106,12 @@ export struct ConversationsTab {
     return commandRoom(this.listWidth, scale);
   }
 
-  private caller(conversation: Conversation): string {
-    if (conversation.parentId === null) return '';
-    const caller = this.live().conversations.get(conversation.parentId);
-    if (caller === undefined) return '';
-    return caller.title.length > 0 ? caller.title : say('untitled');
+  private context(conversation: Conversation): string {
+    return waitingContext(conversation, conversation.parentId !== null ? this.live().conversations.get(conversation.parentId) : undefined);
+  }
+
+  private profile(conversation: Conversation): AgentProfile | null {
+    return conversationProfile(conversation, this.live().agents);
   }
 
   private open(conversation: Conversation): void {
@@ -134,7 +148,7 @@ export struct ConversationsTab {
   private rowKey(conversation: Conversation, index: number): string {
     return `${index === 0}:${conversation.id}:${conversation.updatedAt}:${conversation.title}:${conversation.turn}:${conversation.doing ?? ''}:` +
       `${conversation.request !== null ? conversation.request.requestId : ''}:${conversation.lastTurnState ?? ''}:${conversation.lastExitCode ?? ''}:` +
-      `${this.now}:${this.busyFor(conversation)}:${this.shown}:${this.operates()}:${this.room()}`;
+      `${this.now}:${this.busyFor(conversation)}:${this.shown}:${this.operates()}:${this.room()}:${this.context(conversation)}:${faceIdOf(this.profile(conversation))}`;
   }
 
   @Builder
@@ -147,7 +161,10 @@ export struct ConversationsTab {
       operates: this.operates(),
       room: this.room(),
       busy: this.busyFor(conversation),
-      caller: this.caller(conversation),
+      context: this.context(conversation),
+      faceId: faceIdOf(this.profile(conversation)),
+      mascot: mascotOf(this.profile(conversation)),
+      faceColor: faceColorOf(this.profile(conversation)),
       onOpen: () => this.open(conversation),
       onAnswer: (decision: string) => {
         this.answer(conversation, decision);
@@ -220,7 +237,7 @@ export struct ConversationsTab {
             this.RecentRows()
           }
         }
-        if (this.live().status === 'online' && this.live().conversations.size === 0) {
+        if (this.live().status === 'online' && this.shownConversations().length === 0) {
           EmptyState({
             icon: $r('sys.symbol.ellipsis_message'),
             title: say('no_conversations'),

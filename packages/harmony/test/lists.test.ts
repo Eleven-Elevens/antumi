@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { parseConversation, type Conversation } from '../entry/src/main/ets/model/conversation'
 import { commandFits, commandRoom, conversationSections, conversationStatus, elapsed, opensToAnswer, quickAnswer, requestText, stateWord, turnStart,
   waitingConversations } from '../entry/src/main/ets/model/conversation-rows'
+import { listedConversations } from '../entry/src/main/ets/model/listed-conversations'
 import { parseTask, type Task } from '../entry/src/main/ets/model/task'
 import { allAccepted, taskSections, tasksToReview } from '../entry/src/main/ets/model/task-board'
 import { useResourceWords } from './words'
@@ -51,11 +52,11 @@ describe('the HarmonyOS conversation list', () => {
       conversation('helper', { updatedAt: 7, helperOf: 'x' }),
       conversation('member', { updatedAt: 6, parentConversationId: 'new', sessionId: 's', chat: { turn: 'running' } })
     ]
-    const sections = conversationSections(list)
+    const sections = conversationSections(listedConversations(list, new Map()))
     expect(sections.waiting.map((each) => each.id)).toEqual(['wait'])
     expect(sections.running.map((each) => each.id)).toEqual(['run'])
     expect(sections.recent.map((each) => each.id)).toEqual(['new', 'old'])
-    expect(waitingConversations(list).map((each) => each.id)).toEqual(['wait'])
+    expect(waitingConversations(list, new Map()).map((each) => each.id)).toEqual(['wait'])
   })
 
   it('answers a plain approval in place only when the whole command shows, and never for a plan or a phone that views', () => {

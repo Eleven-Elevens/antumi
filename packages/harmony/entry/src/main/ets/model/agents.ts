@@ -77,6 +77,13 @@ export function listedAgents(profiles: AgentProfile[]): AgentProfile[] {
     .sort((a: AgentProfile, b: AgentProfile) => a.name.localeCompare(b.name))
 }
 
+// The saved agent a conversation runs as, where the phone holds it: its face then stands where
+// the agent's mark would, as useSavedFace does on Android; null shows the mark.
+export function conversationProfile(conversation: Conversation, profiles: AgentProfile[] | null): AgentProfile | null {
+  if (conversation.profileId === null || profiles === null) return null
+  return profiles.find((each: AgentProfile) => each.id === conversation.profileId) ?? null
+}
+
 // Whether a conversation is that agent's home now, as protocol's isHome: put away by nobody, on
 // the agent the saved one runs on now, reading or developing as it does now, and not reading its
 // projects from a folder of its own.

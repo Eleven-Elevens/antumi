@@ -3,7 +3,8 @@ import type { AgentProfile, AgentUsage, AgentWork, ChatItem, Conversation, Envir
 import type { RpcHandlers } from '../../core/src/rpc-server'
 import { Rejection } from '../../core/src/rejection'
 import { Session, readCache, type SessionStore } from '../entry/src/main/ets/session/session'
-import { conversationWaiting, listed } from '../entry/src/main/ets/model/conversation'
+import { conversationWaiting } from '../entry/src/main/ets/model/conversation'
+import { listed } from '../entry/src/main/ets/model/listed-conversations'
 import { latestState, openRequest } from '../entry/src/main/ets/model/chat'
 import { percentText, providerServes, resetText, tightestWindow, usedText } from '../entry/src/main/ets/model/usage'
 import { checkCancel, checkMove } from '../entry/src/main/ets/model/task'
@@ -1148,6 +1149,100 @@ describe('the HarmonyOS app\'s session against the real gateway', () => {
     expect(await phone.agentWork('11111111-1111-4111-8111-111111111111')).toBeNull()
     expect(await phone.routineRuns('33333333-3333-4333-8333-333333333333', null, 30)).toBeNull()
     expect(asked).toEqual([])
+  })
+
+  it('lists a team member while it waits, keeps it while its chat is open, searches, and archives and deletes where the computer lets it', async () => {
+    await computer.close()
+    const MEMBER = '8c3d1e74-5a2f-4f8c-9d9a-4e0f6a7b8c9d'
+    const waitingRequest = { requestId: 'req-m', kind: 'approval' as const, tool: 'Bash', title: 'ls', decisions: ['allow' as const, 'deny' as const], open: 1 }
+    let member = conversation({ id: MEMBER, title: '成员', squadRunId: '9d4e2f85-6b3a-4a9d-8eab-5f1a7b8c9d0e', chat: { turn: 'awaiting', request: waitingRequest } })
+    const listParams: Array<RpcParams<'conversations.list'>> = []
+    const asked: string[] = []
+    computer = await startComputer({
+      'conversations.list': (params) => {
+        listParams.push(params)
+        return member.chat?.turn === 'awaiting' ? [held, member] : [held]
+      },
+      'conversations.get': ({ id }) => {
+        asked.push(`get ${id}`)
+        return id === MEMBER ? member : held
+      },
+      'conversations.watchChat': () => ({ items: [], before: null }),
+      'conversations.unwatchChat': () => ({ ok: true }),
+      'tasks.list': () => [], 'usage.list': () => [],
+      'conversations.search': (params) => {
+        asked.push(`search ${JSON.stringify(params)}`)
+        return [{ conversationId: ID, title: held.title, snippet: '**登录** 失败', updatedAt: 2 }]
+      },
+      'conversations.setArchived': ({ id, archived }) => {
+        asked.push(`archive ${id} ${archived}`)
+        held = conversation({ ...held, archivedAt: archived ? 5 : null })
+        computer.server.broadcast('conversations.changed', { conversation: held })
+        return held
+      },
+      'conversations.delete': ({ id }) => {
+        asked.push(`delete ${id}`)
+        computer.server.broadcast('conversations.deleted', { id })
+        return { ok: true }
+      }
+    }, null, ['waiting-members', 'mobile-conversation-actions'])
+    const phone = session()
+    await paired(phone)
+    await until(() => (phone.conversations.has(MEMBER) ? true : undefined))
+    expect(listParams[0]).toEqual({ includeTasks: true, includeDelegates: true, includeWaitingMembers: true })
+    expect(listed(phone.conversations.get(MEMBER)!)).toBe(true)
+    // Answered: the snapshot no longer carries it, but its open chat keeps it, read again as it is.
+    await phone.watch(MEMBER)
+    member = conversation({ ...member, chat: { turn: 'running' } })
+    await phone.refresh()
+    await until(() => (phone.conversations.get(MEMBER)?.turn === 'running' ? true : undefined))
+    expect(asked).toContain(`get ${MEMBER}`)
+    expect(listed(phone.conversations.get(MEMBER)!)).toBe(false)
+    // Closed, the next snapshot lets it go.
+    phone.unwatch(MEMBER)
+    await phone.refresh()
+    expect(phone.conversations.has(MEMBER)).toBe(false)
+
+    expect(await phone.searchConversations('登录')).toEqual([{ conversationId: ID, snippet: '**登录** 失败' }])
+    expect(asked).toContain(`search ${JSON.stringify({ query: '登录', includeTasks: true, includeDelegates: true })}`)
+
+    expect(phone.conversationActionsSupported()).toBe(true)
+    expect(await phone.archiveConversation(ID)).toBe(true)
+    await until(() => (phone.conversations.get(ID)?.archived ? true : undefined))
+    expect(listed(phone.conversations.get(ID)!)).toBe(false)
+    expect(await phone.unarchiveConversation(ID)).toBe(true)
+    await until(() => (phone.conversations.get(ID)?.archived === false ? true : undefined))
+    expect(await phone.deleteConversation(ID)).toBe(true)
+    await until(() => (!phone.conversations.has(ID) ? true : undefined))
+    expect(asked.filter((each) => !each.startsWith('get') && !each.startsWith('search'))).toEqual([`archive ${ID} true`, `archive ${ID} false`, `delete ${ID}`])
+  })
+
+  it('asks an older computer for no waiting members and offers no archive or delete, and lets a view-only phone search', async () => {
+    await computer.close()
+    const listParams: Array<RpcParams<'conversations.list'>> = []
+    const asked: string[] = []
+    computer = await startComputer({
+      'conversations.list': (params) => {
+        listParams.push(params)
+        return [held]
+      },
+      'tasks.list': () => [], 'usage.list': () => [],
+      'conversations.search': ({ query }) => {
+        asked.push(query)
+        return []
+      }
+    })
+    const phone = session()
+    const pairing = await computer.mobile.beginPairing()
+    const pairingDone = phone.pair(pairing.uri, () => {})
+    await until(() => computer.mobile.status().pairing?.request ?? undefined)
+    computer.mobile.confirmPairing(pairing.id, 'view')
+    expect(await pairingDone).toBeNull()
+    await until(() => (phone.conversations.size > 0 ? true : undefined))
+    expect(listParams[0]).toEqual({ includeTasks: true, includeDelegates: true })
+    expect(phone.conversationActionsSupported()).toBe(false)
+    expect(await phone.searchConversations('login')).toEqual([])
+    expect(asked).toEqual(['login'])
   })
 
   it('keeps the phone\'s key when the secret store cannot be read, rather than making a new one', async () => {

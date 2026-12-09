@@ -1,14 +1,16 @@
 import { common } from '@kit.AbilityKit';
 import { Session } from '../session/session';
-import { Conversation, where } from '../model/conversation';
-import { opensToAnswer, quickAnswer, requestIsCommand, requestText, waitingConversations } from '../model/conversation-rows';
+import { Conversation } from '../model/conversation';
+import { opensToAnswer, quickAnswer, requestIsCommand, requestText, waitingContext, waitingConversations } from '../model/conversation-rows';
+import { AgentProfile, conversationProfile } from '../model/agents';
 import { say } from '../model/words';
 import { sessionFor } from './SessionPage';
 import { PALETTE_KEY, Radius, Space, Type, currentColors } from './Theme';
 import { PaletteColors } from '../model/palettes';
 import { LOCKED_KEY } from '../platform/AppLock';
 import { StatusGlyph } from './StatusGlyph';
-import { ActionButton, AgentTile } from './Ui';
+import { ActionButton } from './Ui';
+import { FaceTile, faceColorOf, faceIdOf, mascotOf } from './AgentFace';
 import { SheetBody, sheetOptions } from './Sheet';
 import { dockIn } from './Motion';
 import { confirmTap, tap } from '../platform/Haptics';
@@ -55,7 +57,7 @@ export struct NeedsYouBar {
   }
 
   private waiting(): Conversation[] {
-    return waitingConversations(Array.from(this.live().conversations.values()));
+    return waitingConversations(this.live().conversations.values(), this.live().tasks);
   }
 
   private titleOf(conversation: Conversation): string {
@@ -63,11 +65,11 @@ export struct NeedsYouBar {
   }
 
   private context(conversation: Conversation): string {
-    if (conversation.parentId !== null) {
-      const caller = this.live().conversations.get(conversation.parentId);
-      if (caller !== undefined) return say('delegated_by', this.titleOf(caller));
-    }
-    return where(conversation);
+    return waitingContext(conversation, conversation.parentId !== null ? this.live().conversations.get(conversation.parentId) : undefined);
+  }
+
+  private profile(conversation: Conversation): AgentProfile | null {
+    return conversationProfile(conversation, this.live().agents);
   }
 
   private question(conversation: Conversation): boolean {
@@ -115,7 +117,8 @@ export struct NeedsYouBar {
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         Row({ space: 6 }) {
-          AgentTile({ agent: conversation.agent })
+          FaceTile({ agent: conversation.agent, faceId: faceIdOf(this.profile(conversation)), mascot: mascotOf(this.profile(conversation)),
+            color: faceColorOf(this.profile(conversation)) })
           Text(this.context(conversation))
             .fontSize(Type.meta.size)
             .fontColor(this.colors.text3)
@@ -189,7 +192,7 @@ export struct NeedsYouBar {
       ForEach(this.waiting(), (conversation: Conversation) => {
         this.Card(conversation)
       }, (conversation: Conversation) => `${conversation.id}:${conversation.updatedAt}:${conversation.request !== null ? conversation.request.requestId : ''}:` +
-        `${this.busy}:${this.live().canOperate()}`)
+        `${this.busy}:${this.live().canOperate()}:${faceIdOf(this.profile(conversation))}`)
     }
   }
 

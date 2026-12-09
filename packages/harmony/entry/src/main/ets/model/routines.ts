@@ -1,6 +1,8 @@
 import { flagOf, numberOf, numberOrNull, recordOrNull, textOf, textOrNull } from '../link/json'
 import type { JsonValue } from '../link/json'
 import { say } from './words'
+import { conversationAsking, conversationWaiting } from './conversation'
+import type { Conversation } from './conversation'
 
 // The computer's routines as a phone is given them (protocol's RoutineSummary from mobile.routines,
 // ScheduledRun from routines.runs), and how the Android app's routines.ts words their runs.
@@ -164,4 +166,11 @@ export function runError(run: RoutineRun): string | null {
 
 export function routineModeText(routine: RoutineSummary): string {
   return routine.conversationMode === 'reuse' ? say('routine_reuse') : say('routine_new')
+}
+
+// A run's conversation, reached from its routine rather than the main list; one waiting on the user
+// stays listed, and an older computer, which offers no routines, lists them all.
+export function groupedUnderRoutine(conversation: Conversation, routineIds: Set<string>): boolean {
+  return conversation.routineId !== null && routineIds.has(conversation.routineId) &&
+    !conversationWaiting(conversation) && !conversationAsking(conversation)
 }

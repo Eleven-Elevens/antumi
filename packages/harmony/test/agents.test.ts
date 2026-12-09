@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { AgentProfile as ProtocolProfile, AgentWork, Conversation as ProtocolConversation, ScheduledRun } from '@antumi/protocol'
-import { activityText, agentActivity, agentLine, agentModeName, homeOf, listedAgents, parseAgentProfile, parseAgentProfiles } from '../entry/src/main/ets/model/agents'
+import { activityText, agentActivity, agentLine, agentModeName, conversationProfile, homeOf, listedAgents, parseAgentProfile, parseAgentProfiles } from '../entry/src/main/ets/model/agents'
 import { entryTarget, handedOutKey, parseAgentWork, workEmpty, workSections } from '../entry/src/main/ets/model/agent-work'
 import { parseConversation } from '../entry/src/main/ets/model/conversation'
 import type { Conversation } from '../entry/src/main/ets/model/conversation'
@@ -70,6 +70,14 @@ describe('saved agents on the phone', () => {
     expect(homeOf(agent, held(conversation({ projectPaths: [], referencePaths: ['/docs'] })))).toBeNull()
     expect(homeOf(read(profile({ capability: 'develop' })), held(conversation({ workspaceReadOnly: false })))?.id).toBe(HOME)
     expect(homeOf(read(profile({ homeConversationId: null })), held(conversation()))).toBeNull()
+  })
+
+  it('shows the face of the saved agent a conversation runs as, once the phone holds it', () => {
+    const agents = [read(profile())]
+    expect(conversationProfile(conversation(), agents)?.id).toBe(AGENT)
+    expect(conversationProfile(conversation(), null)).toBeNull()
+    expect(conversationProfile(conversation({ profile: profile({ id: OTHER }) }), agents)).toBeNull()
+    expect(conversationProfile(conversation({ profile: undefined }), agents)).toBeNull()
   })
 
   it('says what an agent is doing from the conversations the phone holds', () => {

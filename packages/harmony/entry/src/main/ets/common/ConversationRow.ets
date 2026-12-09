@@ -1,4 +1,4 @@
-import { Conversation, ago, where } from '../model/conversation';
+import { Conversation, ago } from '../model/conversation';
 import { conversationStatus, elapsed, opensToAnswer, quickAnswer, requestIsCommand, requestText, stateWord, turnStart } from '../model/conversation-rows';
 import { say } from '../model/words';
 import { PALETTE_KEY, Radius, Space, Type, currentColors } from './Theme';
@@ -6,7 +6,9 @@ import { MOTION_KEY } from './Motion';
 import { PaletteColors } from '../model/palettes';
 import { RowDivider } from './ListGroup';
 import { StatusGlyph, conversationStatusColor } from './StatusGlyph';
-import { AgentTile, SmallButton } from './Ui';
+import { SmallButton } from './Ui';
+import { FaceTile } from './AgentFace';
+import { plainSnippet } from '../model/search-snippet';
 import { tap } from '../platform/Haptics';
 
 // One conversation in the list, read in three lines as the Android app's conversation-row.tsx: the
@@ -30,9 +32,18 @@ export struct ConversationRow {
   @Prop room: number = 0;
   // 'allow' or 'deny' while that answer is on its way, '' otherwise.
   @Prop busy: string = '';
-  // The caller's title, for a delegated member; '' for the user's own.
-  @Prop caller: string = '';
+  // The third line after the agent's mark: where it works, or who it waits for (waitingContext).
+  @Prop context: string = '';
+  // The saved agent it runs as, whose face stands for the mark: '' for an agent called as it is.
+  @Prop faceId: string = '';
+  @Prop mascot: string = '';
+  @Prop faceColor: string = '';
+  // A search hit in its chat's text, shown in place of the preview; '' for none.
+  @Prop snippet: string = '';
+  // Where the row may be archived or deleted: a long press opens its actions.
+  @Prop holdable: boolean = false;
   onOpen: () => void = () => {};
+  onHold: () => void = () => {};
   onAnswer: (decision: string) => void = () => {};
   // What waits on the user breathes in the list (DESIGN.md): a slow tint, still with motion off.
   @State private breath: number = 0;
@@ -63,6 +74,7 @@ export struct ConversationRow {
     if (conversation === null) return '';
     const status = this.status();
     if (status === 'waiting') return requestText(conversation);
+    if (this.snippet.length > 0) return plainSnippet(this.snippet);
     if (status === 'running') return conversation.doing ?? '';
     if (status === 'failed' && conversation.lastExitCode !== null && conversation.lastExitCode !== 0) return say('exited_with', conversation.lastExitCode);
     return '';
@@ -77,11 +89,6 @@ export struct ConversationRow {
     if (word === 'done') return say('state_done');
     if (word === 'failed') return say('state_failed');
     return '';
-  }
-
-  private context(): string {
-    if (this.conversation === null) return '';
-    return this.caller.length > 0 ? say('delegated_by', this.caller) : where(this.conversation);
   }
 
   private started(): number | null {
@@ -141,13 +148,13 @@ export struct ConversationRow {
             .fontSize(Type.rowSub.size)
             .lineHeight(Type.rowSub.line)
             .fontColor(this.colors.textMuted)
-            .maxLines(1)
+            .maxLines(this.snippet.length > 0 && this.status() !== 'waiting' ? 2 : 1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .width('100%')
           }
           Row({ space: 6 }) {
-            AgentTile({ agent: this.conversation !== null ? this.conversation.agent : '' })
-            Text(this.context())
+            FaceTile({ agent: this.conversation !== null ? this.conversation.agent : '', faceId: this.faceId, mascot: this.mascot, color: this.faceColor })
+            Text(this.context)
               .fontSize(Type.meta.size)
               .lineHeight(Type.meta.line)
               .fontColor(this.colors.text3)
@@ -205,6 +212,12 @@ export struct ConversationRow {
       tap();
       this.onOpen();
     })
+    // Bound always, acting only where the row has actions: a long press opens nothing otherwise.
+    .gesture(LongPressGesture({ repeat: false }).onAction(() => {
+      if (!this.holdable) return;
+      tap();
+      this.onHold();
+    }))
     .onAppear(() => this.breathe())
   }
 

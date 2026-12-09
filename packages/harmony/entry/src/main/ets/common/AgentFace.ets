@@ -5,6 +5,7 @@ import { PaletteColors } from '../model/palettes';
 import { PALETTE_KEY, currentColors } from './Theme';
 import { MOTION_KEY } from './Motion';
 import { AgentTile, agentMark, colouredMark, hasAgentMark } from './Ui';
+import { AgentProfile } from '../model/agents';
 
 // A saved agent's face, as the desktop and the Android app draw it (model/agent-mascots.ts), in a
 // ring saying what it does, as the Android app's ringed-avatar.tsx.
@@ -42,6 +43,20 @@ export function faceUri(context: common.Context, id: string, avatar: FaceChoice 
     console.error(`[antumi] face not written: ${JSON.stringify(error)}`);
     return '';
   }
+}
+
+// A saved agent's face as FaceTile and RingedAvatar take it: '' throughout for none, the mark then
+// standing in.
+export function faceIdOf(profile: AgentProfile | null): string {
+  return profile !== null ? profile.id : '';
+}
+
+export function mascotOf(profile: AgentProfile | null): string {
+  return profile !== null && profile.avatar !== null ? profile.avatar.mascot : '';
+}
+
+export function faceColorOf(profile: AgentProfile | null): string {
+  return profile !== null && profile.avatar !== null ? profile.avatar.color : '';
 }
 
 // An agent with a ring saying what it does: turning while it works, still in the waiting colour

@@ -2735,6 +2735,14 @@
     {
       "name": "agent_mode_readonly",
       "value": "只读"
+    },
+    {
+      "name": "team_member",
+      "value": "团队成员"
+    },
+    {
+      "name": "group_member",
+      "value": "群聊成员"
     }
   ]
 }

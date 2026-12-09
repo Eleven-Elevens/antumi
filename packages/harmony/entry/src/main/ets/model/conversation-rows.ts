@@ -1,5 +1,8 @@
-import { conversationAsking, conversationCrashed, conversationWaiting, conversationWorking, isCommandRequest, listed, relativePath } from './conversation'
+import { conversationAsking, conversationCrashed, conversationWaiting, conversationWorking, folderName, isCommandRequest, relativePath, where } from './conversation'
 import type { Conversation, ConversationRequest } from './conversation'
+import { conversationListProject } from './conversation-projects'
+import { listedConversations } from './listed-conversations'
+import type { Task } from './task'
 import { say } from './words'
 
 // How the conversation list reads a conversation, as the Android app's conversation-rows.ts and
@@ -59,15 +62,11 @@ export interface ConversationSections {
 // Recent conversations the list keeps: the rest are on the computer.
 export const RECENT_LIMIT = 100
 
-// Inbox order: what waits on the user, then what is at work, then the rest, each latest first;
-// only what the list shows (listed).
-export function conversationSections(conversations: Iterable<Conversation>): ConversationSections {
+// Inbox order: what waits on the user, then what is at work, then the rest, each latest first; of
+// the conversations given, which the caller has narrowed to what the list shows.
+export function conversationSections(conversations: Conversation[]): ConversationSections {
   const sections: ConversationSections = { waiting: [], running: [], recent: [] }
-  const shown: Conversation[] = []
-  for (const conversation of conversations) {
-    if (listed(conversation)) shown.push(conversation)
-  }
-  shown.sort((a: Conversation, b: Conversation) => b.updatedAt - a.updatedAt)
+  const shown = conversations.slice().sort((a: Conversation, b: Conversation) => b.updatedAt - a.updatedAt)
   for (const conversation of shown) {
     const status = conversationStatus(conversation)
     if (status === 'waiting') sections.waiting.push(conversation)
@@ -77,9 +76,33 @@ export function conversationSections(conversations: Iterable<Conversation>): Con
   return sections
 }
 
-// Listed conversations waiting on the user, latest first.
-export function waitingConversations(conversations: Iterable<Conversation>): Conversation[] {
-  return conversationSections(conversations).waiting
+// Listed conversations waiting on the user, latest first: the list's first section, the tab's
+// count, the needs-you bar and the app's icon.
+export function waitingConversations(conversations: Iterable<Conversation>, tasks: Map<string, Task>): Conversation[] {
+  return conversationSections(listedConversations(conversations, tasks).filter((conversation: Conversation) => waitsOnUser(conversation))).waiting
+}
+
+// Narrowed to one project (null for all), and to what a search matches by title, project or chat
+// text (hits: the conversations its text search found, null before it answers).
+export function filterConversations(conversations: Conversation[], project: string | null, query: string, hits: Set<string> | null,
+  tasks: Map<string, Task>): Conversation[] {
+  const needle = query.trim().toLocaleLowerCase()
+  return conversations.filter((conversation: Conversation) => {
+    const own = conversationListProject(conversation, tasks)
+    if (project !== null && own !== project) return false
+    if (needle.length === 0) return true
+    const names = [conversation.title].concat(conversation.projectPaths.map(folderName)).concat([folderName(own ?? '')])
+    return names.some((value: string) => value.toLocaleLowerCase().indexOf(needle) >= 0) || (hits !== null && hits.has(conversation.id))
+  })
+}
+
+// Where a waiting conversation comes from, as waiting-items.ts's waitingContext: the conversation
+// that delegated it, else where it works. A team's or a group chat's member is listed only while
+// it waits, so it says so, lest it read as a conversation of the user's own.
+export function waitingContext(conversation: Conversation, caller: Conversation | undefined): string {
+  if (caller !== undefined) return say('delegated_by', caller.title.length > 0 ? caller.title : where(caller))
+  const member = conversation.squadRunId !== null ? say('team_member') : conversation.discussionId !== null ? say('group_member') : ''
+  return member.length > 0 ? `${member} · ${where(conversation)}` : where(conversation)
 }
 
 function plainApproval(request: ConversationRequest | null): boolean {
