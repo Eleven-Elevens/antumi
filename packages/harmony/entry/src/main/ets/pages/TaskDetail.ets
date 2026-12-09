@@ -1,6 +1,6 @@
 import { common } from '@kit.AbilityKit';
 import { Session } from '../session/session';
-import { Task, canCancel, canMarkDone, startBlocker, startMode, taskWhere } from '../model/task';
+import { Task, canCancel, canMarkDone, startBlocker, startMode, taskStatusName, taskStatusTone, taskWhere } from '../model/task';
 import { say } from '../model/words';
 import { sessionFor } from '../common/SessionPage';
 import { MarkdownView } from '../common/MarkdownView';
@@ -8,7 +8,6 @@ import { PALETTE_KEY, Radius, Space, currentColors } from '../common/Theme';
 import { PaletteColors } from '../model/palettes';
 import { EmptyState, StatusPill, TypeSize } from '../common/Ui';
 import { confirmTap } from '../platform/Haptics';
-import { statusName, statusTone } from './Tasks';
 
 @Builder
 export function TaskBuilder(name: string, param: Object) {
@@ -137,7 +136,7 @@ struct TaskPage {
                 .fontColor(this.colors.text)
                 .copyOption(CopyOptions.LocalDevice)
               Row({ space: Space.sm }) {
-                StatusPill({ label: statusName(this.task()!.status), tone: statusTone(this.task()!.status) === 'muted' ? 'neutral' : statusTone(this.task()!.status) })
+                StatusPill({ label: taskStatusName(this.task()!.status), tone: taskStatusTone(this.task()!.status) === 'muted' ? 'neutral' : taskStatusTone(this.task()!.status) })
                 Text(taskWhere(this.task()!))
                   .fontSize(TypeSize.secondary)
                   .fontColor(this.colors.textMuted)

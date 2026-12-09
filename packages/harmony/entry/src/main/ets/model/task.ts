@@ -1,6 +1,7 @@
 import { flagOf, numberOf, recordOrNull, recordsOf, textOf, textOrNull, textsOf } from '../link/json'
 import type { JsonValue } from '../link/json'
 import { agentName, folderName } from './conversation'
+import { say } from './words'
 
 // A task on the computer's board (protocol's task.ts), with the rules a phone acts by: which
 // moves the user may make by hand, and how and whether a pending task starts.
@@ -99,4 +100,21 @@ export function taskWhere(task: Task): string {
   if (task.agent !== null) parts.push(agentName(task.agent))
   for (const repo of task.repos) parts.push(folderName(repo))
   return parts.join(' · ')
+}
+
+export function taskStatusName(status: string): string {
+  return say(`task_status_${status}`)
+}
+
+// The tone a task's status shows in: running, waiting (back for review), success or muted.
+export function taskStatusTone(status: string): string {
+  if (status === 'running') return 'running'
+  if (status === 'review') return 'waiting'
+  if (status === 'done') return 'success'
+  return 'muted'
+}
+
+// A task's primary project, as the board's rows name it; '' for none.
+export function taskProject(task: Task): string {
+  return task.repos.length > 0 ? folderName(task.repos[0]) : ''
 }

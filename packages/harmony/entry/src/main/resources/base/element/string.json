@@ -1951,6 +1951,30 @@
     {
       "name": "todos_mark_undone",
       "value": "改回未完成"
+    },
+    {
+      "name": "tab_tasks",
+      "value": "任务"
+    },
+    {
+      "name": "review_note",
+      "value": "%d 个待验收"
+    },
+    {
+      "name": "show_fewer",
+      "value": "收起"
+    },
+    {
+      "name": "more_tasks",
+      "value": "还有 %d 个"
+    },
+    {
+      "name": "tasks_finished",
+      "value": "%d 个已完成"
+    },
+    {
+      "name": "tasks_closed",
+      "value": "%d 个已结束"
     }
   ]
 }
