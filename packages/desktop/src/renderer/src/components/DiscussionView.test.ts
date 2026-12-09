@@ -793,14 +793,17 @@ describe('DiscussionView typing performance and reactivity', () => {
     ['pending', undefined, 'gpt-5', 'low'],
     ['failed', undefined, 'gpt-5', 'low'],
     ['done', { model: null, effort: 'high' }, 'gpt-5', 'high'],
-    ['done', { model: 'gpt-6', effort: null }, 'gpt-6', 'low']
+    ['done', { model: null, effort: null }, 'gpt-5', 'low'],
+    // A model switched to one without levels: the member's saved level no longer applies.
+    ['done', { model: 'gpt-6', effort: null }, 'gpt-6', null]
   ] as const)('falls back to the member settings for a %s post with %j', (state, modelSettings, model, effort) => {
     const post = makeMultiRoundPosts(DISC_1, 1).find((item) => item.memberId === MEMBER_2)!
     useDiscussionPosts.setState({ [DISC_1]: [{ ...post, state, modelSettings }] }, true)
     const host = mount(createElement(DiscussionView, { id: DISC_1 }))
     const head = host.querySelector('.discussion-msg-head')!.textContent
     expect(head).toContain(model)
-    expect(head).toContain(t(`ChatOptionsBar.${effort}`))
+    if (effort) expect(head).toContain(t(`ChatOptionsBar.${effort}`))
+    else expect(head).not.toContain(t('ChatOptionsBar.low'))
   })
 
   it('still updates on member awaiting status, side-by-side preference, markdown theme, and locale switches', () => {

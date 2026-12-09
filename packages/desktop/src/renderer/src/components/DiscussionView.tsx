@@ -154,8 +154,10 @@ function MemberFace({ member, letter }: { member: DiscussionMember | undefined; 
 // chair: what to call the chair here, author in a review; null for anyone else. A free chat's posts
 // are all answers, so only one to the user's @ says what it is.
 function PostHead({ post, member, chair, left, free = false }: { post: DiscussionPost; member: DiscussionMember | undefined; chair: string | null; left: boolean; free?: boolean }) {
-  const model = post.modelSettings?.model ?? member?.model
-  const effort = post.modelSettings?.effort ?? member?.effort
+  const reported = post.modelSettings
+  const model = reported?.model ?? member?.model
+  // A turn that names its model names its effort too: none there is none, as on a model without levels.
+  const effort = reported?.model ? reported.effort : reported?.effort ?? member?.effort
   const effortText = effort && effortLabel(effort)
   return (
     <div className="discussion-msg-head">
