@@ -83,6 +83,9 @@ export const ChatSettings = z.object({
   // Whether agents get the tools that read the user's conversations, tasks and group chats in
   // Antumi (see HISTORY_TOOLS), from their next start. Older cores omit it.
   readHistory: z.boolean().optional(),
+  // The original Codex setting, mirrored for clients released before per-agent settings.
+  isolatedHistory: z.boolean().optional(),
+  isolatedHistoryByAgent: z.record(z.string(), z.boolean()).optional(),
   // Whether agents note down what is left for the user as the conversation's to-dos (TODO_TOOLS),
   // from their next start, and clients show them. Older cores omit it.
   userTodos: z.boolean().optional(),
