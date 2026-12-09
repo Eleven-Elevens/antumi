@@ -1,7 +1,7 @@
 import { base64Decode, base64Encode, base64UrlDecode, base64UrlEncode, concatBytes } from '../link/bytes'
 import { ConnectCancel, MobileConnectError, computerUrls, connectMobile } from '../link/connector'
 import type { MobileConnection } from '../link/connector'
-import { isRecord, parseJson, recordOrNull, textOrNull } from '../link/json'
+import { isRecord, parseJson, recordOrNull, textOrNull, textsOf } from '../link/json'
 import type { JsonRecord, JsonValue } from '../link/json'
 import { generateKeyPair, keyPairFromPrivate } from '../link/noise'
 import type { NoiseKeyPair, RandomBytes } from '../link/noise'
@@ -15,6 +15,12 @@ import { parseCachedConversation, parseConversation } from '../model/conversatio
 import { USAGE_WINDOW_KINDS, parseProvider, parseUsage } from '../model/usage'
 import { isGit, parseCatalog, readyAgents } from '../model/start'
 import { parseTask } from '../model/task'
+import { parseAgentProfile, parseAgentProfiles } from '../model/agents'
+import type { AgentProfile } from '../model/agents'
+import { parseAgentWork } from '../model/agent-work'
+import type { AgentWork } from '../model/agent-work'
+import { parseRoutineRuns, parseRoutines } from '../model/routines'
+import type { RoutineRun, RoutineSummary } from '../model/routines'
 import type { Task } from '../model/task'
 import { parseTodoGroups } from '../model/todos'
 import type { TodoGroup } from '../model/todos'
@@ -139,6 +145,13 @@ export class Session {
   // The computer's model providers (no keys) and each agent's usage limits; usage null until read.
   providers: ModelProvider[] = []
   usage: AgentUsage[] | null = null
+  // The computer's saved agents (agent-mobile) and routines (mobile-routines): null until it says,
+  // or where it cannot.
+  agents: AgentProfile[] | null = null
+  routines: RoutineSummary[] | null = null
+  // The agents the user turned off on the computer (mobile-disabled-agents); null until read where
+  // the computer says, [] where it cannot.
+  disabledAgents: string[] | null = null
   // Ask for fingerprint, face or the screen PIN when the app opens, and after a minute away.
   lockOnOpen: boolean = false
   // The look: a palette of the desktop's, and light, dark or as the system is (model/palettes.ts).
@@ -183,6 +196,13 @@ export class Session {
   private readonly outgoing: Map<string, Promise<void>> = new Map<string, Promise<void>>()
   private readonly images: Map<string, Promise<ImageBytes | null>> = new Map<string, Promise<ImageBytes | null>>()
   private backgroundAt: number | null = null
+  // Bumped by each notification of agents, routines and chat defaults: a list read before one
+  // arrived is older than what it said, and is not kept.
+  private agentsRevision: number = 0
+  private routinesRevision: number = 0
+  private defaultsRevision: number = 0
+  // Routines asked to run once and not yet answered: a second tap meanwhile asks nothing.
+  private readonly startingRoutines: Set<string> = new Set<string>()
 
   constructor(platform: SessionPlatform) {
     this.platform = platform
@@ -331,6 +351,9 @@ export class Session {
     this.tasks = new Map<string, Task>()
     this.providers = []
     this.usage = null
+    this.agents = null
+    this.routines = null
+    this.disabledAgents = null
     this.conversations = new Map<string, Conversation>()
     this.chats = new Map<string, ChatView>()
     this.deliveries = new Map<string, Delivery[]>()
@@ -402,6 +425,10 @@ export class Session {
     }))
     this.welcome = welcome
     this.status = 'online'
+    const features = welcome.features
+    if (features.indexOf('mobile-routines') < 0) this.routines = null
+    if (features.indexOf('agent-mobile') < 0) this.agents = null
+    this.disabledAgents = features.indexOf('mobile-disabled-agents') >= 0 ? null : []
     // A link given up on (a forgotten computer's, kept a moment to take its push back) still
     // delivers; what it says must not land in another computer's lists or cache.
     const on = (method: string, handler: (params: JsonValue) => void): void => {
@@ -477,6 +504,45 @@ export class Session {
       this.usage = others.concat([usage])
       this.changed()
     })
+    if (features.indexOf('agent-mobile') >= 0) {
+      on('agentProfiles.changed', (params: JsonValue) => {
+        const profile = isRecord(params) ? parseAgentProfile(params['profile']) : null
+        if (profile === null) return
+        this.agentsRevision += 1
+        const agents = this.agents
+        if (agents === null) return
+        this.agents = agents.filter((each: AgentProfile) => each.id !== profile.id).concat([profile])
+        this.changed()
+      })
+    }
+    if (features.indexOf('agent-profile-deletion') >= 0) {
+      on('agentProfiles.deleted', (params: JsonValue) => {
+        const id = isRecord(params) ? textOrNull(params['id']) : null
+        if (id === null) return
+        this.agentsRevision += 1
+        const agents = this.agents
+        if (agents === null) return
+        this.agents = agents.filter((each: AgentProfile) => each.id !== id)
+        this.changed()
+      })
+    }
+    if (features.indexOf('mobile-routines') >= 0) {
+      on('mobile.routinesChanged', (params: JsonValue) => {
+        const routines = isRecord(params) ? parseRoutines(params['routines']) : null
+        if (routines === null) return
+        this.routinesRevision += 1
+        this.routines = routines
+        this.changed()
+      })
+    }
+    if (features.indexOf('mobile-disabled-agents') >= 0) {
+      on('mobile.chatDefaultsChanged', (params: JsonValue) => {
+        if (!isRecord(params) || !Array.isArray(params['disabledAgents'])) return
+        this.defaultsRevision += 1
+        this.disabledAgents = textsOf(params['disabledAgents'])
+        this.changed()
+      })
+    }
     on('modelProviders.changed', (params: JsonValue) => {
       if (!isRecord(params) || !Array.isArray(params['providers'])) return
       this.providers = this.providersOf(params['providers'])
@@ -576,7 +642,117 @@ export class Session {
     } catch (error) {
       if (this.rpc === rpc) this.tell(failureText(asError(error)))
     }
-    await this.loadUsage(rpc)
+    await Promise.all([this.loadUsage(rpc), this.loadRoutines(rpc), this.loadChatDefaults(rpc)])
+    // Apart from the rest too: the list of conversations does not wait on the agents.
+    await this.loadAgents(rpc)
+  }
+
+  private async loadAgents(rpc: RpcClient): Promise<void> {
+    if (!this.agentsSupported()) return
+    try {
+      // A change told while the list was on its way is newer than the list: read it again.
+      while (this.rpc === rpc) {
+        const revision = this.agentsRevision
+        const agents = await rpc.call('agentProfiles.list', {})
+        if (this.rpc !== rpc) return
+        if (revision !== this.agentsRevision) continue
+        this.agents = parseAgentProfiles(agents)
+        this.changed()
+        return
+      }
+    } catch (error) {
+      console.error(`[antumi] agents not read: ${asError(error).message}`)
+    }
+  }
+
+  private async loadRoutines(rpc: RpcClient): Promise<void> {
+    if (!this.hasFeature('mobile-routines')) return
+    const revision = this.routinesRevision
+    try {
+      const routines = parseRoutines(await rpc.call('mobile.routines', {}))
+      if (this.rpc !== rpc || revision !== this.routinesRevision || routines === null) return
+      this.routines = routines
+      this.changed()
+    } catch (error) {
+      if (this.rpc === rpc) this.tell(failureText(asError(error)))
+    }
+  }
+
+  // The agents turned off on the computer; on failure they stay unknown, and the agents ready to
+  // start are then not offered (readyAgents asks again).
+  private async loadChatDefaults(rpc: RpcClient): Promise<void> {
+    if (!this.hasFeature('mobile-disabled-agents')) return
+    const revision = this.defaultsRevision
+    try {
+      const defaults = recordOrNull(await rpc.call('mobile.chatDefaults', {}))
+      if (this.rpc !== rpc || revision !== this.defaultsRevision || defaults === null) return
+      this.disabledAgents = textsOf(defaults['disabledAgents'])
+      this.changed()
+    } catch (error) {
+      console.error(`[antumi] chat defaults not read: ${asError(error).message}`)
+    }
+  }
+
+  // Whether the computer shows a phone its saved agents (agent-mobile).
+  agentsSupported(): boolean {
+    return this.hasFeature('agent-mobile')
+  }
+
+  // Whether this phone may start a routine's run by hand (mobile-routine-run, operate access).
+  canRunRoutines(): boolean {
+    return this.canOperate() && this.hasFeature('mobile-routine-run')
+  }
+
+  // What a saved agent has on its hands; null where the computer cannot say, which the notice tells.
+  async agentWork(id: string): Promise<AgentWork | null> {
+    if (!this.agentsSupported()) return null
+    return parseAgentWork(await this.call('agentProfiles.work', { id: id }) ?? undefined)
+  }
+
+  // Its home conversation: the one it has, or one the computer opens now. Its id, or null where
+  // the computer made none (an older one says so in the notice).
+  async openAgentHome(id: string): Promise<string | null> {
+    const home = parseConversation(await this.call('agentProfiles.openHome', { id: id }) ?? undefined)
+    if (home === null) return null
+    this.conversations.set(home.id, home)
+    this.changed()
+    return home.id
+  }
+
+  // A conversation to open that the phone may not hold, as a delegated member's or a routine run's:
+  // read from the computer first where it is not held. Its id, or null where it cannot be read.
+  async conversationToOpen(id: string, readAgain: boolean): Promise<string | null> {
+    if (!readAgain && this.conversations.has(id)) return id
+    const read = parseConversation(await this.call('conversations.get', { id: id }) ?? undefined)
+    if (read === null) return null
+    this.conversations.set(read.id, read)
+    this.changed()
+    return read.id
+  }
+
+  // A page of a routine's runs, latest first, before the given creation time; null where the
+  // computer cannot say.
+  async routineRuns(routineId: string, before: number | null, limit: number): Promise<RoutineRun[] | null> {
+    const rpc = this.rpc
+    if (rpc === null || !this.hasFeature('mobile-routines')) return null
+    try {
+      const runs = parseRoutineRuns(await rpc.call('routines.runs', { routineId: routineId, before: before, limit: limit }))
+      return this.rpc === rpc ? runs : null
+    } catch {
+      return null
+    }
+  }
+
+  // One run started by hand, as the computer's "run once": a paused routine starts too, and core
+  // refuses it while the previous run is still at work, which the notice tells.
+  async runRoutineNow(id: string): Promise<boolean> {
+    if (!this.canRunRoutines() || this.startingRoutines.has(id)) return false
+    this.startingRoutines.add(id)
+    try {
+      return (await this.call('routines.runNow', { id: id })) !== null
+    } finally {
+      this.startingRoutines.delete(id)
+    }
   }
 
   // Apart from the rest: a computer that does not let phones read it still works without.
@@ -673,7 +849,10 @@ export class Session {
     const rpc = this.rpc
     if (rpc === null) return null
     try {
-      return readyAgents(await rpc.call('system.environment', {}), this.providers)
+      if (this.disabledAgents === null) await this.loadChatDefaults(rpc)
+      // Unknown which are turned off: none is offered rather than one the user turned off.
+      if (this.disabledAgents === null || this.rpc !== rpc) return null
+      return readyAgents(await rpc.call('system.environment', {}), this.providers, this.disabledAgents)
     } catch {
       return null
     }

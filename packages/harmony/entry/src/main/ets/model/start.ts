@@ -66,8 +66,9 @@ export function defaultStartMode(agent: string, offered: string[]): string {
 
 // The agents the computer can run now, in the order the desktop lists them: installed and working,
 // and signed in, on a provider that serves them, or ready to sign in on first use, as
-// protocol's agentReadiness counts ready, unknown-auth and authorize-on-use.
-export function readyAgents(environment: JsonValue | undefined, providers: ModelProvider[]): string[] | null {
+// protocol's agentReadiness counts ready, unknown-auth and authorize-on-use. disabled: those the
+// user turned off on the computer, which are not offered.
+export function readyAgents(environment: JsonValue | undefined, providers: ModelProvider[], disabled: string[] = []): string[] | null {
   const record = recordOrNull(environment)
   if (record === null) return null
   const checks = new Map<string, Record<string, JsonValue>>()
@@ -79,7 +80,7 @@ export function readyAgents(environment: JsonValue | undefined, providers: Model
   for (const agent of AGENT_ORDER) {
     const check = checks.get(agent)
     const known = AGENTS[agent]
-    if (check === undefined || known === undefined) continue
+    if (check === undefined || known === undefined || disabled.indexOf(agent) >= 0) continue
     const status = textOf(check['status'], 'missing')
     if (status !== 'ok' || textOrNull(check['problem']) !== null) continue
     const signedIn = check['signedIn']

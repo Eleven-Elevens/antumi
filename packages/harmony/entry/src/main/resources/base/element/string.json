@@ -2023,6 +2023,110 @@
     {
       "name": "needs_you_title",
       "value": "等你 · %d"
+    },
+    {
+      "name": "agent_waiting_many",
+      "value": "%d 处在等你"
+    },
+    {
+      "name": "state_idle",
+      "value": "空闲"
+    },
+    {
+      "name": "work_awaiting",
+      "value": "等你回复"
+    },
+    {
+      "name": "work_asked_by",
+      "value": "来自「%s」"
+    },
+    {
+      "name": "work_handed_out_to",
+      "value": "交给 %1$s · 来自「%2$s」"
+    },
+    {
+      "name": "handed_out_caller",
+      "value": "等它回答"
+    },
+    {
+      "name": "work_run_not_started",
+      "value": "没能开始"
+    },
+    {
+      "name": "work_run_skipped",
+      "value": "已跳过"
+    },
+    {
+      "name": "work_run_interrupted",
+      "value": "被中断"
+    },
+    {
+      "name": "delegation_queued",
+      "value": "排队中"
+    },
+    {
+      "name": "delegation_starting",
+      "value": "启动中"
+    },
+    {
+      "name": "run_waiting",
+      "value": "等待运行"
+    },
+    {
+      "name": "run_starting",
+      "value": "正在启动"
+    },
+    {
+      "name": "run_running",
+      "value": "运行中"
+    },
+    {
+      "name": "run_interrupted",
+      "value": "已中断"
+    },
+    {
+      "name": "run_awaiting",
+      "value": "等你处理"
+    },
+    {
+      "name": "run_skipped",
+      "value": "上一轮未结束，已跳过"
+    },
+    {
+      "name": "run_cancelled",
+      "value": "已取消"
+    },
+    {
+      "name": "run_time",
+      "value": "%1$d年%2$d月%3$d日 %4$s"
+    },
+    {
+      "name": "routine_conversation_archived",
+      "value": "会话已归档，恢复后可以续跑"
+    },
+    {
+      "name": "routine_new",
+      "value": "每次新建会话"
+    },
+    {
+      "name": "routine_reuse",
+      "value": "同一会话续跑"
+    },
+    {
+      "name": "agent_mode_ask",
+      "value": "逐项确认"
+    },
+    {
+      "name": "agent_mode_acceptedits",
+      "value": "自动改文件"
+    },
+    {
+      "name": "agent_mode_auto",
+      "value": "自动判断"
+    },
+    {
+      "name": "agent_mode_bypass",
+      "value": "全部放行"
     }
   ]
 }

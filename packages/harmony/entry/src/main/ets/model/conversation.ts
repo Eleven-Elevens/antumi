@@ -53,6 +53,12 @@ export interface Conversation {
   turnStartedAt: number | null
   // How the last turn this core saw ended ('completed', 'failed', …); null for none seen.
   lastTurnState: string | null
+  // The saved agent it runs as (its copy of the profile's id); null for an agent called as it is.
+  profileId: string | null
+  // Reading its projects rather than developing in them, and reading only folders of reference:
+  // what decides whether it can still be its saved agent's home (model/agents.ts, isHome).
+  workspaceReadOnly: boolean
+  referencesOnly: boolean
 }
 
 function requestOf(value: JsonValue | undefined): ConversationRequest | null {
@@ -84,6 +90,7 @@ export function parseConversation(value: JsonValue | undefined): Conversation | 
   const chatOptions = recordOrNull(record['chatOptions'])
   const lastTurn = recordOrNull(record['lastTurn'])
   const turn = chat === null ? null : textOf(chat['turn'], 'idle')
+  const profile = recordOrNull(record['profile'])
   return {
     id: id,
     title: textOf(record['title'], ''),
@@ -103,7 +110,7 @@ export function parseConversation(value: JsonValue | undefined): Conversation | 
     contextUsed: context === null ? null : numberOrNull(context['used']),
     contextWindow: context === null ? null : numberOrNull(context['window']),
     modelProvider: textOrNull(record['modelProvider']),
-    managed: recordOrNull(record['profile']) !== null || textOrNull(record['helperOf']) !== null || textOrNull(record['squadRunId']) !== null ||
+    managed: profile !== null || textOrNull(record['helperOf']) !== null || textOrNull(record['squadRunId']) !== null ||
       textOrNull(record['parentConversationId']) !== null || textOrNull(record['discussionId']) !== null || numberOrNull(record['archivedAt']) !== null,
     starting: flagOf(record['starting']),
     providerChangePending: flagOf(record['providerChangePending']),
@@ -112,7 +119,10 @@ export function parseConversation(value: JsonValue | undefined): Conversation | 
     nextModel: chatOptions === null ? null : textOrNull(chatOptions['model']),
     nextEffort: chatOptions === null ? null : textOrNull(chatOptions['effort']),
     turnStartedAt: chat === null ? null : numberOrNull(chat['turnStartedAt']),
-    lastTurnState: lastTurn === null ? null : textOrNull(lastTurn['state'])
+    lastTurnState: lastTurn === null ? null : textOrNull(lastTurn['state']),
+    profileId: profile === null ? null : textOrNull(profile['id']),
+    workspaceReadOnly: flagOf(record['workspaceReadOnly']),
+    referencesOnly: textsOf(record['projectPaths']).length === 0 && textsOf(record['referencePaths']).length > 0
   }
 }
 
@@ -152,7 +162,10 @@ export function parseCachedConversation(value: JsonValue | undefined): Conversat
     nextModel: textOrNull(record['nextModel']),
     nextEffort: textOrNull(record['nextEffort']),
     turnStartedAt: numberOrNull(record['turnStartedAt']),
-    lastTurnState: textOrNull(record['lastTurnState'])
+    lastTurnState: textOrNull(record['lastTurnState']),
+    profileId: textOrNull(record['profileId']),
+    workspaceReadOnly: flagOf(record['workspaceReadOnly']),
+    referencesOnly: flagOf(record['referencesOnly'])
   }
 }
 

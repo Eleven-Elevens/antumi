@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import type { AgentUsage, ChatItem, Conversation, Environment, ModelProvider, RpcParams, Task, TodoGroup } from '@antumi/protocol'
+import type { AgentProfile, AgentUsage, AgentWork, ChatItem, Conversation, Environment, ModelProvider, RoutineSummary, RpcParams, ScheduledRun, Task, TodoGroup } from '@antumi/protocol'
 import type { RpcHandlers } from '../../core/src/rpc-server'
 import { Rejection } from '../../core/src/rejection'
 import { Session, readCache, type SessionStore } from '../entry/src/main/ets/session/session'
@@ -8,6 +8,9 @@ import { latestState, openRequest } from '../entry/src/main/ets/model/chat'
 import { percentText, providerServes, resetText, tightestWindow, usedText } from '../entry/src/main/ets/model/usage'
 import { canCancel, canMarkDone, startBlocker, startMode } from '../entry/src/main/ets/model/task'
 import { openTodoCount } from '../entry/src/main/ets/model/todos'
+import { homeOf, listedAgents } from '../entry/src/main/ets/model/agents'
+import { workSections } from '../entry/src/main/ets/model/agent-work'
+import { runUnderWay } from '../entry/src/main/ets/model/routines'
 import { backgroundLabel, backgroundWork, bareCommand, limitAt } from '../entry/src/main/ets/model/background'
 import { createHash } from 'node:crypto'
 import { until } from '../../core/src/fake-connection'
@@ -923,6 +926,171 @@ describe('the HarmonyOS app\'s session against the real gateway', () => {
     expect(phone.conversations.size).toBe(0)
     expect(phone.tasks.size).toBe(0)
     expect([...store.files.keys()].filter((name) => name.startsWith('file:'))).toEqual([])
+  })
+
+  it('reads saved agents, their work and routines, follows their changes, and opens what they stand for', async () => {
+    await computer.close()
+    const AGENT = '11111111-1111-4111-8111-111111111111'
+    const OTHER_AGENT = '22222222-2222-4222-8222-222222222222'
+    const ROUTINE = '33333333-3333-4333-8333-333333333333'
+    const RUN = '44444444-4444-4444-8444-444444444444'
+    const MEMBER = '55555555-5555-4555-8555-555555555555'
+    const profile = (change: Partial<AgentProfile> = {}): AgentProfile => ({
+      id: AGENT, name: '代码审查员', description: '审查改动', instructions: '', agent: 'claude', model: null, effort: null, modelProvider: null,
+      capability: 'readOnly', delegationMode: null, skills: null, mcpServers: null, callableProfiles: [], callableSquads: [], audience: 'user',
+      archivedAt: null, createdAt: 1, updatedAt: 2, homeConversationId: null, ...change
+    })
+    const run = (change: Partial<ScheduledRun> = {}): ScheduledRun => ({
+      id: RUN, target: { kind: 'routine', routineId: ROUTINE }, title: '每日审查', agent: 'claude', notBefore: null, resetsAt: null, status: 'started',
+      conversationId: ID, attempts: 1, error: null, createdAt: 100, settledAt: null, routineId: ROUTINE, outcome: 'completed', ...change
+    })
+    const routine = (change: Partial<RoutineSummary> = {}): RoutineSummary => ({
+      id: ROUTINE, title: '每日审查', enabled: true, schedule: { kind: 'manual' }, nextRunAt: null, conversationMode: 'reuse', conversationId: ID,
+      lastRun: run(), profileId: AGENT, ...change
+    })
+    const asked: string[] = []
+    let releaseRun: () => void = () => {}
+    const work: AgentWork = {
+      tasks: [{ id: 'task-1', title: 'Ship the phone app', status: 'review', awaitingInput: false, via: 'assigned', updatedAt: 3 }],
+      calls: [{ id: OTHER_AGENT, parentId: ID, parentTitle: 'Fix the login page', conversationId: MEMBER, instruction: '看日志', state: 'running', updatedAt: 4 }],
+      runs: []
+    }
+    computer = await startComputer({
+      'conversations.list': () => [held], 'tasks.list': () => [], 'usage.list': () => [],
+      'system.environment': () => ENVIRONMENT,
+      'agentProfiles.list': () => {
+        asked.push('list')
+        return [profile(), profile({ id: OTHER_AGENT, name: '归档的', archivedAt: 5 })]
+      },
+      'agentProfiles.work': ({ id }) => {
+        asked.push(`work ${id}`)
+        return work
+      },
+      'agentProfiles.openHome': ({ id }) => {
+        asked.push(`openHome ${id}`)
+        return conversation({ id: NEW_ID, title: '常驻', profile: profile(), workspaceReadOnly: true })
+      },
+      'conversations.get': ({ id }) => {
+        asked.push(`get ${id}`)
+        return conversation({ id, parentConversationId: ID })
+      },
+      'mobile.routines': () => [routine()],
+      'routines.runs': ({ before, limit }) => {
+        asked.push(`runs ${before ?? 'latest'} ${limit}`)
+        return before === null || before === undefined ? [run({ result: '一切正常' })] : []
+      },
+      'routines.runNow': ({ id }) => {
+        asked.push(`runNow ${id}`)
+        return new Promise((resolve) => (releaseRun = () => resolve(run({ status: 'starting', outcome: null }))))
+      },
+      'mobile.chatDefaults': () => ({ defaultPermissionMode: null, disabledAgents: ['codex'] })
+    }, null, ['agent-mobile', 'agent-profile-deletion', 'mobile-routines', 'mobile-routine-run', 'mobile-disabled-agents'])
+    const phone = session()
+    await paired(phone)
+    await until(() => (phone.agents !== null && phone.routines !== null && phone.disabledAgents !== null ? true : undefined))
+    expect(phone.agentsSupported()).toBe(true)
+    expect(listedAgents(phone.agents!).map((each) => each.name)).toEqual(['代码审查员'])
+    expect(phone.routines!.map((each) => `${each.title}:${each.profileId}`)).toEqual([`每日审查:${AGENT}`])
+    expect(phone.disabledAgents).toEqual(['codex'])
+    // The agent the user turned off on the computer is not offered.
+    expect(await phone.readyAgents()).toEqual(['claude'])
+
+    // Changed, added and deleted on the computer, the phone follows.
+    computer.server.broadcast('agentProfiles.changed', { profile: profile({ name: '审查员', homeConversationId: NEW_ID }) })
+    computer.server.broadcast('agentProfiles.changed', { profile: profile({ id: MEMBER, name: '文档助手' }) })
+    await until(() => (phone.agents!.length === 3 && phone.agents!.some((each) => each.name === '审查员') ? true : undefined))
+    computer.server.broadcast('agentProfiles.deleted', { id: MEMBER })
+    await until(() => (phone.agents!.length === 2 ? true : undefined))
+    computer.server.broadcast('mobile.routinesChanged', { routines: [routine({ title: '每周审查', lastRun: run({ outcome: null }) })] })
+    await until(() => (phone.routines![0]?.title === '每周审查' ? true : undefined))
+    expect(runUnderWay(phone.routines![0]!.lastRun)).toBe(true)
+    computer.server.broadcast('mobile.chatDefaultsChanged', { defaultPermissionMode: null, disabledAgents: [] })
+    await until(() => (phone.disabledAgents?.length === 0 ? true : undefined))
+    expect(await phone.readyAgents()).toEqual(['claude', 'codex'])
+
+    // Its work, grouped; its home, opened by the computer; a member fetched before it opens.
+    const read = await phone.agentWork(AGENT)
+    expect(workSections(read!).onHands.map((each) => each.key)).toEqual(['task:task-1', `call:${OTHER_AGENT}`])
+    expect(await phone.openAgentHome(AGENT)).toBe(NEW_ID)
+    expect(homeOf(phone.agents!.find((each) => each.id === AGENT)!, phone.conversations)?.id).toBe(NEW_ID)
+    expect(phone.conversations.get(NEW_ID)?.profileId).toBe(AGENT)
+    expect(await phone.conversationToOpen(ID, false)).toBe(ID)
+    expect(await phone.conversationToOpen(MEMBER, true)).toBe(MEMBER)
+    expect(phone.conversations.get(MEMBER)?.parentId).toBe(ID)
+
+    // Its runs by page, and one started by hand: a second tap while the first is unanswered asks nothing.
+    const runs = await phone.routineRuns(ROUTINE, null, 30)
+    expect(runs!.map((each) => each.result)).toEqual(['一切正常'])
+    expect(await phone.routineRuns(ROUTINE, 100, 30)).toEqual([])
+    expect(phone.canRunRoutines()).toBe(true)
+    const first = phone.runRoutineNow(ROUTINE)
+    expect(await phone.runRoutineNow(ROUTINE)).toBe(false)
+    await until(() => (asked.includes(`runNow ${ROUTINE}`) ? true : undefined))
+    releaseRun()
+    expect(await first).toBe(true)
+    expect(asked.filter((each) => each.startsWith('runNow'))).toHaveLength(1)
+    expect(asked).toContain('runs latest 30')
+    expect(asked).toContain('runs 100 30')
+
+    // Forgotten, nothing of the computer's agents or routines stays.
+    phone.forget(phone.current!)
+    expect([phone.agents, phone.routines, phone.disabledAgents]).toEqual([null, null, null])
+  })
+
+  it('shows a view-only phone the agents but lets it open no home nor start a routine', async () => {
+    await computer.close()
+    const AGENT = '11111111-1111-4111-8111-111111111111'
+    const asked: string[] = []
+    computer = await startComputer({
+      'conversations.list': () => [held], 'tasks.list': () => [], 'usage.list': () => [],
+      'agentProfiles.list': () => [],
+      'agentProfiles.openHome': () => {
+        asked.push('openHome')
+        return held
+      },
+      'mobile.routines': () => [],
+      'routines.runNow': () => {
+        throw new Rejection('not-in-test')
+      }
+    }, null, ['agent-mobile', 'mobile-routines', 'mobile-routine-run'])
+    const phone = session()
+    const pairing = await computer.mobile.beginPairing()
+    const pairingDone = phone.pair(pairing.uri, () => {})
+    await until(() => computer.mobile.status().pairing?.request ?? undefined)
+    computer.mobile.confirmPairing(pairing.id, 'view')
+    expect(await pairingDone).toBeNull()
+    await until(() => (phone.agents !== null && phone.routines !== null ? true : undefined))
+    expect(phone.agents).toEqual([])
+    expect(phone.canRunRoutines()).toBe(false)
+    expect(await phone.runRoutineNow(AGENT)).toBe(false)
+    // Core refuses it to a phone that only views, whatever the page offers.
+    expect(await phone.openAgentHome(AGENT)).toBeNull()
+    expect(phone.notice).toBe(STRINGS.get('view_only'))
+    expect(asked).toEqual([])
+  })
+
+  it('asks a computer too old for saved agents and routines nothing about them', async () => {
+    await computer.close()
+    const asked: string[] = []
+    const ask = (method: string) => () => {
+      asked.push(method)
+      throw new Rejection('not-in-test')
+    }
+    computer = await startComputer({
+      'conversations.list': () => [held], 'tasks.list': () => [], 'usage.list': () => [], 'system.environment': () => ENVIRONMENT,
+      'agentProfiles.list': ask('agentProfiles.list'), 'mobile.routines': ask('mobile.routines'), 'mobile.chatDefaults': ask('mobile.chatDefaults')
+    })
+    const phone = session()
+    await paired(phone)
+    await until(() => (phone.conversations.size > 0 ? true : undefined))
+    expect(await phone.readyAgents()).toEqual(['claude', 'codex'])
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(phone.agentsSupported()).toBe(false)
+    expect(phone.canRunRoutines()).toBe(false)
+    expect([phone.agents, phone.routines, phone.disabledAgents]).toEqual([null, null, []])
+    expect(await phone.agentWork('11111111-1111-4111-8111-111111111111')).toBeNull()
+    expect(await phone.routineRuns('33333333-3333-4333-8333-333333333333', null, 30)).toBeNull()
+    expect(asked).toEqual([])
   })
 
   it('keeps the phone\'s key when the secret store cannot be read, rather than making a new one', async () => {
