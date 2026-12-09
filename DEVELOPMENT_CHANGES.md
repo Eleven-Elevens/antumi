@@ -304,3 +304,12 @@ Windows 用户级环境变量 `XAI_API_KEY` 和 `GROK_MODELS_BASE_URL`，OpenCod
 `conversations.chatCatalog({agent:'opencode'})` 只剩 OpenCode 自带的
 `opencode/*-free` 和用户自己配置的 `66666`、`ss` 服务商，xAI 消失；
 在已有 OpenCode 会话里发「只回复两个字：好了」仍返回「好了」。
+
+后续清理（同日）：确认这两个变量来自本机安装的 Grok CLI 后，已删除
+用户级 `XAI_API_KEY`、`GROK_MODELS_BASE_URL`，并从用户 PATH 移除
+`~/.grok/bin`；卸载 npm 全局包 `@xai-official/grok` 和 WinGet 包
+`xAI.GrokBuild`，删除 `~/.grok/bin` 下的可执行文件。重启 OpenCode
+后台服务后，`opencode auth list` 与模型目录（373 个模型）均不再出现
+xAI，只剩 `opencode`、`openrouter`、`nvidia`、`66666`、`ss`。
+`~/.grok` 下的配置、会话和技能数据（约 167MB）未删除；
+`D:\OtherSoftware\Grok Bot` 是另一个独立应用，未改动。
