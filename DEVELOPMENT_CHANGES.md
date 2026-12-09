@@ -395,3 +395,9 @@ Hermes 目录里的 9 个 xAI 模型也来自旧环境变量。给它的启动�
 - 验证：Hermes 目录 146 个模型，默认的
   `custom:magpie:auto/deepseek-v4.1-flash` 带完整档位，`effort: high`
   返回「好了」；OpenRouter 模型因 key 无效（401）暂不可用。
+
+后续（同日）：把 `%LOCALAPPDATA%\hermes\.env` 的 `OPENROUTER_API_KEY`
+换成 OpenCode 里同一个 key（备份 `.env.bak-openrouter-20261209`）。
+`openrouter:deepseek/deepseek-v4.1-flash` 实测回复「好了」；
+`openrouter:x-ai/grok-4.7` 返回 402 余额不足（需要 4772 tokens，
+账户只够 4765），key 本身有效。
