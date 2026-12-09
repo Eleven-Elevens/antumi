@@ -4,6 +4,7 @@ import { Conversation } from '../model/conversation';
 import { ConversationSections, commandRoom, conversationSections, filterConversations, turnStart, waitingContext } from '../model/conversation-rows';
 import { listedConversations, waitingCount } from '../model/listed-conversations';
 import { listedProjects } from '../model/conversation-projects';
+import { canArchiveConversation, canManageConversation } from '../model/conversation-actions';
 import { SearchHit } from '../model/search-snippet';
 import { Welcome } from '../link/pairing';
 import { AgentProfile, conversationProfile } from '../model/agents';
@@ -17,8 +18,11 @@ import { ConversationRow } from '../common/ConversationRow';
 import { faceColorOf, faceIdOf, mascotOf } from '../common/AgentFace';
 import { LinkBanner, TabTitle } from '../common/TabPage';
 import { ProjectFilter } from '../common/ProjectFilter';
-import { EmptyState } from '../common/Ui';
+import { ActionButton, ActionToast, EmptyState } from '../common/Ui';
+import { SheetBody, sheetOptions } from '../common/Sheet';
+import { LOCKED_KEY } from '../platform/AppLock';
 import { arrival } from '../common/Motion';
+import { NEEDS_YOU_HEIGHT } from '../common/NeedsYou';
 import { confirmTap, tap } from '../platform/Haptics';
 
 // Running conversations shown before the rest fold behind a row.
@@ -31,10 +35,12 @@ const SEARCH_FIELD = 'conversation-search';
 
 // The 会话 tab, as the Android app's ConversationsScreen: what waits on the user first, a plain
 // approval answered right in its row, then what is at work, then the rest; narrowed by project or a
-// search (the header's search button opens the field).
+// search (the header's search button opens the field); a long press on a row of the user's own
+// opens its archive and delete.
 @Component
 export struct ConversationsTab {
   @StorageProp(PALETTE_KEY) colors: PaletteColors = currentColors();
+  @StorageProp(LOCKED_KEY) locked: boolean = false;
   // Whether the tab is what the user sees: timers tick and rings turn only then.
   @Prop shown: boolean = true;
   pathStack: NavPathStack = new NavPathStack();
@@ -56,9 +62,16 @@ export struct ConversationsTab {
   // The text search's answer for the query shown, by conversation id: null until it answers.
   @State hits: Map<string, string> | null = null;
   @State searchFailed: boolean = false;
+  // The conversation whose actions are open, '' for none; acting while its archive is on its way.
+  @State selectedId: string = '';
+  @State acting: boolean = false;
+  // The conversation just archived, for its undo, '' for none.
+  @State archivedId: string = '';
+  @State archivedTitle: string = '';
+  // Whether the needs-you bar floats over the tab (onWaitingHidden), for what rises above it.
+  @State hidden: boolean = false;
   private scroller: Scroller = new Scroller();
   private waitingBottom: number = 0;
-  private hidden: boolean = false;
   private computerKey: string | null = null;
   private searchTimer: number = -1;
   // Bumped by each search asked: an answer for an older one is dropped.
@@ -200,6 +213,59 @@ export struct ConversationsTab {
     });
   }
 
+  // Archive and delete where the computer lets this phone, for a conversation of the user's own.
+  private holdable(conversation: Conversation): boolean {
+    return this.live().conversationActionsSupported() && canManageConversation(conversation);
+  }
+
+  private selected(): Conversation | null {
+    if (this.selectedId.length === 0) return null;
+    const conversation = this.live().conversations.get(this.selectedId);
+    return conversation !== undefined && this.holdable(conversation) ? conversation : null;
+  }
+
+  private titleOf(conversation: Conversation): string {
+    return conversation.title.length > 0 ? conversation.title : say('untitled');
+  }
+
+  private async archiveSelected(): Promise<void> {
+    const conversation = this.selected();
+    if (conversation === null || this.acting || !canArchiveConversation(conversation)) return;
+    this.acting = true;
+    const done = await this.live().archiveConversation(conversation.id);
+    this.acting = false;
+    if (!done) return;
+    this.selectedId = '';
+    this.archivedId = conversation.id;
+    this.archivedTitle = this.titleOf(conversation);
+  }
+
+  private undoArchive(): void {
+    const id = this.archivedId;
+    this.archivedId = '';
+    if (id.length > 0) this.live().unarchiveConversation(id);
+  }
+
+  // Asked first, as on Android: it takes the chat and its delegations, and cannot be undone.
+  private remove(conversation: Conversation): void {
+    const id = conversation.id;
+    const computer = this.live().current;
+    this.selectedId = '';
+    this.getUIContext().showAlertDialog({
+      title: $r('app.string.delete_conversation'),
+      message: say('delete_conversation_confirm', this.titleOf(conversation)),
+      primaryButton: { value: $r('app.string.close'), action: () => {} },
+      secondaryButton: {
+        value: $r('app.string.delete_conversation'),
+        fontColor: this.colors.danger,
+        action: () => {
+          // Not on another computer the phone switched to meanwhile.
+          if (this.live().current === computer) this.live().deleteConversation(id);
+        }
+      }
+    });
+  }
+
   private pickProject(project: string): void {
     this.project = project;
     this.reportWaiting();
@@ -254,7 +320,7 @@ export struct ConversationsTab {
   private reportWaiting(): void {
     const shown = this.sections().waiting.length;
     const away = shown > 0 && this.scroller.currentOffset().yOffset > this.waitingBottom;
-    const hidden = away || shown < this.waitingTotal();
+    const hidden = this.waitingTotal() > 0 && (away || shown < this.waitingTotal());
     if (hidden === this.hidden) return;
     this.hidden = hidden;
     this.onWaitingHidden(hidden);
@@ -263,7 +329,7 @@ export struct ConversationsTab {
   private rowKey(conversation: Conversation, index: number): string {
     return `${index === 0}:${conversation.id}:${conversation.updatedAt}:${conversation.title}:${conversation.turn}:${conversation.doing ?? ''}:` +
       `${conversation.request !== null ? conversation.request.requestId : ''}:${conversation.lastTurnState ?? ''}:${conversation.lastExitCode ?? ''}:` +
-      `${this.now}:${this.busyFor(conversation)}:${this.shown}:${this.operates()}:${this.room()}:${this.context(conversation)}:${faceIdOf(this.profile(conversation))}:${this.snippet(conversation)}`;
+      `${this.now}:${this.busyFor(conversation)}:${this.shown}:${this.operates()}:${this.room()}:${this.context(conversation)}:${faceIdOf(this.profile(conversation))}:${this.snippet(conversation)}:${this.holdable(conversation)}`;
   }
 
   @Builder
@@ -281,7 +347,11 @@ export struct ConversationsTab {
       mascot: mascotOf(this.profile(conversation)),
       faceColor: faceColorOf(this.profile(conversation)),
       snippet: this.snippet(conversation),
+      holdable: this.holdable(conversation),
       onOpen: () => this.open(conversation),
+      onHold: () => {
+        this.selectedId = conversation.id;
+      },
       onAnswer: (decision: string) => {
         this.answer(conversation, decision);
       }
@@ -380,7 +450,61 @@ export struct ConversationsTab {
     .border({ width: 0.5, color: this.colors.border })
   }
 
+  @Builder
+  Actions() {
+    SheetBody() {
+      if (this.selected() !== null) {
+        ActionButton({
+          label: say('archive_conversation'),
+          disabled: !canArchiveConversation(this.selected()!),
+          busy: this.acting,
+          onTap: () => {
+            this.archiveSelected();
+          }
+        })
+        if (!canArchiveConversation(this.selected()!)) {
+          Text(say('archive_when_idle'))
+            .fontSize(Type.meta.size)
+            .lineHeight(Type.meta.line)
+            .fontColor(this.colors.textMuted)
+            .padding({ left: Space.xs })
+        }
+        ActionButton({
+          label: say('delete_conversation'),
+          kind: 'danger',
+          disabled: this.acting,
+          onTap: () => this.remove(this.selected()!)
+        })
+      }
+    }
+  }
+
   build() {
+    Stack({ alignContent: Alignment.Bottom }) {
+      this.List()
+      // Keyed by the conversation, so each archive starts its own few seconds.
+      ForEach(this.archivedId.length > 0 ? [this.archivedId] : [], (id: string) => {
+        ActionToast({
+          text: say('archived_conversation', this.archivedTitle),
+          action: say('undo'),
+          onAction: () => this.undoArchive(),
+          onDone: () => {
+            if (this.archivedId === id) this.archivedId = '';
+          }
+        })
+          .padding({ left: Space.md, right: Space.md, bottom: Space.sm + (this.hidden ? NEEDS_YOU_HEIGHT + Space.sm : 0) })
+      }, (id: string) => id)
+    }
+    .width('100%')
+    .height('100%')
+    .bindSheet(this.selected() !== null && !this.locked, this.Actions(),
+      sheetOptions(this.selected() !== null ? this.titleOf(this.selected()!) : '', this.colors, false, () => {
+        this.selectedId = '';
+      }))
+  }
+
+  @Builder
+  List() {
     Scroll(this.scroller) {
       Column({ space: Space.lg }) {
         TabTitle({

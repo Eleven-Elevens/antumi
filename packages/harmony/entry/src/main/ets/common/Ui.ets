@@ -533,6 +533,55 @@ export struct NoticeToast {
   }
 }
 
+// A capsule saying what was just done, with the one action that takes it back (撤销), as the
+// Android app's ActionToast; gone after five seconds. Recreate it (keyed) for each new deed.
+@Component
+export struct ActionToast {
+  @StorageProp(PALETTE_KEY) colors: PaletteColors = currentColors();
+  @Prop text: string = '';
+  @Prop action: string = '';
+  onAction: () => void = () => {};
+  onDone: () => void = () => {};
+  private timer: number = -1;
+
+  aboutToAppear(): void {
+    this.timer = setTimeout(() => this.onDone(), 5000);
+  }
+
+  aboutToDisappear(): void {
+    clearTimeout(this.timer);
+  }
+
+  build() {
+    Row({ space: Space.md }) {
+      Text(this.text)
+        .fontSize(Type.rowSub.size)
+        .lineHeight(Type.rowSub.line)
+        .fontColor(this.colors.inverseText)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .layoutWeight(1)
+        .accessibilityLevel('yes')
+      Text(this.action)
+        .fontSize(Type.rowSub.size)
+        .lineHeight(Type.rowSub.line)
+        .fontWeight(600)
+        .fontColor(this.colors.inverseText)
+        .padding({ left: Space.md })
+        .border({ width: { left: 0.5 }, color: { left: this.colors.inverseText } })
+        .responseRegion({ x: 0, y: -10, width: '100%', height: 38 })
+        .onClick(() => {
+          tap();
+          this.onAction();
+        })
+    }
+    .width('100%')
+    .padding({ left: Space.lg, right: Space.lg, top: 10, bottom: 10 })
+    .borderRadius(Radius.pill)
+    .backgroundColor(this.colors.inverse)
+  }
+}
+
 // A small centred block for a page with nothing to list: a symbol on a soft disc, a title, a line.
 @Component
 export struct EmptyState {
