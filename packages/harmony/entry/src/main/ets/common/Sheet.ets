@@ -8,10 +8,11 @@ import { tap } from '../platform/Haptics';
 // it stand out as on a page. Pages bind it with bindSheet(open && !locked, builder, sheetOptions(…)),
 // the lock closing it as it closes the app's other sheets.
 
-// tall: opens at half the screen and drags up to most of it, for a list that can grow.
+// tall: opens at half the screen and drags up to most of it, for a list that can grow; otherwise
+// the sheet is as tall as what it holds, as Android's, not half the screen around two buttons.
 export function sheetOptions(title: ResourceStr, colors: PaletteColors, tall: boolean, closed: () => void): SheetOptions {
   return {
-    height: SheetSize.MEDIUM,
+    height: tall ? SheetSize.MEDIUM : SheetSize.FIT_CONTENT,
     detents: tall ? [SheetSize.MEDIUM, SheetSize.LARGE] : undefined,
     dragBar: true,
     showClose: true,

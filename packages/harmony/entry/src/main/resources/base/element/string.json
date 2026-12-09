@@ -1042,11 +1042,11 @@
     },
     {
       "name": "access_operate",
-      "value": "操作"
+      "value": "可操作"
     },
     {
       "name": "access_view",
-      "value": "查看"
+      "value": "仅查看"
     },
     {
       "name": "forget",
