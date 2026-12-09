@@ -88,6 +88,12 @@ export struct StatusGlyph {
   }
 }
 
+function piePath(threeQuarters: boolean, unit: number): string {
+  const at = (n: number): string => `${n * unit}`;
+  const end = threeQuarters ? `${at(3.5)} ${at(7)}` : `${at(7)} ${at(10.5)}`;
+  return `M${at(7)} ${at(7)} V${at(3.5)} A${at(3.5)} ${at(3.5)} 0 ${threeQuarters ? 1 : 0} 1 ${end} Z`;
+}
+
 // A task's status as a small pie filling up: an empty ring to start, half while it runs, three
 // quarters once back for review, a check when done, a cross when given up.
 @Component
@@ -96,15 +102,16 @@ export struct TaskGlyphView {
   @Prop status: string = 'pending';
   @Prop side: number = 14;
 
-  // A pie of the given share: a ring whose stroke reaches its centre.
+  // The filled part of the pie, as Android's on its 14 grid: half from the top round to the bottom,
+  // or three quarters round to the left. A Path's commands are in px, so the grid is scaled.
   @Builder
-  Pie(share: number) {
-    Progress({ value: share, total: 100, type: ProgressType.Ring })
-      .width(this.side / 2)
-      .height(this.side / 2)
-      .color(taskStatusColor(this.colors, this.status))
-      .backgroundColor(Color.Transparent)
-      .style({ strokeWidth: this.side / 4, shadow: false })
+  Pie(threeQuarters: boolean) {
+    Path()
+      .commands(piePath(threeQuarters, this.getUIContext().vp2px(this.side) / 14))
+      .width(this.side)
+      .height(this.side)
+      .fill(taskStatusColor(this.colors, this.status))
+      .strokeWidth(0)
   }
 
   build() {
@@ -126,9 +133,9 @@ export struct TaskGlyphView {
           .stroke(taskStatusColor(this.colors, this.status))
           .strokeWidth(1.5)
         if (this.status === 'running') {
-          this.Pie(50)
+          this.Pie(false)
         } else if (this.status === 'review') {
-          this.Pie(75)
+          this.Pie(true)
         } else if (this.status === 'abandoned') {
           SymbolGlyph($r('sys.symbol.xmark'))
             .fontSize(this.side * 0.55)
