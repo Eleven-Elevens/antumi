@@ -49,7 +49,15 @@ export async function requireHermes(): Promise<string> {
 // configured providers, so a machine-wide xAI key stays out of its process.
 export const HERMES_UNSET_ENV = ['XAI_API_KEY', 'GROK_MODELS_BASE_URL'] as const
 
+// OpenRouter's paid models need credits the user does not have; its free SKUs and the free
+// router stay, and so do the user's own endpoints.
+export function hermesOffered(catalog: ChatCatalog | null): ChatCatalog | null {
+  if (!catalog) return catalog
+  return { models: catalog.models.filter((model) => !model.id.startsWith('openrouter:') || model.id.endsWith(':free') || model.id === 'openrouter:openrouter/free') }
+}
+
 // Session creation lists configured models and modes without sending anything to the model.
 export async function hermesCatalog(cwd: string): Promise<ChatCatalog | null> {
-  return probeChatCatalog(new AcpDriver(hermesDialect, 'catalog', { cwd, extraDirs: [], resume: null }), { command: await requireHermes(), args: ['acp'], unsetEnv: HERMES_UNSET_ENV }, cwd, undefined, 'hermes')
+  const catalog = await probeChatCatalog(new AcpDriver(hermesDialect, 'catalog', { cwd, extraDirs: [], resume: null }), { command: await requireHermes(), args: ['acp'], unsetEnv: HERMES_UNSET_ENV }, cwd, undefined, 'hermes')
+  return hermesOffered(catalog)
 }

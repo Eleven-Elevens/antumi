@@ -408,3 +408,8 @@ OpenRouter 免费模型：Hermes 目录当前列出 2 个，
 OpenRouter 官方 `/api/v1/models` 里共有 15 个免费模型（含
 `openrouter/free` 路由器），Hermes 只收录了其中 2 个；要用其它免费
 模型需要在 Hermes 侧另外配置。
+
+只显示免费模型：`hermes-cli.ts` 的 `hermesOffered` 过滤掉
+`openrouter:` 下不以 `:free` 结尾的付费模型，保留 `openrouter/free`
+路由器；`openai-api` 和 `custom:magpie` 等自有端点不动。目录从 146 个
+降到 102 个（OpenRouter 2、openai-api 24、custom:magpie 76）。
