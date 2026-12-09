@@ -59,17 +59,53 @@
 - ✅ Protocol 层 typecheck 通过
 - ✅ Core 层 typecheck 通过
 - ✅ Desktop 层 typecheck 通过（exit code 0）
-- ⏳ 全量 typecheck 在后台运行中
+- ✅ 全量 typecheck 通过（exit code 0）
+
+### 真机验证（2026-12-09）
+
+**环境检测**（开发版 `system.environment`，`ANTUMI_HOME=C:/Users/Eason/.antumi-verify`）：
+
+```
+doubao:  status=ok       path=C:\Program Files\nodejs\doubao.cmd        version=2.39.2
+raccoon: status=unknown  path=C:\Users\Eason\.antumi\raccoon-runtime\bin\box-agent-acp.exe
+deepai:  status=unknown  path=C:\Users\Eason\.antumi\bridges\deepai-acp-bridge.mjs
+```
+
+**问题与修复**：初次集成后界面不显示 raccoon/deepai，因为环境检测只查 PATH，而
+`box-agent-acp.exe` 和 `deepai` 都不在 PATH 上。两个 adapter 增加自定义 `detect()`：
+
+- `raccoon`：检查 `~/.antumi/raccoon-runtime/bin/box-agent-acp.exe`，以及桌面应用安装目录
+  （`D:/OtherSoftware/raccoonoffice-desktop/...`、`%LOCALAPPDATA%\Programs\...`）
+- `deepai`：检查 `~/.antumi/bridges/deepai-acp-bridge.mjs`，并要求
+  `~/.deepai-code/userdata/server-runtime.json` 存在
+
+检测结果为 `unknown`（两个程序都没有 `--version`，无法查询版本），但
+`status !== 'missing'`，所以会进入 Agent 选择器；`unknown` 在界面上显示为「需检查」，
+不阻止使用。
+
+**界面验证**（CDP 读取开发版新建会话页 DOM）：
+
+```
+Claude Code / OpenCode / Pi / DeepSeek Harness / ZCode / Kimi Code / CodeArts /
+omp / Hermes Agent / Qoder CN（国内版）/ 豆包工作 / 小浣熊 / DeepAI Code
+```
+
+三个新 Agent 均已出现在选择器中。截图见 `dev-new-agents.png`（验证后已清理）。
+
+**注意**：`pnpm dev` 并行启动 daemon/core/desktop，杀掉桌面端会让整个 dev 栈退出。
+单独调试桌面端时应分开启动 `pnpm dev:daemon`、`pnpm dev:core` 和
+`pnpm --filter @antumi/desktop run dev --remoteDebuggingPort 9333`。
 
 ### 后续工作
 
-1. **桥接脚本**：DeepAI 需要 `~/.antumi/bridges/deepai-acp-bridge.mjs`（约 700 行），目前尚未实现
+1. **桥接脚本**：DeepAI 目前依赖 `~/.antumi/bridges/deepai-acp-bridge.mjs`；
+   后续可把桥接逻辑内联进 TypeScript adapter，去掉外部 .mjs 依赖
 2. **配置文件**：
-   - 小浣熊需要 `~/.antumi/raccoon-home/config/config.yaml` 和 `auth.json`
-   - 豆包需要 Magpie 网关配置
-   - DeepAI 需要客户端凭据
-3. **测试**：需要在实际环境中测试三个 agent 的对话功能
-4. **图标优化**：当前使用占位图标，后续需要替换为官方 logo
+   - 小浣熊：`~/.antumi/raccoon-home/config/config.yaml` 和 `auth.json`（已存在）
+   - 豆包：Magpie 网关配置（已有 `doubao` CLI 2.39.2）
+   - DeepAI：客户端凭据（已有 `~/.deepai-code`）
+3. **对话测试**：在真实会话中分别验证三个 Agent 的收发、工具调用和权限模式
+4. **图标优化**：当前使用占位图标，后续替换为官方 logo
 
 ### 影响范围
 
