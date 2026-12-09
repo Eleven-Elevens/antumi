@@ -937,6 +937,25 @@ Claude Code、Codex 和 CodeBuddy 可以用多个账号（描述符的 `capabili
 - **自动换号**（默认开）：一轮撞上额度上限时（`UsageLimitResumes.observe`），阶段在账号 X 上、当前账号还是 X，就按 `pickAccount`（有余量的优先、再看用得少的，跳过未登录和已用完的）换当前账号；别的会话已经换走、新账号还有额度，就直接用它。然后建一个立即执行的续跑（`ScheduledTarget.switchedTo`），续跑先把空闲在旧账号上的阶段停掉（`leaveSpentAccount`），再在新账号上恢复同一个 session、发「继续」；卡片显示「已换到账号…继续」。没有可换的账号就和以前一样等重置。轮询发现当前账号已用完时也会换。
 - **待实测**：两个真实订阅账号下，钥匙串命名、跨账号恢复同一个 session（Claude 的思考签名、Codex 的加密推理是否被另一个账号拒绝）、Codex 的 sqlite 经软链读写。若跨账号恢复被拒，就把账号并进 route key，换号改走移交。
 
+### 会话历史隔离
+
+设置 → 会话 → 隔离会话按 Agent 单独启用，默认关闭。会话第一次启动 Agent 时记录原生历史存放方式，后续续聊和重启沿用它。导入的原生会话继续从原来的目录续聊。隔离会话的分支继续隔离。跨目录分支或切换使用分账号目录的会话的账号时，通过 Antumi 的历史移交继续。协议中的旧布尔开关继续对应 Codex，已有设置自动迁入新的按 Agent 配置。
+
+Codex 隔离阶段的 `CODEX_HOME` 和 `CODEX_SQLITE_HOME` 都在 `<ANTUMI_HOME>/agent-homes/codex/`，按账号分目录，服务商有自己的目录。Codex 自己写入会话和索引。启动时复制原账号的 `config.toml` 与全局 Agent 指令，并覆盖 SQLite 与日志路径。文件登录通过符号链接沿用同账号的 `auth.json` 与认证锁，凭据刷新后仍读取同一个账号。系统钥匙串登录按 Codex 目录区分，隔离目录不继承原目录的钥匙串登录。Windows 上使用文件登录时需要当前进程能够建立文件符号链接。原生目录里的插件安装、技能与记忆跟随各自的 Codex 目录。受限聊天平台仍采用自己的启动方式。
+
+- Kimi Code 使用独立的 `KIMI_CODE_HOME`，沿用原配置和 OAuth 凭据目录。
+- DeepSeek Harness 使用独立的 `DSH_HOME`，同步常用配置和凭据文件，并在其中安装 Antumi 运行时。
+- OpenCode 使用独立的数据库、数据目录和服务发现目录。续聊和原生消息编辑使用同一套路径。可用 Antumi 服务商、环境变量提供的密钥，或在隔离环境运行 `opencode auth login`。隔离环境指 `OPENCODE_DB=<ANTUMI_HOME>/agent-homes/opencode/opencode.db`，`XDG_DATA_HOME` 和 `XDG_STATE_HOME` 分别指向同一目录下的 `data` 和 `state`。OpenCode 2 的 SQLite 库同时保存账号凭据和历史，因此不会复制原数据库。
+- WorkBuddy 使用按账号独立的 `CODEBUDDY_CONFIG_DIR`，保留当前账号的启动凭据，`projects/` 留在 Antumi 目录。已有的桌面会话仍沿用共享目录。
+
+- Pi 和 omp 只用 `--session-dir` 指定隔离目录，继续使用原生配置和登录。Pi 连接 MCP 失败后重试时也沿用隔离目录。
+- Gemini CLI 使用独立的 `GEMINI_CLI_HOME`，首次复制设置，原生登录凭据不复制。API Key 和 Vertex ADC 可用原环境配置。Google OAuth 可通过 `GEMINI_CLI_HOME=<ANTUMI_HOME>/agent-homes/gemini gemini` 在隔离目录登录。
+- Hermes Agent 使用独立的 `HERMES_HOME`，沿用常用配置与 `.env`。文件 OAuth 凭据属于各自的 profile，可在 `HERMES_HOME=<ANTUMI_HOME>/agent-homes/hermes hermes` 中单独登录。
+- MiniMax Code 使用独立的 `MINIMAX_DATA_DIR`，沿用原生配置和 `auth/` 凭据目录。
+- Kiro CLI V3 使用独立的 `KIRO_HOME`，首次带入 CLI 和 MCP 设置。隔离和续聊使用同一个目录，登录由 Kiro 处理。
+- CodeBuddy 与 WorkBuddy 共用同一套做法：按账号独立的 `CODEBUDDY_CONFIG_DIR`，复制设置，链接技能与插件，`projects/` 留在 Antumi 目录。登录在机器级数据目录或账号的环境变量里，不受影响。
+- Qoder 国际版和国内版分别使用按账号独立的 `QODER_CONFIG_DIR` / `QODERCN_CONFIG_DIR`。`.auth/` 链接回账号目录，刷新后的凭据仍归原账号；复制设置，链接技能、插件和规则，`projects/` 独立。
+
 ### 本地 CLI 代理
 
 设置 → 智能体 → 代理（`AgentProxySettings`，feature `agent-proxy`）在 core 中集中管理本地 CLI 的网络代理策略，存在 `chat-settings.json` 的可选字段 `agentProxy`（0600，不提升 `PROTOCOL_VERSION` 或 `DAEMON_PROTOCOL_VERSION`；`system.agentProxyStatus` 与 `system.testAgentProxy` 不对手机开放）。

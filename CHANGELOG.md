@@ -17,6 +17,7 @@
 - Antumi 中转可设为只凭共享口令加入，在服务器上用 `antumi-bridge` 命令按电脑限速、限月流量和移除；口令在「Antumi 中转」第 2 步跟在地址后粘贴。
 - Antumi 中转可以带上别人提供的节点：电脑会同时连上它们，手机优先走节点，中转停机时也能经节点连回电脑，可在设置里关掉。
 - 在中转服务器上执行 `antumi-bridge install-script` 可打印安装脚本，拿到另一台服务器上装出同样的中转。
+- 设置 → 会话 → 隔离会话可按 Agent 让新会话不出现在原生客户端，支持 Codex、Kimi Code、DeepSeek Harness、OpenCode、WorkBuddy、Pi、omp、Gemini CLI、Hermes Agent、MiniMax Code、Kiro CLI、CodeBuddy 和 Qoder。
 
 ### 改进
 
