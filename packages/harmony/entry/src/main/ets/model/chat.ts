@@ -59,6 +59,9 @@ export interface Approval {
   // allowed, allowedForSession, denied or cancelled; null while open.
   resolution: string | null
   runModes: string[]
+  // The tool call it asks about, whose input holds the whole command where the title has only its
+  // first line; null from an older core.
+  toolItemId: string | null
 }
 
 export interface QuestionOption {
@@ -277,7 +280,8 @@ function approvalOf(record: JsonRecord): Approval | null {
     decisions: decisions,
     choices: choices,
     resolution: resolution === null || resolution === undefined ? null : textOf(resolution, 'cancelled'),
-    runModes: textsOf(record['runModes'])
+    runModes: textsOf(record['runModes']),
+    toolItemId: textOrNull(record['toolItemId'])
   }
 }
 
@@ -623,6 +627,14 @@ export function shownOptions(state: StageState, next: NextStart): ShownOptions {
   const model = next.model ?? state.model
   const effort = next.effort ?? (next.model !== null && next.model !== state.model ? null : state.effort)
   return { permissionMode: next.permissionMode ?? state.permissionMode, model: model, effort: effort }
+}
+
+// The call an approval asks about, where this chat holds it.
+export function approvalTool(items: ChatItem[], item: ChatItem): ToolCall | null {
+  const id = item.approval !== null ? item.approval.toolItemId : null
+  if (id === null) return null
+  const found = items.find((each: ChatItem) => each.tool !== null && each.id === id && each.stageId === item.stageId)
+  return found !== undefined ? found.tool : null
 }
 
 // The request the chat waits on, newest first: an approval, or a question that holds the turn.

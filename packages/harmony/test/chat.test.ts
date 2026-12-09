@@ -247,7 +247,9 @@ describe('the HarmonyOS chat model', () => {
       lastTurnState: null,
       profileId: null,
       workspaceReadOnly: false,
-      referencesOnly: false
+      referencesOnly: false,
+      squadRunId: null,
+      readOnlyByInstruction: false
     })
     expect(parseCachedConversation({ id: 'no-agent' })).toBeNull()
     expect(parseCachedConversation({ agent: 'claude' })).toBeNull()

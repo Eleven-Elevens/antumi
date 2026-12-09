@@ -59,6 +59,10 @@ export interface Conversation {
   // what decides whether it can still be its saved agent's home (model/agents.ts, isHome).
   workspaceReadOnly: boolean
   referencesOnly: boolean
+  // A team run's member; the run, not the user, settles its options (model/conversation-options.ts).
+  squadRunId: string | null
+  // Read-only because its brief says so rather than fenced: its mode stays the user's.
+  readOnlyByInstruction: boolean
 }
 
 function requestOf(value: JsonValue | undefined): ConversationRequest | null {
@@ -122,7 +126,9 @@ export function parseConversation(value: JsonValue | undefined): Conversation | 
     lastTurnState: lastTurn === null ? null : textOrNull(lastTurn['state']),
     profileId: profile === null ? null : textOrNull(profile['id']),
     workspaceReadOnly: flagOf(record['workspaceReadOnly']),
-    referencesOnly: textsOf(record['projectPaths']).length === 0 && textsOf(record['referencePaths']).length > 0
+    referencesOnly: textsOf(record['projectPaths']).length === 0 && textsOf(record['referencePaths']).length > 0,
+    squadRunId: textOrNull(record['squadRunId']),
+    readOnlyByInstruction: flagOf(record['readOnlyByInstruction'])
   }
 }
 
@@ -165,7 +171,9 @@ export function parseCachedConversation(value: JsonValue | undefined): Conversat
     lastTurnState: textOrNull(record['lastTurnState']),
     profileId: textOrNull(record['profileId']),
     workspaceReadOnly: flagOf(record['workspaceReadOnly']),
-    referencesOnly: flagOf(record['referencesOnly'])
+    referencesOnly: flagOf(record['referencesOnly']),
+    squadRunId: textOrNull(record['squadRunId']),
+    readOnlyByInstruction: flagOf(record['readOnlyByInstruction'])
   }
 }
 

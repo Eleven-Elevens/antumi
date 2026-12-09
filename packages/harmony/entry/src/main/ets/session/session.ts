@@ -1432,8 +1432,14 @@ export class Session {
     await this.call('conversations.cancelQueued', { id: id, ref: ref })
   }
 
-  async setOption(id: string, option: string, value: string): Promise<void> {
-    await this.call('conversations.setOption', { id: id, option: option, value: value })
+  // Whether the computer took it; a refusal is told as a notice.
+  async setOption(id: string, option: string, value: string): Promise<boolean> {
+    return (await this.call('conversations.setOption', { id: id, option: option, value: value })) !== null
+  }
+
+  // A running team's member whose mode the user may switch for the rest of its run.
+  memberModeSwitchSupported(): boolean {
+    return this.hasFeature('squad-member-mode-switch')
   }
 
   // Pairing: the handshake, then the user's answer on the computer, with the code to show meanwhile.

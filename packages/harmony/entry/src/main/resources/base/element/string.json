@@ -2239,6 +2239,30 @@
     {
       "name": "agent_mode_bypass",
       "value": "全部放行"
+    },
+    {
+      "name": "todos_agent_only",
+      "value": "· Agent 可做 %d"
+    },
+    {
+      "name": "todo_hand_over_ask",
+      "value": "请处理这一项待办，做完后在待办里把它勾掉。"
+    },
+    {
+      "name": "options_managed",
+      "value": "权限模式、模型和推理强度由它所属的任务或团队决定。"
+    },
+    {
+      "name": "options_team_model",
+      "value": "模型和推理强度由团队决定；这里换的权限模式只对它这次运行生效。"
+    },
+    {
+      "name": "options_updating",
+      "value": "正在更新…"
+    },
+    {
+      "name": "options_after_turn",
+      "value": "模型和推理强度在回合结束后才能更改。"
     }
   ]
 }
