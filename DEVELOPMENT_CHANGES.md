@@ -265,3 +265,18 @@ Antumi 里 omp 会话（不指定模型）同样返回「好了」。
 - **DeepAI**：草稿模型改为 `deepai/glm-5.3-flash`。实测
   `deepai/deepseek-v4.1-flash` 无回复的原因是客户端返回
   `401: DeepAI is not available with a VPN`，属于网络环境问题，不是模型配置。
+
+**书生思考档位修正（2026-12-09）**：
+
+claude/dsh/pi 的默认服务商是书生（`custom-559cae`），但书生的 4 个模型
+`efforts` 都是空数组，所以界面上没有思考档位；只有 5.221MP 的模型加过档位。
+
+- 在开发实例的 `model-providers.json` 里给书生 4 个模型补上
+  `["low","medium","high","xhigh","max"]`（备份
+  `model-providers.json.bak-efforts-20261209`），重启 core。
+- 验证：`conversations.chatCatalog` 中 claude/dsh/pi @书生 均为 4/4 有档位；
+  Pi、Claude、DSH 各发一条 `effort: high` 的消息，均回复「好了」；
+  界面显示「DeepSeek V4.1 Flash · 高」。
+- 其他 Agent：opencode、kimi、qodercn、omp、zcode 的模型目录本身带档位；
+  codearts 和 Hermes 的多数模型没有暴露 reasoning effort。
+- 正式版 `~/.antumi/model-providers.json` 的书生仍为空；需要的话可同样补上。
