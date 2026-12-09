@@ -12,7 +12,7 @@ import {
 import { AttachmentStrip, useAttachmentPicker } from '../components/attachment-picker'
 import { ComposerChips } from '../components/composer-chips'
 import { ComposerInput, expandSaved, useSavedCommands } from '../components/ComposerInput'
-import { CallerQuestionsDock, DelegationQuestions, HandedOutContext, TaskReviews, WaitersDock, useHandedOut } from '../components/handed-out'
+import { DelegationQuestions, HandedOutContext, HandedOutDocks, useHandedOut } from '../components/handed-out'
 import { ChoiceList, Sheet } from '../components/sheet'
 import { Chip, DRAG_DISMISSES_KEYBOARD, EmptyState, KeyboardLift, Muted, Screen, confirmTap, tap, useKeyboardCovers } from '../components/ui'
 import { t } from '../i18n'
@@ -476,33 +476,31 @@ export function ChatScreen({ id }: { id: string }) {
       <ProjectRoots.Provider value={conversation.projectPaths}>
       <HandedOutContext.Provider value={handedOut}>
       <KeyboardLift>
-        <FlatList
-          inverted
-          // Sized from zero rather than from its rows, so a long chat gives up its room before the
-          // request card below it is squeezed.
-          style={styles.flex}
-          keyboardDismissMode={DRAG_DISMISSES_KEYBOARD}
-          data={rows}
-          keyExtractor={(row) => row.key}
-          contentContainerStyle={[styles.list, rows.length === 0 && styles.grow]}
-          ListEmptyComponent={chat ? <View style={styles.flipped}><EmptyState icon={MessageSquare} title={t('noMessages')} /></View> : undefined}
-          renderItem={({ item: row }) => (
-            <View style={styles.rowGap}>
-              {row.kind === 'tools' ? <ToolGroup tools={row.tools} />
-                : row.kind === 'working' ? <StagePill doing={conversation.chat?.doing?.title ?? null} startedAt={conversation.chat?.turnStartedAt ?? null} />
-                : <ItemView item={row.item} conversation={conversation} />}
-            </View>
-          )}
-          ListFooterComponent={chat?.before || chat?.truncated ? (
-            <View style={styles.top}>
-              {chat.before ? <Pressable onPress={() => void loadOlder(id)} style={[styles.older, { backgroundColor: theme.raised }]}><Text style={[type.caption, { color: theme.text, fontWeight: '600' }]}>{t('loadOlder')}</Text></Pressable> : null}
-              {chat.truncated ? <NoticeLine text={t('truncated')} tone="info" /> : null}
-            </View>
-          ) : undefined}
-        />
-        <TaskReviews handedOut={handedOut} />
-        <WaitersDock id={conversation.id} handedOut={handedOut} />
-        <CallerQuestionsDock handedOut={handedOut} />
+        <View style={styles.chatRegion}>
+          <FlatList
+            inverted
+            style={styles.chatList}
+            keyboardDismissMode={DRAG_DISMISSES_KEYBOARD}
+            data={rows}
+            keyExtractor={(row) => row.key}
+            contentContainerStyle={[styles.list, rows.length === 0 && styles.grow]}
+            ListEmptyComponent={chat ? <View style={styles.flipped}><EmptyState icon={MessageSquare} title={t('noMessages')} /></View> : undefined}
+            renderItem={({ item: row }) => (
+              <View style={styles.rowGap}>
+                {row.kind === 'tools' ? <ToolGroup tools={row.tools} />
+                  : row.kind === 'working' ? <StagePill doing={conversation.chat?.doing?.title ?? null} startedAt={conversation.chat?.turnStartedAt ?? null} />
+                  : <ItemView item={row.item} conversation={conversation} />}
+              </View>
+            )}
+            ListFooterComponent={chat?.before || chat?.truncated ? (
+              <View style={styles.top}>
+                {chat.before ? <Pressable onPress={() => void loadOlder(id)} style={[styles.older, { backgroundColor: theme.raised }]}><Text style={[type.caption, { color: theme.text, fontWeight: '600' }]}>{t('loadOlder')}</Text></Pressable> : null}
+                {chat.truncated ? <NoticeLine text={t('truncated')} tone="info" /> : null}
+              </View>
+            ) : undefined}
+          />
+          <HandedOutDocks id={conversation.id} handedOut={handedOut} />
+        </View>
         {request && request.kind === 'approval' ? <ApprovalDock key={request.requestId} item={request} tool={requestTool} conversation={conversation} /> : null}
         {request && request.kind === 'question' ? <QuestionDock key={request.requestId} item={request} conversation={conversation} /> : null}
         <ComposerChips conversation={conversation} items={items} state={state} watching={focused && !locked && status === 'online'} composes={operate && !caller} />
@@ -523,6 +521,9 @@ export function ChatScreen({ id }: { id: string }) {
 }
 
 const styles = StyleSheet.create({
+  // The composer and its controls size first. The scrollable docks share what is left with the chat.
+  chatRegion: { flex: 1, overflow: 'hidden' },
+  chatList: { flex: 1, minHeight: '33%' },
   flex: { flex: 1 },
   strong: { fontWeight: '600' },
   subtitle: { flexDirection: 'row', maxWidth: '100%' },
