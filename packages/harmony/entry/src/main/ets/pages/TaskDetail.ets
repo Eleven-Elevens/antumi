@@ -491,7 +491,11 @@ struct TaskPage {
               }
               if (this.task()!.details.trim().length > 0) {
                 Column({ space: 6 }) {
-                  SectionLabel({ title: say('task_details') })
+                  // In a Row: the label's layout weight, made for a row, stretches it down a column.
+                  Row() {
+                    SectionLabel({ title: say('task_details') })
+                  }
+                  .width('100%')
                   Column() {
                     MarkdownView({ text: this.task()!.details })
                   }

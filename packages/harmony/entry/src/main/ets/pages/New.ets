@@ -687,7 +687,11 @@ struct NewPage {
     }
     if (this.task() && this.choice()) {
       Column({ space: 6 }) {
-        SectionLabel({ title: say('start_way') })
+        // In a Row: the label's layout weight, made for a row, stretched it down a column to fill the page.
+        Row() {
+          SectionLabel({ title: say('start_way') })
+        }
+        .width('100%')
         Segmented({ values: ['plan', 'run'], labels: [say('plan_first'), say('execute_directly')], picked: this.start, wide: true, onPick: (start: string) => {
           this.start = start;
         } })

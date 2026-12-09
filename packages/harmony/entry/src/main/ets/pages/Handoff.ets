@@ -154,7 +154,11 @@ struct HandoffPage {
               .lineHeight(Type.rowSub.line)
               .fontColor(this.colors.textMuted)
             Column({ space: Space.sm }) {
-              SectionLabel({ title: say('hand_off_to') })
+              // In a Row: the label's layout weight, made for a row, stretches it down a column.
+              Row() {
+                SectionLabel({ title: say('hand_off_to') })
+              }
+              .width('100%')
               if (this.agentsFailed) {
                 Text($r('app.string.agents_unavailable'))
                   .fontSize(Type.rowSub.size)
