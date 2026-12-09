@@ -56,6 +56,9 @@ export struct ChatTitle {
     .justifyContent(FlexAlign.Center)
     .width('100%')
     .height('100%')
+    // The bar lays a title out as wide as the whole bar though it starts after the back button
+    // (56): without this its end, and the context use, run off the screen.
+    .padding({ right: 72 })
     .accessibilityGroup(true)
   }
 }
