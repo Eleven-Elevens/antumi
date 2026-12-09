@@ -9,5 +9,4 @@ dist/
 .env*
 .idea/
 work/
-.session_export/sess_02ca16ce-dc9f-4abd-b494-632e70fa3f9f.assets/tool-result-1444ae26-adbf-4b43-bd51-83054075a8bd.png
-/.session_export
+/.session_export/
