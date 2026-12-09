@@ -13,7 +13,7 @@ import { Rejection } from '../../rejection'
 import { checkCliVersion } from '../cli-version-check'
 import type { AgentDetection } from '../agent-adapter'
 import { AcpDriver } from '../acp/acp-driver'
-import { OMP_ENV } from './omp-command'
+import { OMP_ENV, OMP_UNSET_ENV } from './omp-command'
 import { ompDialect } from './omp-dialect'
 
 const execute = promisify(execFile)
@@ -62,7 +62,7 @@ export async function ompCatalog(cwd: string): Promise<ChatCatalog | null> {
   const command = await requireOmp()
   const sessions = await mkdtemp(path.join(os.tmpdir(), 'antumi-omp-catalog-'))
   try {
-    return await probeChatCatalog(new AcpDriver(ompDialect, 'catalog', { cwd, extraDirs: [], resume: null }, true), { command, args: ['acp', '--session-dir', sessions], env: OMP_ENV }, cwd, undefined, 'omp')
+    return await probeChatCatalog(new AcpDriver(ompDialect, 'catalog', { cwd, extraDirs: [], resume: null }, true), { command, args: ['acp', '--session-dir', sessions], env: OMP_ENV, unsetEnv: OMP_UNSET_ENV }, cwd, undefined, 'omp')
   } finally {
     await rm(sessions, { recursive: true, force: true })
   }

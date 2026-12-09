@@ -19,7 +19,7 @@ describe('omp CLI', () => {
   })
 
   it('starts its ACP asking nothing, with no terminal for its bash and Antumi’s skills as a plugin', () => {
-    expect(ompCommand({ ...launch, skills: { dir: '/skills' } })).toEqual({ command: 'omp', args: ['acp', '--approval-mode', 'yolo', '--plugin-dir', '/skills'], env: { PI_NO_PTY: '1' } })
+    expect(ompCommand({ ...launch, skills: { dir: '/skills' } })).toEqual({ command: 'omp', args: ['acp', '--approval-mode', 'yolo', '--plugin-dir', '/skills'], env: { PI_NO_PTY: '1' }, unsetEnv: ['XAI_API_KEY', 'GROK_MODELS_BASE_URL'] })
     expect(OMP_CONFIG_OVERLAY).toBe('tools:\n  commands: false\nmcp:\n  startupTimeoutMs: 10000\n')
   })
 

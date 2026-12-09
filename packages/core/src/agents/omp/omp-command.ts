@@ -11,6 +11,10 @@ import { OMP_MODES, type OmpMode } from './omp-modes'
 // command asking for a PTY would open one ACP cannot draw (Orca sets the same).
 export const OMP_ENV = { PI_NO_PTY: '1' }
 
+// omp lists a provider whose key is in the environment. Antumi runs it with its own configured
+// providers, so a machine-wide xAI key stays out of its process, as it does for OpenCode.
+export const OMP_UNSET_ENV = ['XAI_API_KEY', 'GROK_MODELS_BASE_URL'] as const
+
 // What a start's settings add to the user's own (--config): MCP tools as tools the model calls,
 // rather than commands inside its bash, where Antumi could neither see nor fence them; and a
 // startup window long enough that a server starting normally has its tools in the first turn
@@ -60,6 +64,7 @@ export function ompCommand(launch: AgentLaunch): AgentCommand {
       // Antumi's skills bundle, laid out as a Claude Code plugin.
       ...(launch.skills ? ['--plugin-dir', launch.skills.dir] : [])
     ],
-    env: OMP_ENV
+    env: OMP_ENV,
+    unsetEnv: OMP_UNSET_ENV
   }
 }

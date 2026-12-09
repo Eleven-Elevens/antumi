@@ -313,3 +313,20 @@ Windows 用户级环境变量 `XAI_API_KEY` 和 `GROK_MODELS_BASE_URL`，OpenCod
 xAI，只剩 `opencode`、`openrouter`、`nvidia`、`66666`、`ss`。
 `~/.grok` 下的配置、会话和技能数据（约 167MB）未删除；
 `D:\OtherSoftware\Grok Bot` 是另一个独立应用，未改动。
+
+**omp 屏蔽 xAI 环境变量（2026-12-09）**：
+
+清掉用户级变量后，omp 的模型目录仍显示 32 个 `xai/*` 模型。原因是
+长期运行的 core 进程还持有旧环境；`omp models` 在干净环境下为 0 个，
+证明 omp 也是按环境里的 `XAI_API_KEY` 列出该服务商。
+
+- `packages/core/src/agents/omp/omp-command.ts`：新增
+  `OMP_UNSET_ENV = ['XAI_API_KEY', 'GROK_MODELS_BASE_URL']`，
+  `ompCommand` 返回的启动命令带上 `unsetEnv`。
+- `packages/core/src/agents/omp/omp-cli.ts`：目录探测的 ACP 命令同样
+  传 `unsetEnv`，模型列表和实际会话一致。
+- `omp-cli.test.ts` 同步断言。
+
+验证：重启开发 core 后 `conversations.chatCatalog({agent:'omp'})`
+为 16 个模型、全部来自 `dd`，xAI 为 0；在已有 omp 会话里发
+「只回复两个字：好了」仍返回「好了」。
