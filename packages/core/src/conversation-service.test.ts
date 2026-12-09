@@ -3153,6 +3153,40 @@ describe('ConversationService', () => {
     expect(daemon.written(sessionId).at(-1)).toMatchObject({ method: 'turn/start', params: { input: [{ type: 'text', text: '先不要' }] } })
   })
 
+  it.each(['idle timeout', 'process exit'])('keeps Codex questions in passing in sync with the %s', async (scenario) => {
+    const updates: ChatItem[] = []
+    service = serve((event) => {
+      if (event.type === 'chatItems') updates.push(...event.items)
+    })
+    const chat = await codexOpens(service.create('codex', []))
+    const sessionId = chat.sessionId!
+    const { id: stageId } = service.stages(chat.id)[0]!
+    await service.send(chat.id, 'prepare the release')
+    const turn = { threadId: 'thread-1', turnId: 'turn-1' }
+    daemon.emit(sessionId, { method: 'turn/started', params: { ...turn, turn: { id: turn.turnId } } })
+    daemon.emit(sessionId, { method: 'item/completed', params: { ...turn, item: {
+      type: 'agentMessage', id: 'call_1', text: '可以提交吗？', delivery: 'async', questions: [{ title: '可以提交吗？' }]
+    } } })
+    daemon.emit(sessionId, { method: 'turn/completed', params: { ...turn, turn: { id: turn.turnId, status: 'completed' } } })
+    const requestId = 'async:call_1'
+    const question = () => updates.findLast((item) => item.kind === 'question' && item.requestId === requestId)
+    expect(question()).toMatchObject({ stageId, resolution: null })
+    expect(service.get(chat.id).chat).toMatchObject({ turn: 'idle', request: { requestId, async: true } })
+
+    if (scenario === 'idle timeout') {
+      await service.releaseIdle(Date.now() + 31 * 60_000)
+      expect(service.get(chat.id).sessionId).toBe(sessionId)
+      await service.respond(chat.id, requestId, { decision: 'allow', answers: { q1: ['可以'] } })
+      expect(question()).toMatchObject({ stageId, resolution: 'answered' })
+      expect(daemon.written(sessionId).at(-1)).toMatchObject({ method: 'turn/start', params: { input: [{ type: 'text', text: '可以' }] } })
+    } else {
+      daemon.exit(sessionId, 0)
+      expect(question()).toMatchObject({ stageId, resolution: 'cancelled' })
+      await codexOpens(service.continue(chat.id))
+      expect(service.get(chat.id).chat?.request).toBeUndefined()
+    }
+  })
+
   it('drops a chat stage that fails to start, leaving nothing to resume', async () => {
     daemon.answerInit = false
     daemon.reply = () => {}
