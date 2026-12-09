@@ -84,7 +84,7 @@ export struct StatusGlyph {
     }
     .width(this.side)
     .height(this.side)
-    .accessibilityLevel('no')
+    .accessibilityLevel('no-hide-descendants')
   }
 }
 
@@ -145,6 +145,6 @@ export struct TaskGlyphView {
     }
     .width(this.side)
     .height(this.side)
-    .accessibilityLevel('no')
+    .accessibilityLevel('no-hide-descendants')
   }
 }

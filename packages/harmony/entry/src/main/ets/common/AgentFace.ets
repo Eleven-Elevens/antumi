@@ -167,7 +167,7 @@ export struct RingedAvatar {
     }
     .width(this.side)
     .height(this.side)
-    .accessibilityLevel('no')
+    .accessibilityLevel('no-hide-descendants')
   }
 }
 
@@ -205,7 +205,7 @@ export struct FaceTile {
         .height(14)
         .objectFit(ImageFit.Contain)
         .draggable(false)
-        .accessibilityLevel('no')
+        .accessibilityLevel('no-hide-descendants')
         .onError(() => {
           this.failed = true;
         })
