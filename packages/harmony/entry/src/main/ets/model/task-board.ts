@@ -16,10 +16,28 @@ export interface TaskSections {
   finished: Task[]
 }
 
-export function taskSections(tasks: Iterable<Task>): TaskSections {
+// The project a task is filed under, as a path: its first repo, as on Android.
+export function taskProjectPath(task: Task): string | null {
+  return task.repos.length > 0 ? task.repos[0] : null
+}
+
+// The projects the board can be narrowed to, by folder name.
+export function taskProjects(tasks: Iterable<Task>): string[] {
+  const paths: string[] = []
+  for (const task of tasks) {
+    const project = taskProjectPath(task)
+    if (project !== null && paths.indexOf(project) < 0) paths.push(project)
+  }
+  return paths.sort((a: string, b: string) => folderName(a).localeCompare(folderName(b)) || a.localeCompare(b))
+}
+
+// project: a path to show only its tasks, or null for all.
+export function taskSections(tasks: Iterable<Task>, project: string | null = null): TaskSections {
   const sections: TaskSections = { review: [], running: [], pending: [], finished: [] }
   const all: Task[] = []
-  for (const task of tasks) all.push(task)
+  for (const task of tasks) {
+    if (project === null || taskProjectPath(task) === project) all.push(task)
+  }
   all.sort((a: Task, b: Task) => b.updatedAt - a.updatedAt)
   for (const task of all) {
     if (task.status === 'review') sections.review.push(task)

@@ -4,7 +4,7 @@ import { commandFits, commandRoom, conversationSections, conversationStatus, ela
   waitingConversations } from '../entry/src/main/ets/model/conversation-rows'
 import { listedConversations } from '../entry/src/main/ets/model/listed-conversations'
 import { parseTask, type Task } from '../entry/src/main/ets/model/task'
-import { allAccepted, taskSections, tasksToReview } from '../entry/src/main/ets/model/task-board'
+import { allAccepted, taskProjects, taskSections, tasksToReview } from '../entry/src/main/ets/model/task-board'
 import { useResourceWords } from './words'
 
 // The lists the tabs draw, as the Android app reads them (its conversation-rows.ts, waiting-items.ts
@@ -81,8 +81,8 @@ function parseRequest(request: ReturnType<typeof approval>) {
   return conversation('x', { sessionId: 's', chat: { turn: 'awaiting', request } }).request
 }
 
-function task(id: string, status: string, updatedAt: number): Task {
-  const parsed = parseTask(JSON.parse(JSON.stringify({ id, title: id, status, repos: [], updatedAt })))
+function task(id: string, status: string, updatedAt: number, repos: string[] = []): Task {
+  const parsed = parseTask(JSON.parse(JSON.stringify({ id, title: id, status, repos: repos.map((path) => ({ path })), updatedAt })))
   if (parsed === null) throw new Error('unparsed')
   return parsed
 }
@@ -98,5 +98,16 @@ describe('the HarmonyOS task board', () => {
     expect(tasksToReview(tasks)).toBe(1)
     expect(allAccepted(sections.finished)).toBe(false)
     expect(allAccepted([task('d', 'done', 4)])).toBe(true)
+  })
+
+  it('narrows to the project of a task\'s first repo, and lists those projects by folder name', () => {
+    const tasks = [
+      task('a', 'pending', 1, ['/w/todo-web']), task('b', 'review', 2, ['/w/notes-app', '/w/todo-web']),
+      task('c', 'done', 3, ['/x/notes-app']), task('d', 'running', 4)
+    ]
+    expect(taskProjects(tasks)).toEqual(['/w/notes-app', '/x/notes-app', '/w/todo-web'])
+    const narrowed = taskSections(tasks, '/w/todo-web')
+    expect([...narrowed.review, ...narrowed.running, ...narrowed.pending, ...narrowed.finished].map((each) => each.id)).toEqual(['a'])
+    expect(taskSections(tasks, null).running.map((each) => each.id)).toEqual(['d'])
   })
 })

@@ -1261,6 +1261,10 @@
       "value": "新建任务"
     },
     {
+      "name": "no_project_tasks",
+      "value": "这个项目里没有任务"
+    },
+    {
       "name": "no_tasks",
       "value": "没有任务"
     },

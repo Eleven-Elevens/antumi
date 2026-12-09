@@ -4,8 +4,8 @@ import { Task, taskProject, taskStatusName } from '../model/task';
 import { Conversation } from '../model/conversation';
 import { AgentProfile } from '../model/agents';
 import { conversationStatus, requestText } from '../model/conversation-rows';
-import { FINISHED_SHOWN, PENDING_SHOWN, TaskAction, TaskRoute, TaskSections, allAccepted, taskActions, taskByline, taskProfile, taskSections,
-  tasksToReview } from '../model/task-board';
+import { FINISHED_SHOWN, PENDING_SHOWN, TaskAction, TaskRoute, TaskSections, allAccepted, taskActions, taskByline, taskProfile, taskProjects,
+  taskSections, tasksToReview } from '../model/task-board';
 import { say } from '../model/words';
 import { sessionFor } from '../common/SessionPage';
 import { PALETTE_KEY, Space, Type, currentColors } from '../common/Theme';
@@ -15,6 +15,7 @@ import { ListGroup, MoreRow, RowDivider } from '../common/ListGroup';
 import { TaskGlyphView } from '../common/StatusGlyph';
 import { LinkBanner, TabTitle, TabRefresh } from '../common/TabPage';
 import { EmptyState, SmallButton } from '../common/Ui';
+import { ProjectFilter } from '../common/ProjectFilter';
 import { confirmTap, tap } from '../platform/Haptics';
 
 // Where a task row's text starts: its padding and the status column.
@@ -42,18 +43,26 @@ export struct TasksTab {
   @State version: number = 0;
   @State pendingOpen: boolean = false;
   @State finishedShown: number = 0;
+  // The picked project's path, '' for all: kept while the app runs, dropped with its computer.
+  @State project: string = '';
+  private computerKey: string | null = null;
   // Review cards whose acceptance is on its way to the computer.
   @State accepting: string[] = [];
   private session: Session | null = null;
   private unsubscribe: (() => void) | null = null;
   private cached: TaskSections | null = null;
-  private cachedAt: number = -1;
+  private cachedAt: string = '';
 
   aboutToAppear(): void {
     const session = sessionFor(this.getUIContext().getHostContext() as common.UIAbilityContext);
     this.session = session;
+    this.computerKey = session.current;
     this.unsubscribe = session.subscribe(() => {
       this.version = session.version;
+      if (session.current !== this.computerKey) {
+        this.computerKey = session.current;
+        this.project = '';
+      }
     });
     this.version = session.version;
   }
@@ -69,11 +78,21 @@ export struct TasksTab {
     return this.session;
   }
 
+  private projects(): string[] {
+    return taskProjects(this.live().tasks.values());
+  }
+
+  // A project no task is in any more stops narrowing the board.
+  private narrowed(): string | null {
+    return this.project.length > 0 && this.projects().indexOf(this.project) >= 0 ? this.project : null;
+  }
+
   private sections(): TaskSections {
     const session = this.live();
-    if (this.cached === null || this.cachedAt !== this.version) {
-      this.cached = taskSections(Array.from(session.tasks.values()));
-      this.cachedAt = this.version;
+    const key = `${this.version}|${this.project}`;
+    if (this.cached === null || this.cachedAt !== key) {
+      this.cached = taskSections(Array.from(session.tasks.values()), this.narrowed());
+      this.cachedAt = key;
     }
     return this.cached;
   }
@@ -344,8 +363,11 @@ export struct TasksTab {
             onRetry: () => this.reconnect(),
             onPair: () => this.pathStack.pushPathByName('pair', '')
           })
+          ProjectFilter({ projects: this.projects(), project: this.narrowed() ?? '', onChange: (project: string) => {
+            this.project = project;
+          } })
           if (this.empty()) {
-            EmptyState({ icon: $r('sys.symbol.checkmark_square_on_square'), title: say('no_tasks') })
+            EmptyState({ icon: $r('sys.symbol.checkmark_square_on_square'), title: this.narrowed() !== null ? say('no_project_tasks') : say('no_tasks') })
           }
           if (this.sections().review.length > 0) {
             ListGroup({ title: taskStatusName('review'), count: this.sections().review.length, taskStatus: 'review' }) {
