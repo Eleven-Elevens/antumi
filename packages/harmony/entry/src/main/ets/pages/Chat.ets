@@ -1,4 +1,5 @@
 import { common } from '@kit.AbilityKit';
+import { LengthMetrics } from '@kit.ArkUI';
 import { ChatView, Delivery, Session } from '../session/session';
 import { ChatDiff, ChatImage, ChatItem, StageState, Todo, ToolCall, approvalTool, chatItemKey, latestState, openRequest } from '../model/chat';
 import { ChatRow, chatRows } from '../model/chat-rows';
@@ -979,7 +980,7 @@ struct ChatPage {
   // input. It floats over the list's bottom, the messages scrolling under it.
   @Builder
   Dock() {
-    Column({ space: Space.sm }) {
+    Flex({ direction: FlexDirection.Column, alignItems: ItemAlign.Center, space: { main: LengthMetrics.vp(Space.sm) } }) {
       // What it handed out comes first: the tasks back for review, the members and tasks waiting on
       // the user, and what they asked it.
       ForEach(this.reviews(), (review: TaskReview) => {
@@ -989,10 +990,13 @@ struct ChatPage {
             if (this.pathStack !== null) this.pathStack.pushPathByName('task', taskId);
           }
         })
+          .flexShrink(0)
       }, (review: TaskReview) => `${review.call.id}:${review.call.updatedAt}:${review.acceptable}`)
       if (this.conversation()!.parentId === null) {
         WaiterDock({ version: this.version, callerId: this.conversationId, onOpen: (id: string) => this.openChat(id), onUnfold: () => this.dismissKeyboard() })
+          .flexShrink(0)
         CallerQuestions({ version: this.version, callerId: this.conversationId })
+          .flexShrink(0)
       }
       if (this.request() !== null && this.request()!.approval !== null) {
         // One card per request: a new request starts with nothing picked and nothing pending.
@@ -1001,6 +1005,9 @@ struct ChatPage {
             item: this.request()!, command: this.requestCommand(), roots: this.roots(), agent: this.conversation()!.agent, operate: this.live().canOperate(),
             viewOnly: this.live().access() === 'view', conversationId: this.conversationId, onUnfold: () => this.dismissKeyboard()
           })
+            // Set here, on the component: the card's own flexShrink leaves it whole and pushes the
+            // composer under the keyboard.
+            .flexShrink(1)
         }, (id: string) => id)
       }
       if (this.request() !== null && this.request()!.question !== null) {
@@ -1009,6 +1016,7 @@ struct ChatPage {
             item: this.request()!, operate: this.live().canOperate(), viewOnly: this.live().access() === 'view', conversationId: this.conversationId,
             onUnfold: () => this.dismissKeyboard()
           })
+            .flexShrink(1)
         }, (id: string) => id)
       }
       if (this.chipsShown()) {
@@ -1022,6 +1030,7 @@ struct ChatPage {
             this.draft = handOverDraft(this.draft, text);
           }
         })
+          .flexShrink(0)
       }
       if (this.conversation()!.parentId !== null) {
         // Driven by its caller: only read here, its requests answered, and a way back to the caller.
@@ -1035,6 +1044,7 @@ struct ChatPage {
             const caller = this.conversation() !== null ? this.conversation()!.parentId : null;
             if (caller !== null) this.openCaller(caller);
           })
+          .flexShrink(0)
       } else if (this.operate()) {
         Column() {
           if (this.stage() !== null && this.stage()!.queue.length > 0) {
@@ -1052,13 +1062,16 @@ struct ChatPage {
           })
         }
         .width('100%')
+        .flexShrink(0)
       } else if (this.live().access() === 'view') {
         Text($r('app.string.view_only'))
           .fontSize(13)
           .fontColor(this.colors.textMuted)
+          .flexShrink(0)
       }
     }
     .width('100%')
+    .height('auto')
     .constraintSize({ maxHeight: this.pageHeight > TITLE_BAR_HEIGHT ? this.pageHeight - TITLE_BAR_HEIGHT : '100%' })
     .padding({ left: Space.md, right: Space.md, top: Space.xs, bottom: Space.md })
     .onAreaChange((_: Area, area: Area) => {

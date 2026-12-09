@@ -1,3 +1,4 @@
+import { LengthMetrics } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { ChatItem, QuestionEntry, QuestionOption } from '../model/chat';
 import { decisionText, isPlanApproval, modeName } from '../model/chat-text';
@@ -155,7 +156,9 @@ export struct ApprovalCard {
     if (this.folded) {
       FoldedCard({ approval: true, summary: this.title(), onOpen: () => this.onUnfold() })
     } else {
-      Column({ space: 10 }) {
+      // A Flex, not a Column: only a Flex passes a squeeze on to the body, which then scrolls and
+      // folds the card, where a Column cut the answers off its bottom.
+      Flex({ direction: FlexDirection.Column, alignItems: ItemAlign.Center, space: { main: LengthMetrics.vp(10) } }) {
         Scroll() {
           Column({ space: 10 }) {
             this.Kicker()
@@ -235,6 +238,7 @@ export struct ApprovalCard {
             .lineHeight(Type.meta.line)
             .fontColor(this.colors.textMuted)
             .width('100%')
+            .flexShrink(0)
         }
         if (this.operate) {
           Row({ space: Space.sm }) {
@@ -252,6 +256,7 @@ export struct ApprovalCard {
             }
           }
           .width('100%')
+          .flexShrink(0)
           ForEach(this.links(), (option: AnswerOption) => {
             Row() {
               if (this.busy === option.key) {
@@ -268,6 +273,7 @@ export struct ApprovalCard {
             }
             .constraintSize({ minHeight: 32 })
             .padding({ left: Space.md, right: Space.md })
+            .flexShrink(0)
             .enabled(this.busy.length === 0)
             .onClick(() => this.answer(option))
           }, (option: AnswerOption) => `${option.key}:${this.busy === option.key}`)
@@ -276,10 +282,11 @@ export struct ApprovalCard {
             .fontSize(Type.meta.size)
             .fontColor(this.colors.textMuted)
             .width('100%')
+            .flexShrink(0)
         }
       }
-      .alignItems(HorizontalAlign.Center)
       .width('100%')
+      .height('auto')
       .flexShrink(1)
       .padding(14)
       .borderRadius(Radius.floating)
@@ -381,7 +388,7 @@ export struct QuestionCard {
     if (this.folded) {
       FoldedCard({ approval: false, summary: this.questions().length > 0 ? this.questions()[0].question : '', onOpen: () => this.onUnfold() })
     } else {
-      Column({ space: 10 }) {
+      Flex({ direction: FlexDirection.Column, alignItems: ItemAlign.Center, space: { main: LengthMetrics.vp(10) } }) {
         Row({ space: 6 }) {
           StatusGlyph({ status: 'waiting', side: 14 })
           Text($r('app.string.asks_you'))
@@ -391,6 +398,7 @@ export struct QuestionCard {
             .fontColor(this.colors.waiting)
         }
         .width('100%')
+        .flexShrink(0)
         Scroll() {
           Column({ space: Space.md }) {
             ForEach(this.questions(), (entry: QuestionEntry) => {
@@ -475,14 +483,17 @@ export struct QuestionCard {
         })
         if (this.operate) {
           ActionButton({ label: say('submit_answer'), kind: 'primary', busy: this.busy, disabled: !this.complete(), onTap: () => this.submit() })
+            .flexShrink(0)
         } else if (this.viewOnly) {
           Text($r('app.string.view_only'))
             .fontSize(Type.meta.size)
             .fontColor(this.colors.textMuted)
             .width('100%')
+            .flexShrink(0)
         }
       }
       .width('100%')
+      .height('auto')
       .flexShrink(1)
       .padding(14)
       .borderRadius(Radius.floating)
