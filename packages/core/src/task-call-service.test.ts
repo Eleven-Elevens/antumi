@@ -260,6 +260,9 @@ describe('a conversation handing a task out', () => {
     await chats.send(parentId, '还有什么没做完？')
     await waitFor(() => sent(parentSession()!).length > before)
     expect(sent(parentSession()!).at(-1)).toMatch(/用户已经验收[\s\S]*修登录[\s\S]*还有什么没做完/)
+     // Done and told: settled, out of every pass.
+    await calls.reconcile()
+    expect(store.unsettled().map((each) => each.id)).not.toContain(call.id)
   })
 
   it('fails with its turn, and goes on when its caller follows up', async () => {
@@ -302,6 +305,9 @@ describe('a conversation handing a task out', () => {
     expect(store.get(call.id)).toMatchObject({ state: 'failed', error: TASK_CALL_GONE, version: beforeVersion + 1, deliveredVersion: beforeVersion + 1 })
     expect(changed).toHaveLength(changedAfterDelivery)
     expect(sent(parentSession()!).filter((text) => text.includes(TASK_CALL_GONE))).toHaveLength(1)
+     // Settled: no pass reads it again, while its caller still lists it.
+    expect(store.unsettled().map((each) => each.id)).not.toContain(call.id)
+    expect(calls.list(parentId).map((each) => each.id)).toContain(call.id)
   })
 
   it('stops sending a failing hand-in check back at the third failure, fails, and tells its caller so', async () => {
