@@ -401,3 +401,10 @@ Hermes 目录里的 9 个 xAI 模型也来自旧环境变量。给它的启动�
 `openrouter:deepseek/deepseek-v4.1-flash` 实测回复「好了」；
 `openrouter:x-ai/grok-4.7` 返回 402 余额不足（需要 4772 tokens，
 账户只够 4765），key 本身有效。
+
+OpenRouter 免费模型：Hermes 目录当前列出 2 个，
+`openrouter:nvidia/nemotron-3.5-lightning:free` 实测回复「好的」，
+`openrouter:nvidia/nemotron-3-ultra-550b-a55b:free` 未单独测试。
+OpenRouter 官方 `/api/v1/models` 里共有 15 个免费模型（含
+`openrouter/free` 路由器），Hermes 只收录了其中 2 个；要用其它免费
+模型需要在 Hermes 侧另外配置。
