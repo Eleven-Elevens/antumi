@@ -38,6 +38,8 @@ export interface PaletteColors {
   successSoft: string
   onStatus: string
   overlay: string
+  // Under what floats over the page (the needs-you bar).
+  shadow: string
 }
 
 // What a palette gives; the rest of PaletteColors follows from it.
@@ -131,7 +133,8 @@ function derive(given: PaletteGiven, dark: boolean, inverse: string, inverseText
     inverseText: inverseText,
     successSoft: alpha(given.success, dark ? 0.16 : 0.12),
     onStatus: dark ? given.bg : '#FFFFFFFF',
-    overlay: dark ? '#8C000000' : '#59000000'
+    overlay: dark ? '#8C000000' : '#59000000',
+    shadow: dark ? '#80000000' : '#14000000'
   }
 }
 

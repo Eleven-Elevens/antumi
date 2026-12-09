@@ -2015,6 +2015,14 @@
     {
       "name": "pair_new_computer",
       "value": "配对新电脑"
+    },
+    {
+      "name": "waiting_on_you",
+      "value": "%d 件事等你"
+    },
+    {
+      "name": "needs_you_title",
+      "value": "等你 · %d"
     }
   ]
 }

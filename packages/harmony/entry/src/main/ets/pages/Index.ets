@@ -3,7 +3,7 @@ import { Session } from '../session/session';
 import { Computer } from '../session/computers';
 import { waitingCount } from '../model/conversation';
 import { tasksToReview } from '../model/task-board';
-import { backGoesHome } from '../model/home-tabs';
+import { backGoesHome, needsYouShown } from '../model/home-tabs';
 import { say } from '../model/words';
 import { sessionFor } from '../common/SessionPage';
 import { PALETTE_KEY, Radius, Space, Type, currentColors } from '../common/Theme';
@@ -12,6 +12,7 @@ import { BackdropView } from '../common/BackdropView';
 import { askToUnlock, LOCKED_KEY } from '../platform/AppLock';
 import { IconButton, NoticeToast } from '../common/Ui';
 import { TabBar } from '../common/TabBar';
+import { NeedsYouBar } from '../common/NeedsYou';
 import { ComputerList, linkColor, openComputer } from '../common/ComputerList';
 import { SheetBody, sheetOptions } from '../common/Sheet';
 import { barGlass } from '../common/Glass';
@@ -37,6 +38,7 @@ struct Index {
   // A tab is built on its first visit and kept from then on, so its scroll and state survive.
   @State visited: string[] = ['conversations'];
   @State computersOpen: boolean = false;
+  // Whether 会话's 等你 section has scrolled away above the top.
   @State waitingAway: boolean = false;
   private pathStack: NavPathStack = new NavPathStack();
   private session: Session | null = null;
@@ -198,9 +200,13 @@ struct Index {
       }
       Column({ space: Space.sm }) {
         NoticeToast({ text: this.live().notice ?? '', onDismiss: () => this.live().dismissNotice() })
+        // On every tab while something waits; 会话 puts it first on its own until it scrolls away.
+        if (needsYouShown(this.tab, this.waiting(), this.waitingAway)) {
+          NeedsYouBar({ pathStack: this.pathStack })
+        }
       }
       .width('100%')
-      .padding({ left: Space.inset, right: Space.inset, bottom: Space.sm })
+      .padding({ left: Space.md, right: Space.md, bottom: Space.sm })
       .hitTestBehavior(HitTestMode.Transparent)
     }
     .width('100%')
