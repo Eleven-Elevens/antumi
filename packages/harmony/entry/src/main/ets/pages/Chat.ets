@@ -1085,7 +1085,16 @@ struct ChatPage {
     .padding({ left: Space.md, right: Space.md, top: Space.xs, bottom: Space.md })
     .onAreaChange((_: Area, area: Area) => {
       const height = Number(area.height);
-      if (Math.abs(height - this.dockHeight) > 1) this.dockHeight = height;
+      if (Math.abs(height - this.dockHeight) <= 1) return;
+      // A dock that grows (the input gaining its options row over the keyboard) would cover the last
+      // message: a list read to its end stays at its end.
+      const atEnd = this.scroller.isAtEnd();
+      this.dockHeight = height;
+      if (atEnd) {
+        setTimeout(() => {
+          this.scroller.scrollEdge(Edge.Bottom);
+        }, 0);
+      }
     })
   }
 }
