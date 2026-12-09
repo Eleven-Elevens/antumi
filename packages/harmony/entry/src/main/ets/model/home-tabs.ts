@@ -12,10 +12,11 @@ export function tabCount(tab: string, waiting: number, review: number): number {
 }
 
 // The needs-you bar floats over every tab while something waits, except where it would repeat the
-// list: on 会话 it shows once the 等你 section has scrolled away above the top.
-export function needsYouShown(tab: string, waiting: number, scrolledPastWaiting: boolean): boolean {
+// list: on 会话 it shows once the 等你 section has scrolled away above the top, or holds fewer than
+// wait because a project or a search narrows it.
+export function needsYouShown(tab: string, waiting: number, waitingHidden: boolean): boolean {
   if (waiting === 0) return false
-  return tab !== 'conversations' || scrolledPastWaiting
+  return tab !== 'conversations' || waitingHidden
 }
 
 // Back on another tab returns to 会话 first; on 会话 it leaves the app (false: not taken).

@@ -39,8 +39,10 @@ struct Index {
   // A tab is built on its first visit and kept from then on, so its scroll and state survive.
   @State visited: string[] = ['conversations'];
   @State computersOpen: boolean = false;
-  // Whether 会话's 等你 section has scrolled away above the top.
-  @State waitingAway: boolean = false;
+  // Whether 会话's 等你 section leaves out some of what waits (scrolled away, or narrowed).
+  @State waitingHidden: boolean = false;
+  // Whether 会话's search field is open, from the header's search button.
+  @State searching: boolean = false;
   private pathStack: NavPathStack = new NavPathStack();
   private session: Session | null = null;
   private unsubscribe: (() => void) | null = null;
@@ -164,12 +166,18 @@ struct Index {
     }
   }
 
-  // The tab's actions: a new conversation on 会话, a new task on 任务, for a phone that operates.
+  // The tab's actions: search and, for a phone that operates, a new conversation on 会话; a new
+  // task on 任务.
   @Builder
   Actions() {
     Row({ space: Space.sm }) {
-      if (this.tab === 'conversations' && this.operates()) {
-        IconButton({ icon: $r('sys.symbol.square_and_pencil'), label: say('new_conversation'), onTap: () => this.pathStack.pushPathByName('new', '') })
+      if (this.tab === 'conversations') {
+        IconButton({ icon: $r('sys.symbol.magnifyingglass'), label: say('search_conversations'), onTap: () => {
+          this.searching = !this.searching;
+        } })
+        if (this.operates()) {
+          IconButton({ icon: $r('sys.symbol.square_and_pencil'), label: say('new_conversation'), onTap: () => this.pathStack.pushPathByName('new', '') })
+        }
       } else if (this.tab === 'tasks' && this.operates()) {
         IconButton({ icon: $r('sys.symbol.plus'), label: say('new_task'), onTap: () => this.pathStack.pushPathByName('newTask', '') })
       }
@@ -185,8 +193,12 @@ struct Index {
         ConversationsTab({
           shown: this.shown('conversations'),
           pathStack: this.pathStack,
-          onWaitingAway: (away: boolean) => {
-            this.waitingAway = away;
+          searchOpen: this.searching,
+          onSearchClose: () => {
+            this.searching = false;
+          },
+          onWaitingHidden: (hidden: boolean) => {
+            this.waitingHidden = hidden;
           }
         })
           .visibility(this.tab === 'conversations' ? Visibility.Visible : Visibility.None)
@@ -206,7 +218,7 @@ struct Index {
       Column({ space: Space.sm }) {
         NoticeToast({ text: this.live().notice ?? '', onDismiss: () => this.live().dismissNotice() })
         // On every tab while something waits; 会话 puts it first on its own until it scrolls away.
-        if (needsYouShown(this.tab, this.waiting(), this.waitingAway)) {
+        if (needsYouShown(this.tab, this.waiting(), this.waitingHidden)) {
           NeedsYouBar({ pathStack: this.pathStack })
         }
       }

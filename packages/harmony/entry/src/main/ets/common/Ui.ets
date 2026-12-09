@@ -375,7 +375,10 @@ export struct Chip {
   @Prop trailing: string = '';
   // What a screen reader says in place of the label and value, where those are cut short.
   @Prop spoken: string = '';
+  // A clear button at its end, named so: '' for none.
+  @Prop clearLabel: string = '';
   onTap: () => void = () => {};
+  onClear: () => void = () => {};
 
   build() {
     Row({ space: 6 }) {
@@ -418,13 +421,27 @@ export struct Chip {
           .fontSize(14)
           .fontColor([this.active ? this.colors.primaryText : this.colors.textMuted])
       }
+      if (this.clearLabel.length > 0) {
+        SymbolGlyph($r('sys.symbol.xmark'))
+          .fontSize(14)
+          .fontColor([this.active ? this.colors.primaryText : this.colors.textMuted])
+          .flexShrink(0)
+          // A larger target than the mark, reaching into the chip's padding.
+          .responseRegion({ x: -8, y: -9, width: 30, height: 32 })
+          .accessibilityText(this.clearLabel)
+          .onClick(() => {
+            tap();
+            this.onClear();
+          })
+      }
     }
     .height(32)
     .constraintSize({ maxWidth: this.maxWidth > 0 ? this.maxWidth : undefined })
     .padding({ left: 11, right: 11 })
     .borderRadius(Radius.pill)
     .backgroundColor(this.active ? this.colors.primary : this.colors.raised)
-    .accessibilityGroup(true)
+    // Its clear button stays a control of its own for a screen reader.
+    .accessibilityGroup(this.clearLabel.length === 0)
     .accessibilityText(this.spoken.length > 0 ? this.spoken : this.label.length > 0 ? `${this.label} ${this.value}` : this.value)
     .onClick(() => {
       tap();

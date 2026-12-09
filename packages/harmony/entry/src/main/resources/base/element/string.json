@@ -2743,6 +2743,50 @@
     {
       "name": "group_member",
       "value": "群聊成员"
+    },
+    {
+      "name": "filter_all",
+      "value": "全部"
+    },
+    {
+      "name": "filter_by_project",
+      "value": "按项目筛选"
+    },
+    {
+      "name": "clear_project_filter",
+      "value": "清除项目筛选"
+    },
+    {
+      "name": "search_conversations",
+      "value": "搜索会话"
+    },
+    {
+      "name": "search_conversations_placeholder",
+      "value": "标题、项目或聊天内容"
+    },
+    {
+      "name": "clear_search",
+      "value": "清空搜索"
+    },
+    {
+      "name": "searching_conversations",
+      "value": "正在搜索聊天内容…"
+    },
+    {
+      "name": "search_conversations_failed",
+      "value": "聊天内容搜索失败"
+    },
+    {
+      "name": "search_offline",
+      "value": "连接电脑后可搜索聊天内容"
+    },
+    {
+      "name": "no_search_matches",
+      "value": "没有匹配的会话"
+    },
+    {
+      "name": "no_project_conversations",
+      "value": "这个项目里没有会话"
     }
   ]
 }
