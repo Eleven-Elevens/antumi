@@ -330,3 +330,19 @@ xAI，只剩 `opencode`、`openrouter`、`nvidia`、`66666`、`ss`。
 验证：重启开发 core 后 `conversations.chatCatalog({agent:'omp'})`
 为 16 个模型、全部来自 `dd`，xAI 为 0；在已有 omp 会话里发
 「只回复两个字：好了」仍返回「好了」。
+
+**omp 书生思考档位（2026-12-09）**：
+
+omp 会话的模型是 `dd/deepseek-v4.1-flash-1017`，但
+`~/.omp/agent/models.yml` 里它和 `glm-5.3` 都是 `reasoning: false`，
+所以界面只有「关闭/自动」，没有低到最高档。
+
+- 直接请求书生 pool 验证：两个模型带 `reasoning_effort: "high"`
+  均返回 200。
+- 在 `models.yml` 里给 `deepseek-v4.1-flash-1017`、`glm-5.3` 加上
+  `reasoning: true` 和 `thinking.mode: effort`，档位为
+  `low/medium/high/xhigh/max`；备份为
+  `models.yml.bak-efforts-20261209`。
+- 验证：`conversations.chatCatalog({agent:'omp'})` 中两个模型都返回
+  完整档位；把 omp 会话切到 `effort: high` 后发消息返回「好了」。
+- 已在运行的 omp 会话要停止后重新打开，才会读到新的模型档位。
