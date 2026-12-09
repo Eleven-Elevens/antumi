@@ -4,7 +4,7 @@ import { FaceChoice, agentAvatar, agentAvatarXml, faceHash, sizedSvg } from '../
 import { PaletteColors } from '../model/palettes';
 import { PALETTE_KEY, currentColors } from './Theme';
 import { MOTION_KEY } from './Motion';
-import { AgentTile, agentMark, colouredMark, hasAgentMark } from './Ui';
+import { AgentTile, agentMark, markTint, hasAgentMark } from './Ui';
 import { AgentProfile } from '../model/agents';
 
 // A saved agent's face, as the desktop and the Android app draw it (model/agent-mascots.ts), in a
@@ -131,7 +131,7 @@ export struct RingedAvatar {
               .width(this.side * 0.4)
               .height(this.side * 0.4)
               .objectFit(ImageFit.Contain)
-              .fillColor(colouredMark(this.agent) ? undefined : this.colors.text)
+              .fillColor(markTint(this.agent, this.colors.text))
               .draggable(false)
           } else {
             Text(this.agent.slice(0, 1).toUpperCase())

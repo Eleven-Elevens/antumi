@@ -7,7 +7,7 @@ import { modeDescription, modeName } from '../model/chat-text';
 import { say } from '../model/words';
 import { PALETTE_KEY, Radius, Space, Type, currentColors } from './Theme';
 import { PaletteColors } from '../model/palettes';
-import { agentMark, colouredMark, hasAgentMark } from './Ui';
+import { agentMark, markTint, hasAgentMark } from './Ui';
 import { ChoiceList, SheetChoice, sheetOptions } from './Sheet';
 import { ListGroup, ListRow } from './ListGroup';
 import { LOCKED_KEY } from '../platform/AppLock';
@@ -211,7 +211,7 @@ export struct AgentChips {
                 .width(16)
                 .height(16)
                 .objectFit(ImageFit.Contain)
-                .fillColor(colouredMark(agent) ? undefined : (agent === this.picked ? this.colors.accent : this.colors.text))
+                .fillColor(markTint(agent, agent === this.picked ? this.colors.accent : this.colors.text))
                 .draggable(false)
             }
             Text(agentName(agent))

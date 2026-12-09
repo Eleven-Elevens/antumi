@@ -26,6 +26,7 @@ export class TypeSize {
 // the desktop's monogram. WorkBuddy's is its own logo (assets.workbuddy.cn), in its own colours, as the desktop's.
 const MARKED: string[] = ['claude', 'codex', 'cursor', 'opencode', 'pi', 'dsh', 'antigravity', 'zcode', 'kimi', 'gemini', 'codebuddy', 'codearts', 'trae', 'omp', 'hermes', 'workbuddy', 'mcode', 'qoder', 'qodercn', 'kiro'];
 // Marks drawn in their own colours rather than the text's.
+const CLAUDE_ORANGE = '#D97757';
 const COLOURED: string[] = ['dsh', 'antigravity', 'gemini', 'codebuddy', 'codearts', 'workbuddy'];
 
 export function agentMark(agent: string): Resource {
@@ -55,8 +56,16 @@ export function hasAgentMark(agent: string): boolean {
   return MARKED.indexOf(agent) >= 0;
 }
 
-export function colouredMark(agent: string): boolean {
+function colouredMark(agent: string): boolean {
   return COLOURED.indexOf(agent) >= 0;
+}
+
+// What a mark is tinted: none for one in its own colours, Claude's orange for Claude's (as Android's
+// agent-mark.tsx), else the colour of the text around it. ArkUI drops an SVG's own fill on a
+// one-colour mark, so the orange is a tint here rather than in the file.
+export function markTint(agent: string, text: ResourceColor): ResourceColor | undefined {
+  if (colouredMark(agent)) return undefined;
+  return agent === 'claude' ? CLAUDE_ORANGE : text;
 }
 
 // An agent's mark on a soft disc, with a corner dot for what it is doing: waiting, running, failed
@@ -111,7 +120,7 @@ export struct AgentAvatar {
             .width(this.side * 0.5)
             .height(this.side * 0.5)
             .objectFit(ImageFit.Contain)
-            .fillColor(colouredMark(this.agent) ? undefined : this.colors.text)
+            .fillColor(markTint(this.agent, this.colors.text))
             .draggable(false)
         } else {
           Text(this.agent.slice(0, 1).toUpperCase())
@@ -154,7 +163,7 @@ export struct AgentTile {
           .width(9)
           .height(9)
           .objectFit(ImageFit.Contain)
-          .fillColor(colouredMark(this.agent) ? undefined : this.colors.textMuted)
+          .fillColor(markTint(this.agent, this.colors.textMuted))
           .draggable(false)
       } else {
         Text(this.agent.slice(0, 1).toUpperCase())
@@ -402,7 +411,7 @@ export struct Chip {
           .width(14)
           .height(14)
           .objectFit(ImageFit.Contain)
-          .fillColor(colouredMark(this.mark) ? undefined : (this.active ? this.colors.primaryText : this.colors.textMuted))
+          .fillColor(markTint(this.mark, this.active ? this.colors.primaryText : this.colors.textMuted))
           .draggable(false)
           .flexShrink(0)
       }

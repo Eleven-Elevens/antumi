@@ -9,7 +9,7 @@ import { PALETTE_KEY, Radius, Space, Type, currentColors } from '../common/Theme
 import { PaletteColors } from '../model/palettes';
 import { ListGroup, RowDivider } from '../common/ListGroup';
 import { LinkBanner, TabTitle, TabRefresh } from '../common/TabPage';
-import { EmptyState, SectionLabel, agentMark, colouredMark, hasAgentMark } from '../common/Ui';
+import { EmptyState, SectionLabel, agentMark, markTint, hasAgentMark } from '../common/Ui';
 import { RingedAvatar } from '../common/AgentFace';
 import { RoutineRow } from '../common/RoutineRow';
 import { tap } from '../platform/Haptics';
@@ -215,7 +215,7 @@ export struct AgentsTab {
                   .width(24)
                   .height(24)
                   .objectFit(ImageFit.Contain)
-                  .fillColor(colouredMark(agent) ? undefined : this.colors.text)
+                  .fillColor(markTint(agent, this.colors.text))
                   .draggable(false)
               } else {
                 Text(agent.slice(0, 1).toUpperCase())
