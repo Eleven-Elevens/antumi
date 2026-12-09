@@ -12,6 +12,7 @@ import { BackdropView } from '../common/BackdropView';
 import { askToUnlock, LOCKED_KEY } from '../platform/AppLock';
 import { IconButton, NoticeToast } from '../common/Ui';
 import { TabBar } from '../common/TabBar';
+import { KEYBOARD_KEY } from '../platform/Keyboard';
 import { NeedsYouBar } from '../common/NeedsYou';
 import { ComputerList, linkColor, openComputer } from '../common/ComputerList';
 import { SheetBody, sheetOptions } from '../common/Sheet';
@@ -34,6 +35,7 @@ import { MeTab } from '../tabs/MeTab';
 struct Index {
   @StorageProp(PALETTE_KEY) colors: PaletteColors = currentColors();
   @StorageProp(LOCKED_KEY) locked: boolean = false;
+  @StorageProp(KEYBOARD_KEY) keyboard: number = 0;
   @State version: number = 0;
   @State tab: string = 'conversations';
   // A tab is built on its first visit and kept from then on, so its scroll and state survive.
@@ -220,7 +222,7 @@ struct Index {
       Column({ space: Space.sm }) {
         NoticeToast({ text: this.live().notice ?? '', onDismiss: () => this.live().dismissNotice() })
         // On every tab while something waits; 会话 puts it first on its own until it scrolls away.
-        if (needsYouShown(this.tab, this.waiting(), this.waitingHidden)) {
+        if (needsYouShown(this.tab, this.waiting(), this.waitingHidden) && this.keyboard <= 0) {
           NeedsYouBar({ pathStack: this.pathStack })
         }
       }
@@ -236,7 +238,10 @@ struct Index {
   Home() {
     Column() {
       this.Tabs()
-      TabBar({ tab: this.tab, waiting: this.waiting(), review: this.review(), onPick: (tab: string) => this.pick(tab) })
+      // Under the keyboard, as on Android: risen above it, the bar sat over search's results.
+      if (this.keyboard <= 0) {
+        TabBar({ tab: this.tab, waiting: this.waiting(), review: this.review(), onPick: (tab: string) => this.pick(tab) })
+      }
     }
     .width('100%')
     // Laid out under the gesture bar too, so that the tab bar's colour reaches the screen's edge;
