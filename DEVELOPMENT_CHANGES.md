@@ -253,3 +253,15 @@ omp / Hermes Agent / Qoder CN（国内版）/ 豆包工作 / 小浣熊 / DeepAI 
 
 验证：`omp -p "只回复两个字：好了"`（不带 `--model`）返回「好了」；
 Antumi 里 omp 会话（不指定模型）同样返回「好了」。
+
+**保存草稿修正（2026-12-09）**：
+
+- **Pi**：`defaultProviders.pi` 设为 `custom-559cae`（书生），
+  `providerDraftChoices['pi|custom-559cae']` 设为
+  `antumi-custom-559cae/kimi-k3.1-pro`。原先草稿里的
+  `quat/deepseek-v4.1-flash-1017` 用的是 Pi 自己的占位 key。
+- **小浣熊**：`draftChoices.raccoon.mode` 从旧的 `bypass` 改为 `ask`
+  （descriptor 现在只有「无审批」）。
+- **DeepAI**：草稿模型改为 `deepai/glm-5.3-flash`。实测
+  `deepai/deepseek-v4.1-flash` 无回复的原因是客户端返回
+  `401: DeepAI is not available with a VPN`，属于网络环境问题，不是模型配置。
