@@ -9,7 +9,7 @@ import { findOnPath, parseVersion } from '../../environment-check'
 import { Rejection } from '../../rejection'
 import { checkCliVersion } from '../cli-version-check'
 import type { AgentDetection } from '../agent-adapter'
-import { PI_ENV } from './pi-command'
+import { PI_ENV, PI_UNSET_ENV } from './pi-command'
 import { PiRpc } from './pi-rpc'
 
 const execute = promisify(execFile)
@@ -53,7 +53,7 @@ export async function requirePi(options: { env?: NodeJS.ProcessEnv; minVersion?:
 // Its models as a session lists them, from a process that keeps no session file.
 export async function piCatalog(cwd: string): Promise<ChatCatalog | null> {
   const command = await requirePi()
-  return probeChatCatalog(new PiRpc('catalog', { cwd, extraDirs: [], resume: null }, true), { command, args: ['--mode', 'rpc', '--no-session'], env: PI_ENV }, cwd, undefined, 'pi')
+  return probeChatCatalog(new PiRpc('catalog', { cwd, extraDirs: [], resume: null }, true), { command, args: ['--mode', 'rpc', '--no-session'], env: PI_ENV, unsetEnv: PI_UNSET_ENV }, cwd, undefined, 'pi')
 }
 
 export function piInstallation(platform: NodeJS.Platform): AgentCliInstallation | null {

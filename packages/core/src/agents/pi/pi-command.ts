@@ -12,6 +12,10 @@ import { isPiMode, type PiMode } from './pi-modes'
 // Not a moment spent asking pi.dev for a newer release.
 export const PI_ENV = { PI_SKIP_VERSION_CHECK: '1' }
 
+// Pi lists a built-in provider whose key is in the environment. Antumi runs it with the user's
+// configured providers, so a machine-wide xAI key stays out of its process.
+export const PI_UNSET_ENV = ['XAI_API_KEY', 'GROK_MODELS_BASE_URL'] as const
+
 // The mode a start runs in: a fenced stage's own whatever was remembered, and bypass only where
 // allowed. Asked by the command and the driver alike, which must agree.
 export function piStartMode(launch: { preferred?: AgentLaunch['preferred']; planOnly?: unknown; readOnly?: unknown; allowBypass?: boolean | undefined; lockdown?: unknown }): PiMode {
@@ -103,6 +107,7 @@ export function piCommand(launch: AgentLaunch): AgentCommand {
       [PI_CONFIG_ENV]: JSON.stringify(piExtensionConfig(launch)),
       // The key in the environment only, which the extension takes it out of.
       ...(launch.provider ? { [PROVIDER_KEY_ENV]: launch.provider.apiKey, [PROVIDER_MARK_ENV]: launch.provider.providerId } : {})
-    }
+    },
+    unsetEnv: PI_UNSET_ENV
   }
 }

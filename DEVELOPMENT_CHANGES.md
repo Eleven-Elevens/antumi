@@ -364,3 +364,19 @@ ACP 只在当前模型上返回 `thought_level`，目录探测不会逐个切换
 
 验证：`conversations.chatCatalog({agent:'kimi'})` 现在 4/4 有档位；
 把 Kimi 会话切到 `glm-5.3` + `effort: high` 后发消息返回「好了」。
+
+**Pi 屏蔽 xAI 环境变量（2026-12-09）**：
+
+Pi 仍列出 4 个 `xai/grok-*` 模型。原因是长期运行的 core 还持有旧环境，
+Pi 的内置 xAI provider 见到 `XAI_API_KEY` 就把模型列出来：
+`pi --list-models xai` 带旧环境有 4 个，干净环境为 0 个。
+
+- `packages/core/src/agents/pi/pi-command.ts`：新增
+  `PI_UNSET_ENV = ['XAI_API_KEY', 'GROK_MODELS_BASE_URL']`，
+  `piCommand` 返回的启动命令带上 `unsetEnv`。
+- `packages/core/src/agents/pi/pi-cli.ts`：目录探测的 RPC 命令同样
+  传 `unsetEnv`。
+- 验证：重启开发 core 后 Pi 目录为 8 个自有模型（quat/magpie）、
+  xAI 为 0；走 Antumi 书生服务商仍是 4/4 有档位，发消息返回「好了」。
+- Pi 自己的 `models.json` 里 quat/magpie 模型仍标着 `reasoning: false`，
+  选这两个自有服务商时没有思考档位；默认的书生服务商不受影响。
