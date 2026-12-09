@@ -455,7 +455,8 @@ struct TaskPage {
     .width('100%')
     .padding({ left: Space.inset, right: Space.inset, top: Space.sm, bottom: this.keyboard > 0 ? Space.sm : Space.sm + Space.xs })
     .border({ width: { top: 0.5 }, color: { top: this.colors.border } })
-    .backgroundColor(this.colors.surface)
+    // The page's own colour, as the gesture bar's strip under it: a lighter bar would end in a seam.
+    .backgroundColor(this.colors.bg)
   }
 
   build() {
