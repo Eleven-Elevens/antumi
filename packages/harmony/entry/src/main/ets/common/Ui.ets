@@ -269,6 +269,8 @@ export struct ActionButton {
   @Prop kind: string = 'secondary';
   @Prop disabled: boolean = false;
   @Prop busy: boolean = false;
+  // Its label's width at 36 vp, as a banner's button, rather than the full width.
+  @Prop compact: boolean = false;
   onTap: () => void = () => {};
 
   private ink(): string {
@@ -301,8 +303,9 @@ export struct ActionButton {
           .textOverflow({ overflow: TextOverflow.Ellipsis })
       }
     }
-    .width('100%')
-    .constraintSize({ minHeight: 44 })
+    .width(this.compact ? undefined : '100%')
+    .height(this.compact ? 36 : undefined)
+    .constraintSize({ minHeight: this.compact ? 36 : 44 })
     .padding({ left: Space.lg, right: Space.lg })
     .borderRadius(Radius.control)
     .backgroundColor(this.ground())
