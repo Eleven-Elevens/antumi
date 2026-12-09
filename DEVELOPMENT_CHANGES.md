@@ -165,6 +165,25 @@ omp / Hermes Agent / Qoder CN（国内版）/ 豆包工作 / 小浣熊 / DeepAI 
 
 真实对话复测：raccoon「好了。」、doubao「好了」、deepai「好了」。
 
+### 审批流程逐项验证（2026-12-09）
+
+| Agent | 审批 | 说明 |
+|-------|------|------|
+| **豆包工作** | ✅ | `ask` 模式弹审批；允许后执行，拒绝后不重试，代理如实说明被拒绝 |
+| **DeepAI Code** | ✅ | 桥接把客户端的 `approval_request` 翻成 ACP `session/request_permission`；Antumi 回答后发 `runtime-request.respond`（accept / acceptForSession / decline / cancel） |
+| **小浣熊** | ❌ 不支持 | `box-agent` 的 `session/new` 不返回 `modes` / `configOptions`，没有交互审批协议；工具会直接执行。descriptor 已改为只有「无审批」模式，避免误导 |
+
+**DeepAI 桥接新增审批翻译**（`packages/core/bridges/deepai-acp-bridge.mjs`）：
+
+- 轮询 `orchestration.getThreadProjection` 的 `runtimeRequests`，把 `status: 'pending'`、`kind: 'command'` 的请求转成 ACP `session/request_permission`
+- 记录 ACP 请求 id → runtime request；收到 Antumi 的回答后发
+  `orchestration.dispatchCommand { type: 'runtime-request.respond', threadId, providerSessionId, requestId, decision }`
+- 审批标题从 `turnItems` 里工具调用的 `command` 提取，不再显示原始 JSON
+
+**小浣熊的限制**：box-agent 的配置只有 `officev3.permissions.filesystem` 范围控制，
+没有交互审批；不配就是 `allow_full_access`。实测加 `officev3` 块也不会让它在命令前询问。
+因此 Raccoon 的权限模式改为只保留「无审批」，并在描述里写明工具会直接执行。
+
 ### 后续工作
 
 1. **桥接脚本**：三个 .mjs 已进仓库（`packages/core/bridges/`）；后续可选择把它们

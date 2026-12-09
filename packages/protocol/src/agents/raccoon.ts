@@ -7,18 +7,16 @@ export const raccoon: AgentDescriptor = {
   cli: 'box-agent',
   setup: 'account',
   modes: {
-    ask: { label: '询问', description: '按小浣熊的默认规则请求批准' },
-    acceptEdits: { label: '自动接受编辑', description: '自动接受文件编辑，其他操作仍询问' },
-    plan: { label: '规划', description: '只读探索并提交计划，你批准后才执行' },
-    bypass: { label: '全部放行', description: '运行工具时跳过审批' }
+    ask: { label: '无审批', description: '小浣熊的 box-agent 不支持交互审批，工具会直接执行；只在信任的项目里使用' }
   },
-  startModes: ['ask', 'acceptEdits', 'plan'],
+  startModes: ['ask'],
   defaultStartMode: 'ask',
-  discussionMode: 'plan',
-  readOnlyMode: 'plan',
+  discussionMode: 'ask',
+  readOnlyMode: 'ask',
   capabilities: {
+    readOnly: false,
     unattended: false,
-    bypass: true,
+    bypass: false,
     autoMode: false,
     pathMentions: false,
     optionsWhileBusy: false,
@@ -28,7 +26,7 @@ export const raccoon: AgentDescriptor = {
     accounts: false
   },
   environment: {
-    role: '通过 box-agent-acp.exe 运行商汤小浣熊的 ACP 服务，模型由小浣熊官方提供。',
+    role: '通过 box-agent-acp.exe 运行商汤小浣熊的 ACP 服务，模型由小浣熊官方提供。box-agent 没有交互审批，工具会直接执行。',
     install,
     verifyNativeModels: true,
     signIn: '在商汤小浣熊桌面应用中登录'
@@ -38,13 +36,10 @@ export const raccoon: AgentDescriptor = {
     en: {
       label: 'Raccoon',
       modes: {
-        ask: { label: 'Ask', description: 'Use Raccoon\'s default tool approval rules' },
-        acceptEdits: { label: 'Auto-accept edits', description: 'Accept file edits automatically, ask for other operations' },
-        plan: { label: 'Plan', description: 'Explore read-only and submit a plan; execute after approval' },
-        bypass: { label: 'Full access', description: 'Run tools without asking for approval' }
+        ask: { label: 'No approval', description: 'Raccoon\'s box-agent has no interactive approvals; tools run directly. Use only in trusted projects' }
       },
       environment: {
-        role: 'Runs SenseTime Raccoon\'s ACP service through box-agent-acp.exe; models provided by Raccoon.',
+        role: 'Runs SenseTime Raccoon\'s ACP service through box-agent-acp.exe; models provided by Raccoon. box-agent has no interactive approvals, so tools run directly.',
         install,
         verifyNativeModels: true,
         signIn: 'Sign in through the SenseTime Raccoon desktop app'

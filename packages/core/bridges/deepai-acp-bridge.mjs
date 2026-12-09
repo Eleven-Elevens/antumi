@@ -205,6 +205,10 @@ class Orchestration {
 
 const oc = new Orchestration();
 
+// ACP 审批请求 id → DeepAI 的 runtime request；Antumi 回答后翻成 runtime-request.respond。
+const pendingApprovals = new Map();
+let acpSeq = 1000;
+
 /* ───────────────── 工程：cwd → projectId ───────────────── */
 const projectCache = new Map();
 async function projectFor(cwd) {
@@ -430,6 +434,41 @@ async function runTurn(s, text, promptId) {
       // 非前缀场景（极少）：整段重发
       shown = full;
     }
+    // 客户端在等审批：把 runtime request 翻成 ACP 的 session/request_permission，
+    // Antumi 的回答在 handle() 里收到后再发 runtime-request.respond。
+    for (const req of proj.runtimeRequests || []) {
+      if (req.status !== 'pending' || req.kind !== 'command') continue;
+      if ([...pendingApprovals.values()].some((p) => p.requestId === req.id)) continue;
+      const providerSessionId = req.responseCapability?.providerSessionId;
+      if (!providerSessionId) continue;
+      const item = (proj.turnItems || []).find((t) => t.type === 'approval_request' && t.requestId === req.id);
+      const tool = [...(proj.turnItems || [])].reverse().find((t) => t.type === 'tool_call' && t.status === 'running');
+      const parseCommand = (value) => {
+        if (!value) return null;
+        try { const parsed = JSON.parse(value); if (parsed && typeof parsed.command === 'string') return parsed; } catch { /* 不是 JSON */ }
+        return null;
+      };
+      const parsed = parseCommand(item?.prompt) || parseCommand(tool?.input);
+      const title = parsed?.command || item?.prompt || tool?.title || '需要批准';
+      const rawInput = parsed ?? (tool?.input ? { command: tool.input } : undefined);
+      const kind = req.kind === 'file-change' ? 'edit' : req.kind === 'file-read' ? 'read' : req.kind === 'command' ? 'execute' : 'other';
+      const acpId = ++acpSeq;
+      pendingApprovals.set(acpId, { requestId: req.id, providerSessionId, sessionId: s.id, threadId: s.threadId });
+      send({
+        jsonrpc: '2.0', id: acpId, method: 'session/request_permission',
+        params: {
+          sessionId: s.id,
+          toolCall: { toolCallId: req.nativeRequestRef?.nativeId || req.id, title, kind, ...(rawInput ? { rawInput } : {}) },
+          options: [
+            { optionId: 'allow', name: '允许', kind: 'allow_once' },
+            { optionId: 'allow-session', name: '本会话允许', kind: 'allow_always' },
+            { optionId: 'deny', name: '拒绝', kind: 'reject_once' }
+          ]
+        }
+      });
+      log('审批请求 ' + req.kind + ' ' + String(req.id).slice(-16));
+    }
+
     // 取序号最大的那一轮（可能还有更早遗留的 queued run）
     const runs = proj.runs || [];
     const run = runs.reduce((a, b) => ((b.ordinal ?? 0) >= (a.ordinal ?? 0) ? b : a), {});
@@ -443,6 +482,23 @@ async function runTurn(s, text, promptId) {
 /* ───────────────── 主循环 ───────────────── */
 async function handle(frame) {
   const { id, method, params } = frame;
+  // Antumi 对 session/request_permission 的回答：翻成 DeepAI 的 runtime-request.respond。
+  if (id !== undefined && method === undefined && pendingApprovals.has(id)) {
+    const p = pendingApprovals.get(id);
+    pendingApprovals.delete(id);
+    const outcome = frame.result?.outcome;
+    const optionId = outcome?.outcome === 'selected' ? outcome.optionId : null;
+    const decision = optionId === 'allow-session' ? 'acceptForSession' : optionId === 'allow' ? 'accept' : optionId === 'deny' ? 'decline' : 'cancel';
+    try {
+      await oc.ok('orchestration.dispatchCommand', {
+        type: 'runtime-request.respond', commandId: randomUUID(),
+        threadId: p.threadId,
+        providerSessionId: p.providerSessionId, requestId: p.requestId, decision
+      });
+      log('审批 ' + decision + ' ' + String(p.requestId).slice(-16));
+    } catch (e) { log('审批响应失败: ' + (e.message || e)); }
+    return;
+  }
   if (method !== 'initialize') log('← ' + method + (params?.sessionId ? ' sid=' + String(params.sessionId).slice(0, 8) : ''));
   if (method === 'initialize') {
     return reply(id, {

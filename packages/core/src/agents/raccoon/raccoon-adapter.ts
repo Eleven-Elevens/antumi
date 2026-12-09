@@ -11,7 +11,7 @@ const dialect: AcpDialect = {
   name: '小浣熊',
   idPrefix: 'raccoon',
   permissionConfigId: 'permissionMode',
-  modes: { ask: 'default', acceptEdits: 'acceptEdits', plan: 'plan', bypass: 'bypassPermissions' },
+  modes: { ask: 'default' },
   preferResume: true,
   formQuestions: true,
   models: { method: 'antumi/list_models', parse: parseAntumiModels },
