@@ -184,6 +184,16 @@ omp / Hermes Agent / Qoder CN（国内版）/ 豆包工作 / 小浣熊 / DeepAI 
 没有交互审批；不配就是 `allow_full_access`。实测加 `officev3` 块也不会让它在命令前询问。
 因此 Raccoon 的权限模式改为只保留「无审批」，并在描述里写明工具会直接执行。
 
+**全部放行验证（2026-12-09）**：`permissionMode: 'bypass'` + `allowBypass: true`，
+各发一条需要执行命令的消息：
+
+| Agent | 审批数 | 结果 |
+|-------|--------|------|
+| 豆包工作 | 0 | 直接执行 `echo bypass-test`，输出正确 |
+| DeepAI Code | 0 | 直接执行，输出正确 |
+
+小浣熊没有 `bypass` 模式，其唯一的「无审批」模式本身就是全放行。
+
 ### 后续工作
 
 1. **桥接脚本**：三个 .mjs 已进仓库（`packages/core/bridges/`）；后续可选择把它们
