@@ -222,14 +222,21 @@ export class EnvironmentService {
     const adapter = isAgentKind(tool) ? adapterOf(tool) : undefined
     const detect = adapter?.detect
     if (detect) {
-      const detected = await detect(pathEnv, platform)
-      const login = detected.status === 'ok' && adapter?.nativeAccountLogin ? { nativeAccountLogin: true as const } : {}
-      if (detected.status === 'ok' && detected.signedIn !== true) {
-        const auth = authentication?.[tool]
-        const identity = auth ? await auth().catch(() => ({ signedIn: null })) : { signedIn: signedIn[tool] ? await signedIn[tool]().catch(() => null) : null }
-        if (identity.signedIn === true || (detected.signedIn === null && identity.signedIn !== null)) return { tool, ...detected, ...login, ...identity }
+      try {
+        const detected = await detect(pathEnv, platform)
+        const login = detected.status === 'ok' && adapter?.nativeAccountLogin ? { nativeAccountLogin: true as const } : {}
+        if (detected.status === 'ok' && detected.signedIn !== true) {
+          const auth = authentication?.[tool]
+          const identity = auth ? await auth().catch(() => ({ signedIn: null })) : { signedIn: signedIn[tool] ? await signedIn[tool]().catch(() => null) : null }
+          if (identity.signedIn === true || (detected.signedIn === null && identity.signedIn !== null)) return { tool, ...detected, ...login, ...identity }
+        }
+        return { tool, ...detected, ...login }
+      } catch {
+        // One agent whose CLI is a shim only a shell could run is that agent's problem: report it
+        // unknown instead of failing every agent's environment check.
+        const path = await findOnPath(tool, pathEnv, platform).catch(() => null)
+        return { tool, status: 'unknown', version: null, path, signedIn: null, problem: 'probe-failed' as const }
       }
-      return { tool, ...detected, ...login }
     }
     const path = await findOnPath(tool, pathEnv, platform)
     if (!path) return { tool, status: 'missing', version: null, path: null, signedIn: null }

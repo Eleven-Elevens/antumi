@@ -6,6 +6,8 @@ import { EnvironmentService, findOnPath, parseVersion } from './environment-chec
 import { codebuddy } from './agents/codebuddy/codebuddy-adapter'
 import { codebuddyAuthDir } from './agents/codebuddy/codebuddy-account'
 import { zcode } from './agents/zcode/zcode-adapter'
+import { raccoon } from './agents/raccoon/raccoon-adapter'
+import { deepai } from './agents/deepai/deepai-adapter'
 import { AgentAccountStore } from './agent-accounts'
 import type { CredentialRecord } from './credential-store'
 import { writeTestNodeCommand } from './test-node-command'
@@ -37,10 +39,14 @@ describe('environment check', () => {
     vi.stubEnv('KIRO_CLI_BIN', '')
     // ZCode's adapter also scans /Applications, outside the supplied applicationDirs.
     vi.spyOn(zcode, 'detect').mockResolvedValue({ status: 'missing', version: null, path: null, signedIn: null })
+    // The three agents this fork adds know machine paths of their own (a relay, a bridge in the
+    // repo, a D: install): on a machine that has them they would be found in every check here.
+    vi.spyOn(raccoon, 'detect').mockResolvedValue({ status: 'missing', version: null, path: null, signedIn: null })
+    vi.spyOn(deepai, 'detect').mockResolvedValue({ status: 'missing', version: null, path: null, signedIn: null })
   })
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); rmSync(root, { recursive: true, force: true }) })
   // These agents offer installation even when no companion app is present.
-  const others = (installations: readonly { agent: string }[] = []) => installations.filter((each) => each.agent !== 'antigravity' && each.agent !== 'kimi' && each.agent !== 'gemini' && each.agent !== 'codebuddy' && each.agent !== 'codearts' && each.agent !== 'trae' && each.agent !== 'omp' && each.agent !== 'workbuddy' && each.agent !== 'mcode' && each.agent !== 'qoder' && each.agent !== 'qodercn' && each.agent !== 'kiro')
+  const others = (installations: readonly { agent: string }[] = []) => installations.filter((each) => each.agent !== 'antigravity' && each.agent !== 'kimi' && each.agent !== 'gemini' && each.agent !== 'codebuddy' && each.agent !== 'codearts' && each.agent !== 'trae' && each.agent !== 'omp' && each.agent !== 'workbuddy' && each.agent !== 'mcode' && each.agent !== 'qoder' && each.agent !== 'qodercn' && each.agent !== 'kiro' && each.agent !== 'raccoon' && each.agent !== 'deepai' && each.agent !== 'doubao')
 
   it('reads the first dotted triple as the version', () => {
     expect(parseVersion('git version 2.39.3 (Apple Git-145)')).toBe('2.39.3')
