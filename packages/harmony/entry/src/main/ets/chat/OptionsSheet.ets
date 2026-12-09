@@ -344,6 +344,9 @@ export struct OptionsSheet {
       .padding({ left: Space.inset, right: Space.inset, top: Space.xs, bottom: Space.xxl })
     }
     .width('100%')
+    // The sheet's height, not the content's: sized to its content it never scrolled, and the models
+    // and efforts below the fold could not be reached.
+    .height('100%')
     .align(Alignment.Top)
     .scrollBar(BarState.Off)
     .backgroundColor(this.colors.bg)
