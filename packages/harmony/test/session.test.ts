@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import type { AgentProfile, AgentUsage, AgentWork, ChatItem, Conversation, Environment, ModelProvider, RoutineSummary, RpcParams, ScheduledRun, Task, TodoGroup } from '@antumi/protocol'
+import type { AgentCall, AgentProfile, AgentUsage, AgentWork, ChatItem, Conversation, Environment, ModelProvider, RoutineSummary, RpcParams, ScheduledRun, Task, TaskCall, TodoGroup } from '@antumi/protocol'
 import type { RpcHandlers } from '../../core/src/rpc-server'
 import { Rejection } from '../../core/src/rejection'
 import { Session, readCache, type SessionStore } from '../entry/src/main/ets/session/session'
@@ -15,6 +15,7 @@ import { homeOf, listedAgents } from '../entry/src/main/ets/model/agents'
 import { workSections } from '../entry/src/main/ets/model/agent-work'
 import { runUnderWay } from '../entry/src/main/ets/model/routines'
 import { backgroundLabel, backgroundWork, bareCommand, limitAt } from '../entry/src/main/ets/model/background'
+import { openCallerQuestions, taskCallsToReview, waitersOf } from '../entry/src/main/ets/model/handed-out'
 import { textWithoutUploadedFiles, uploadedFiles } from '../entry/src/main/ets/model/uploaded-files'
 import { createHash } from 'node:crypto'
 import { until } from '../../core/src/fake-connection'
@@ -1244,6 +1245,127 @@ describe('the HarmonyOS app\'s session against the real gateway', () => {
     expect(phone.conversationActionsSupported()).toBe(false)
     expect(await phone.searchConversations('login')).toEqual([])
     expect(asked).toEqual(['login'])
+  })
+
+  it('follows what a conversation handed out, answers a member\'s question and sends a task back at review, only as the user', async () => {
+    await computer.close()
+    const MEMBER_CHAT = '8c3d1e74-5a2f-4f8c-9d9a-4e0f6a7b8c9d'
+    const CALL = '9d4e2f85-6b3a-4a9d-8eab-5f1a7b8c9d0e'
+    const TASK_CALL = 'ae5f3096-7c4b-4bae-9fbc-6a2b8c9d0e1f'
+    const QUESTION = 'bf604107-8d5c-4cbf-8acd-7b3c9d0e1f2a'
+    const profile: AgentProfile = {
+      id: '11111111-1111-4111-8111-111111111111', name: '审查员', description: '', instructions: '', agent: 'codex', model: null, effort: null, modelProvider: null,
+      capability: 'readOnly', delegationMode: null, skills: null, mcpServers: null, callableProfiles: [], callableSquads: [], audience: 'user',
+      archivedAt: null, createdAt: 1, updatedAt: 2, homeConversationId: null
+    }
+    const call = (change: Partial<AgentCall> = {}): AgentCall => ({
+      id: CALL, parentId: ID, conversationId: MEMBER_CHAT, profile, instruction: '审查登录', ref: null, permissionMode: 'readOnly', readOnly: true,
+      workspace: 'shared', worktree: null, scope: null, state: 'awaiting', result: null, error: null, delivered: false, attempt: 0, endedAt: null, resumedFrom: null,
+      questions: [{ id: QUESTION, text: '用哪个库？', options: ['zod', 'yup'], askedAt: 3, attempt: 0, answer: null, answeredAt: null, answeredBy: null, delivered: true }],
+      createdAt: 1, updatedAt: 3, ...change
+    })
+    const taskCall = (change: Partial<TaskCall> = {}): TaskCall => ({
+      id: TASK_CALL, parentId: ID, taskId: 'task-2', ref: 'r', title: 'Write docs', brief: '写文档', profileId: null, name: '开发', agent: 'claude', model: null,
+      effort: null, modelProvider: null, plan: false, planning: false, planRetried: false, permissionMode: 'acceptEdits', allowBypass: false, conversationId: NEW_ID,
+      state: 'review', attempt: 0, step: null, steps: 1, handledTurn: null, checkFailures: 0, result: '写好了\n细节', error: null, outcomes: [], version: 1,
+      deliveredVersion: 1, createdAt: 1, updatedAt: 4, ...change
+    })
+    let releaseList: () => void = () => {}
+    const replies: Array<RpcParams<'agentCalls.reply'>> = []
+    const messages: Array<RpcParams<'taskCalls.message'>> = []
+    const lists: string[] = []
+    computer = await startComputer({
+      'conversations.list': () => [held], 'tasks.list': () => tasks, 'usage.list': () => [], 'agentProfiles.list': () => [profile],
+      'conversations.get': ({ id }) => conversation({ id, parentConversationId: ID, chat: { turn: 'awaiting', request: { requestId: 'req-m', kind: 'approval', tool: 'Bash', title: 'ls', decisions: ['allow', 'deny'], open: 1 } } }),
+      // Held until released, so a change told meanwhile can overtake it.
+      'agentCalls.list': ({ id, read }) => {
+        lists.push(`calls ${id} ${read ?? ''}`)
+        return new Promise((resolve) => (releaseList = () => resolve([call({ state: 'queued', questions: [] })])))
+      },
+      'taskCalls.list': ({ id, read }) => {
+        lists.push(`tasks ${id} ${read ?? ''}`)
+        return [taskCall()]
+      },
+      'agentCalls.reply': (params) => {
+        replies.push(params)
+        return call({ state: 'running' })
+      },
+      'taskCalls.message': (params) => {
+        messages.push(params)
+        return taskCall({ state: 'running' })
+      }
+    }, null, ['agent-mobile', 'mobile-agent-calls'])
+    const phone = session()
+    await paired(phone)
+    await until(() => (phone.tasks.size === 2 ? true : undefined))
+    expect(phone.delegationsSupported()).toBe(true)
+    phone.followHandedOut(ID)
+    await until(() => (lists.length === 2 ? true : undefined))
+    // Not read yet: what changes meanwhile is held, and wins over the list once it comes.
+    computer.server.broadcast('agentCalls.changed', { call: call() })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(phone.agentCallsRead(ID)).toBe(false)
+    releaseList()
+    await until(() => (phone.agentCallsRead(ID) ? true : undefined))
+    expect(phone.agentCallsOf(ID).map((each) => each.state)).toEqual(['awaiting'])
+    // Asked without `read`: looking from a phone takes no result meant for the caller.
+    expect(lists).toEqual([`calls ${ID} `, `tasks ${ID} `])
+    const questions = openCallerQuestions(phone.agentCallsOf(ID), phone.taskCallsOf(ID))
+    expect(questions.map((each) => [each.name, each.text, each.openId])).toEqual([['审查员', '用哪个库？', QUESTION]])
+    // The task back for review, acceptable by the task's own rules.
+    expect(taskCallsToReview(phone.taskCallsOf(ID), phone.tasks).map((each) => [each.call.title, each.acceptable])).toEqual([['Write docs', true]])
+    // A member of another conversation is not this one's.
+    computer.server.broadcast('agentCalls.changed', { call: call({ id: crypto.randomUUID(), parentId: NEW_ID }) })
+    computer.server.broadcast('taskCalls.changed', { call: taskCall({ state: 'running' }) })
+    await until(() => (phone.taskCallsOf(ID)[0]?.state === 'running' ? true : undefined))
+    expect(phone.agentCallsOf(ID)).toHaveLength(1)
+
+    expect(await phone.replyToCaller(ID, CALL, QUESTION, 'zod')).toBe(true)
+    expect(replies).toEqual([{ id: ID, callId: CALL, questionId: QUESTION, answer: 'zod', by: 'user' }])
+    expect(await phone.sendTaskBack(ID, TASK_CALL, '补上英文版')).toBe(true)
+    expect(messages).toEqual([{ id: ID, callId: TASK_CALL, text: '补上英文版', by: 'user' }])
+    // A member's conversation the phone does not hold is read before it opens.
+    expect(await phone.conversationToOpen(MEMBER_CHAT, true)).toBe(MEMBER_CHAT)
+    expect(waitersOf(ID, phone.conversations, phone.agentCallsOf(ID), phone.taskCallsOf(ID)).map((each) => each.name)).toEqual(['审查员'])
+
+    // Read again after the link comes back.
+    dropSockets()
+    await until(() => (phone.status === 'online' && lists.length === 4 ? true : undefined), 10_000)
+    releaseList()
+    await until(() => (phone.agentCallsOf(ID)[0]?.state === 'queued' ? true : undefined))
+    // Left, nothing of it stays.
+    phone.unfollowHandedOut(ID)
+    expect([phone.agentCallsRead(ID), phone.taskCallsOf(ID)]).toEqual([false, []])
+  })
+
+  it('tells a computer without delegations for phones apart, and a view-only phone cannot answer for the caller', async () => {
+    await computer.close()
+    const asked: string[] = []
+    computer = await startComputer({
+      'conversations.list': () => [held], 'tasks.list': () => [], 'usage.list': () => [],
+      'agentCalls.list': () => {
+        asked.push('list')
+        return []
+      },
+      'agentCalls.reply': () => {
+        asked.push('reply')
+        throw new Rejection('not-in-test')
+      }
+    })
+    const phone = session()
+    const pairing = await computer.mobile.beginPairing()
+    const pairingDone = phone.pair(pairing.uri, () => {})
+    await until(() => computer.mobile.status().pairing?.request ?? undefined)
+    computer.mobile.confirmPairing(pairing.id, 'view')
+    expect(await pairingDone).toBeNull()
+    phone.followHandedOut(ID)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(phone.delegationsSupported()).toBe(false)
+    expect(phone.agentCallsError(ID)).toBe(STRINGS.get('delegations_unavailable'))
+    // Core refuses an answer from a phone that only views, whatever the page offers.
+    expect(await phone.replyToCaller(ID, crypto.randomUUID(), crypto.randomUUID(), 'zod')).toBe(false)
+    expect(phone.notice).toBe(STRINGS.get('view_only'))
+    expect(asked).toEqual([])
   })
 
   it('uploads a file into its conversation and sends it as a file reference, and a new conversation carries one or is taken back', async () => {

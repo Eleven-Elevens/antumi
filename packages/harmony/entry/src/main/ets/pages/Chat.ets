@@ -33,7 +33,11 @@ import { ComposerChips } from '../chat/ComposerChips';
 import { BackgroundSheet } from '../chat/BackgroundSheet';
 import { QueuedMessages } from '../chat/QueuedMessages';
 import { Composer } from '../chat/Composer';
+import { CallerQuestions, DelegationQuestions, DelegationResults, TaskReviewCard, WaiterDock } from '../chat/HandedOut';
+import { AskedQuestion, TaskReview, askedIn, delegationsOffered, taskCallsToReview } from '../model/handed-out';
+import { agentQuestionCallIds, agentResultCallIds } from '../model/delegation-delivery';
 import { MAX_CHAT_FILES, UploadedFile, textWithoutUploadedFiles, uploadedFiles } from '../model/uploaded-files';
+import { IconButton } from '../common/Ui';
 
 // A chat's title bar, title and subtitle: the list starts below it while the bar overlays it.
 const TITLE_BAR_HEIGHT = 56;
@@ -85,14 +89,18 @@ struct ChatPage {
   private unsubscribe: (() => void) | null = null;
   private scroller: Scroller = new Scroller();
   private pathStack: NavPathStack | null = null;
+  // Whether what this chat handed out is followed: once it is known not to be a member's.
+  private following: boolean = false;
 
   aboutToAppear(): void {
     const session = sessionFor(this.getUIContext().getHostContext() as common.UIAbilityContext);
     this.session = session;
     this.unsubscribe = session.subscribe(() => {
       this.version = session.version;
+      this.followHandedOut();
     });
     this.version = session.version;
+    this.followHandedOut();
     // Watched even while offline: the session reads every watched chat again once it connects.
     session.watch(this.conversationId);
     this.readyTimer = setTimeout(() => this.openRows(), 900);
@@ -134,7 +142,10 @@ struct ChatPage {
     const keys: string[] = uniqueKeys(rows.map((row: ChatRow): string => row.key));
     return rows.map((row: ChatRow, index: number): ChatRow => {
       const opened = this.open === row.key || this.open.startsWith(`${row.key}/`) || (row.item !== null && this.open === row.item.id);
-      const shown: ChatRow = { key: keys[index], kind: row.kind, item: row.item, tools: row.tools, version: `${row.version}:${opened ? 'open' : ''}:${this.translationMark(row)}` };
+      const shown: ChatRow = {
+        key: keys[index], kind: row.kind, item: row.item, tools: row.tools,
+        version: `${row.version}:${opened ? 'open' : ''}:${this.translationMark(row)}:${this.handedOutMark(row)}`
+      };
       return shown;
     });
   }
@@ -164,6 +175,14 @@ struct ChatPage {
     const result = this.translated(item);
     const original = this.live().showingOriginal(this.conversationId, chatItemKey(item));
     return `${this.live().translateTo}:${this.live().translateSupported()}:${result === null ? '' : result.state}:${original}`;
+  }
+
+  // A question message's row is drawn again when a question in it is answered or the phone's
+  // access changes, which its own text does not show.
+  private handedOutMark(row: ChatRow): string {
+    const item = row.item;
+    if (row.kind !== 'item' || item === null || agentQuestionCallIds(item).length === 0) return '';
+    return `${this.live().canOperate()}:${this.asked(item).map((each: AskedQuestion) => each.openId).join(',')}`;
   }
 
   // With auto-translate on, a foreign reply is translated once it comes on screen.
@@ -229,6 +248,49 @@ struct ChatPage {
     if (this.clock >= 0) clearInterval(this.clock);
     if (this.unsubscribe !== null) this.unsubscribe();
     this.live().unwatch(this.conversationId);
+    if (this.following) this.live().unfollowHandedOut(this.conversationId);
+  }
+
+  // A delegated member's chat hands nothing out of its own; any other's members and tasks are
+  // followed while it is open, for its 委派 button and what it answers in place.
+  private followHandedOut(): void {
+    const conversation = this.conversation();
+    if (this.following || this.session === null || conversation === null || conversation.parentId !== null) return;
+    this.following = true;
+    this.session.followHandedOut(this.conversationId);
+  }
+
+  private delegationsShown(): boolean {
+    const conversation = this.conversation();
+    return conversation !== null && delegationsOffered(conversation, this.live().delegationsSupported(), this.live().agentCallsOf(this.conversationId));
+  }
+
+  private reviews(): TaskReview[] {
+    return taskCallsToReview(this.live().taskCallsOf(this.conversationId), this.live().tasks);
+  }
+
+  private asked(item: ChatItem): AskedQuestion[] {
+    return askedIn(item, this.live().agentCallsOf(this.conversationId), this.live().taskCallsOf(this.conversationId));
+  }
+
+  private openChat(id: string): void {
+    if (this.pathStack !== null) this.pathStack.pushPathByName('chat', id);
+  }
+
+  // Back the way the user came when that was the caller's chat, rather than stacking it again.
+  private openCaller(caller: string): void {
+    const stack = this.pathStack;
+    if (stack === null) return;
+    const names = stack.getAllPathName();
+    const below = names.length - 2;
+    if (below >= 0 && names[below] === 'chat' && stack.getParamByIndex(below) === caller) {
+      stack.pop();
+    } else if (below >= 1 && names[below] === 'delegations' && stack.getParamByIndex(below) === caller && names[below - 1] === 'chat' &&
+      stack.getParamByIndex(below - 1) === caller) {
+      stack.popToIndex(below - 1);
+    } else {
+      stack.pushPathByName('chat', caller);
+    }
   }
 
   private conversation(): Conversation | null {
@@ -370,6 +432,19 @@ struct ChatPage {
       context: this.context() !== null ? this.context()!.text : '',
       tone: this.context() !== null ? this.context()!.tone : 'quiet'
     })
+  }
+
+  // The 委派 page, once the conversation has handed work out (as the Android app's nav bar).
+  @Builder
+  TitleActions() {
+    Row() {
+      if (this.delegationsShown()) {
+        IconButton({ icon: $r('sys.symbol.person_2'), label: say('delegations'), onTap: () => {
+          if (this.pathStack !== null) this.pathStack.pushPathByName('delegations', this.conversationId);
+        } })
+      }
+    }
+    .padding({ right: Space.md })
   }
 
   @Builder
@@ -571,7 +646,11 @@ struct ChatPage {
 
   @Builder
   Item(item: ChatItem) {
-    if (item.kind === 'user') {
+    if (item.kind === 'user' && agentQuestionCallIds(item).length > 0) {
+      DelegationQuestions({ asked: this.asked(item), operate: this.live().canOperate() })
+    } else if (item.kind === 'user' && agentResultCallIds(item).length > 0) {
+      DelegationResults({ item: item })
+    } else if (item.kind === 'user') {
       this.UserBubble(item)
     } else if (item.kind === 'assistant') {
       Column({ space: Space.xs }) {
@@ -885,6 +964,7 @@ struct ChatPage {
     }
     .title({ builder: this.TitleBar(), height: TITLE_BAR_HEIGHT },
       { barStyle: BarStyle.STACK, backgroundColor: withAlpha(this.colors.bg, 0.6), backgroundBlurStyle: BlurStyle.COMPONENT_THICK, systemMaterial: barGlass() })
+    .menus(this.TitleActions())
     .backgroundColor(this.colors.bg)
     .onShown(() => {
       if (this.readyTimer >= 0) clearTimeout(this.readyTimer);
@@ -900,6 +980,20 @@ struct ChatPage {
   @Builder
   Dock() {
     Column({ space: Space.sm }) {
+      // What it handed out comes first: the tasks back for review, the members and tasks waiting on
+      // the user, and what they asked it.
+      ForEach(this.reviews(), (review: TaskReview) => {
+        TaskReviewCard({
+          call: review.call, acceptable: review.acceptable, operate: this.live().canOperate(), viewOnly: this.live().access() === 'view',
+          onOpenTask: (taskId: string) => {
+            if (this.pathStack !== null) this.pathStack.pushPathByName('task', taskId);
+          }
+        })
+      }, (review: TaskReview) => `${review.call.id}:${review.call.updatedAt}:${review.acceptable}`)
+      if (this.conversation()!.parentId === null) {
+        WaiterDock({ version: this.version, callerId: this.conversationId, onOpen: (id: string) => this.openChat(id), onUnfold: () => this.dismissKeyboard() })
+        CallerQuestions({ version: this.version, callerId: this.conversationId })
+      }
       if (this.request() !== null && this.request()!.approval !== null) {
         // One card per request: a new request starts with nothing picked and nothing pending.
         ForEach([this.requestId()], (id: string) => {
@@ -930,9 +1024,17 @@ struct ChatPage {
         })
       }
       if (this.conversation()!.parentId !== null) {
-        Text($r('app.string.delegated_hint'))
-          .fontSize(13)
-          .fontColor(this.colors.textMuted)
+        // Driven by its caller: only read here, its requests answered, and a way back to the caller.
+        Text($r('app.string.back_to_caller'))
+          .fontSize(Type.rowSub.size + 1)
+          .fontWeight(600)
+          .fontColor(this.colors.accent)
+          .padding({ top: Space.sm, bottom: Space.sm })
+          .onClick(() => {
+            tap();
+            const caller = this.conversation() !== null ? this.conversation()!.parentId : null;
+            if (caller !== null) this.openCaller(caller);
+          })
       } else if (this.operate()) {
         Column() {
           if (this.stage() !== null && this.stage()!.queue.length > 0) {

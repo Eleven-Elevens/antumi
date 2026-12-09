@@ -233,10 +233,6 @@
       "value": "加载更早的消息"
     },
     {
-      "name": "delegated_hint",
-      "value": "这是委派出去的会话，回到发起它的会话里继续。"
-    },
-    {
       "name": "send",
       "value": "发送"
     },
@@ -2811,6 +2807,114 @@
     {
       "name": "undo",
       "value": "撤销"
+    },
+    {
+      "name": "delegations",
+      "value": "委派"
+    },
+    {
+      "name": "delegations_unavailable",
+      "value": "电脑端暂不支持查看委派，请更新电脑端。"
+    },
+    {
+      "name": "delegations_loading",
+      "value": "正在读取委派…"
+    },
+    {
+      "name": "delegations_none",
+      "value": "还没有委派"
+    },
+    {
+      "name": "delegation_details",
+      "value": "详情"
+    },
+    {
+      "name": "delegation_task",
+      "value": "委派任务"
+    },
+    {
+      "name": "delegation_result",
+      "value": "结果"
+    },
+    {
+      "name": "delegation_progress_for",
+      "value": "查看%s的进度"
+    },
+    {
+      "name": "delegation_wait_parent",
+      "value": "等主会话本轮结束"
+    },
+    {
+      "name": "delegation_wait_writer",
+      "value": "等其他成员完成修改"
+    },
+    {
+      "name": "delegation_wait_capacity",
+      "value": "等可用运行名额"
+    },
+    {
+      "name": "delegation_not_started",
+      "value": "成员会话尚未启动"
+    },
+    {
+      "name": "back_to_caller",
+      "value": "回到发起委派的会话"
+    },
+    {
+      "name": "delivered_completed",
+      "value": "已完成"
+    },
+    {
+      "name": "delivered_failed",
+      "value": "失败"
+    },
+    {
+      "name": "delivered_cancelled",
+      "value": "已取消"
+    },
+    {
+      "name": "delivered_review",
+      "value": "待验收"
+    },
+    {
+      "name": "delegation_received",
+      "value": "收到委派结果"
+    },
+    {
+      "name": "delegations_received",
+      "value": "收到 %d 个委派结果"
+    },
+    {
+      "name": "questions_received",
+      "value": "收到委派成员的提问"
+    },
+    {
+      "name": "questions_received_many",
+      "value": "收到 %d 个提问"
+    },
+    {
+      "name": "answer_below",
+      "value": "在输入框上方回答"
+    },
+    {
+      "name": "answer_in_place",
+      "value": "替主会话回答…"
+    },
+    {
+      "name": "waiter_approval",
+      "value": "「%s」在等你确认"
+    },
+    {
+      "name": "waiter_question",
+      "value": "「%s」在问你"
+    },
+    {
+      "name": "review_back",
+      "value": "「%s」交回了任务，等你验收"
+    },
+    {
+      "name": "open_task",
+      "value": "打开任务"
     },
     {
       "name": "add_attachment",

@@ -27,6 +27,8 @@ import type { Task } from '../model/task'
 import type { TaskImageRef } from '../model/new-attachments'
 import { appendUploadedFiles, fileReferenceJson, MAX_FILE_BYTES } from '../model/uploaded-files'
 import type { ComposedMessage, FileReference, UploadedFile } from '../model/uploaded-files'
+import { LiveList, parseAgentCall, parseAgentCalls, parseTaskCall, parseTaskCalls } from '../model/handed-out'
+import type { AgentCall, TaskCall } from '../model/handed-out'
 import { parseTodoGroups } from '../model/todos'
 import type { TodoGroup } from '../model/todos'
 import type { StartModel } from '../model/start'
@@ -188,6 +190,15 @@ export class Session {
   opening: string | null = null
   // Bumped on every change, for a page to tell whether it is behind.
   version: number = 0
+  // What the conversations whose chat or 委派 page is open handed out, by the caller's id: its
+  // delegated members (mobile-agent-calls) and board tasks (agent-mobile), read once and then kept
+  // by their change notifications; why the members could not be read.
+  agentCalls: Map<string, AgentCall[]> = new Map<string, AgentCall[]>()
+  taskCalls: Map<string, TaskCall[]> = new Map<string, TaskCall[]>()
+  agentCallsFailed: Map<string, string> = new Map<string, string>()
+  private readonly following: Map<string, number> = new Map<string, number>()
+  private callLists: Map<string, LiveList<AgentCall>> = new Map<string, LiveList<AgentCall>>()
+  private taskLists: Map<string, LiveList<TaskCall>> = new Map<string, LiveList<TaskCall>>()
 
   private readonly platform: SessionPlatform
   private key: NoiseKeyPair | null = null
@@ -200,7 +211,9 @@ export class Session {
   private closed: boolean = false
   // Bumped whenever the link is dropped or replaced: a connect that finishes after it is stale.
   private generation: number = 0
-  private readonly watched: Set<string> = new Set<string>()
+  // How many pages show each chat (a caller's chat shows its waiting member's request too): it is
+  // watched until the last one leaves.
+  private readonly watched: Map<string, number> = new Map<string, number>()
   private opened: string[] = []
   private cacheTimer: ReturnType<typeof setTimeout> | null = null
   private readonly listeners: Set<() => void> = new Set<() => void>()
@@ -372,6 +385,11 @@ export class Session {
     this.deliveries = new Map<string, Delivery[]>()
     this.todos = new Map<string, TodoGroup[]>()
     this.stopping = new Set<string>()
+    this.agentCalls = new Map<string, AgentCall[]>()
+    this.taskCalls = new Map<string, TaskCall[]>()
+    this.agentCallsFailed = new Map<string, string>()
+    this.callLists = new Map<string, LiveList<AgentCall>>()
+    this.taskLists = new Map<string, LiveList<TaskCall>>()
   }
 
   async connect(computerKey: string): Promise<void> {
@@ -558,6 +576,29 @@ export class Session {
         this.changed()
       })
     }
+    // Subscribed before any list is read: a change told while one is on its way wins over it.
+    if (features.indexOf('mobile-agent-calls') >= 0) {
+      on('agentCalls.changed', (params: JsonValue) => {
+        const call = isRecord(params) ? parseAgentCall(params['call']) : null
+        const list = call === null ? undefined : this.callLists.get(call.parentId)
+        if (call === null || list === undefined) return
+        const now = list.changed(call)
+        if (now === null) return
+        this.agentCalls.set(call.parentId, now)
+        this.changed()
+      })
+    }
+    if (features.indexOf('agent-mobile') >= 0) {
+      on('taskCalls.changed', (params: JsonValue) => {
+        const call = isRecord(params) ? parseTaskCall(params['call']) : null
+        const list = call === null ? undefined : this.taskLists.get(call.parentId)
+        if (call === null || list === undefined) return
+        const now = list.changed(call)
+        if (now === null) return
+        this.taskCalls.set(call.parentId, now)
+        this.changed()
+      })
+    }
     on('modelProviders.changed', (params: JsonValue) => {
       if (!isRecord(params) || !Array.isArray(params['providers'])) return
       this.providers = this.providersOf(params['providers'])
@@ -644,7 +685,7 @@ export class Session {
       // An open chat stays while its page shows it: a member's leaves the snapshot once it no
       // longer waits, and the page would go blank. It is read again for what it is now.
       const kept: string[] = []
-      this.watched.forEach((id: string) => {
+      this.watched.forEach((_: number, id: string) => {
         const held = this.conversations.get(id)
         if (held !== undefined && !conversations.has(id)) {
           conversations.set(id, held)
@@ -666,7 +707,8 @@ export class Session {
       this.tasks = held
       this.changed()
       const loads: Promise<void>[] = []
-      this.watched.forEach((id: string) => loads.push(this.loadChat(id)))
+      this.watched.forEach((_: number, id: string) => loads.push(this.loadChat(id)))
+      this.following.forEach((_: number, id: string) => loads.push(this.readHandedOut(rpc, id)))
       await Promise.all(loads)
     } catch (error) {
       if (this.rpc === rpc) this.tell(failureText(asError(error)))
@@ -778,6 +820,110 @@ export class Session {
     this.conversations.set(read.id, read)
     this.changed()
     return read.id
+  }
+
+  // Whether the computer shows phones what a conversation delegated (the 委派 page).
+  delegationsSupported(): boolean {
+    return this.hasFeature('mobile-agent-calls')
+  }
+
+  // A page showing what a conversation handed out: its members and tasks are read now and kept
+  // while any such page is open, and read again on every connect.
+  followHandedOut(id: string): void {
+    const count = this.following.get(id) ?? 0
+    this.following.set(id, count + 1)
+    const rpc = this.rpc
+    if (count === 0 && rpc !== null) void this.readHandedOut(rpc, id)
+  }
+
+  unfollowHandedOut(id: string): void {
+    const count = this.following.get(id) ?? 0
+    if (count > 1) {
+      this.following.set(id, count - 1)
+      return
+    }
+    this.following.delete(id)
+    this.callLists.delete(id)
+    this.taskLists.delete(id)
+    this.agentCalls.delete(id)
+    this.taskCalls.delete(id)
+    this.agentCallsFailed.delete(id)
+  }
+
+  // The 委派 page's retry after a failed read.
+  readHandedOutAgain(id: string): void {
+    const rpc = this.rpc
+    if (rpc === null || !this.following.has(id)) return
+    this.agentCallsFailed.delete(id)
+    this.changed()
+    void this.readHandedOut(rpc, id)
+  }
+
+  agentCallsOf(id: string): AgentCall[] {
+    return this.agentCalls.get(id) ?? []
+  }
+
+  taskCallsOf(id: string): TaskCall[] {
+    return this.taskCalls.get(id) ?? []
+  }
+
+  // Whether the members were read on this link, for the page's loading line.
+  agentCallsRead(id: string): boolean {
+    return this.agentCalls.has(id)
+  }
+
+  // Why the members cannot be shown; null while they can.
+  agentCallsError(id: string): string | null {
+    if (this.status === 'online' && !this.delegationsSupported()) return say('delegations_unavailable')
+    return this.agentCallsFailed.get(id) ?? null
+  }
+
+  // Members and tasks apart, at once: neither waits on the other.
+  private async readHandedOut(rpc: RpcClient, id: string): Promise<void> {
+    await Promise.all([this.readAgentCalls(rpc, id), this.readTaskCalls(rpc, id)])
+  }
+
+  private async readAgentCalls(rpc: RpcClient, id: string): Promise<void> {
+    if (!this.hasFeature('mobile-agent-calls')) return
+    const calls = new LiveList<AgentCall>()
+    this.callLists.set(id, calls)
+    try {
+      const read = parseAgentCalls(await rpc.call('agentCalls.list', { id: id }))
+      if (this.rpc !== rpc || this.callLists.get(id) !== calls) return
+      this.agentCalls.set(id, calls.arrived(read))
+      this.agentCallsFailed.delete(id)
+      this.changed()
+    } catch (error) {
+      if (this.rpc !== rpc || this.callLists.get(id) !== calls) return
+      this.agentCallsFailed.set(id, failureText(asError(error)))
+      this.changed()
+    }
+  }
+
+  private async readTaskCalls(rpc: RpcClient, id: string): Promise<void> {
+    if (!this.hasFeature('agent-mobile')) return
+    const tasks = new LiveList<TaskCall>()
+    this.taskLists.set(id, tasks)
+    try {
+      const read = parseTaskCalls(await rpc.call('taskCalls.list', { id: id }))
+      if (this.rpc !== rpc || this.taskLists.get(id) !== tasks) return
+      this.taskCalls.set(id, tasks.arrived(read))
+      this.changed()
+    } catch (error) {
+      // Without them the chat shows no review cards: the chat itself is what the page is for.
+      console.info(`[antumi] handed-out tasks not read: ${asError(error).message}`)
+    }
+  }
+
+  // The user's answer to what a member or task asked its caller, given in the caller's place: core
+  // takes it from a phone only as the user's.
+  async replyToCaller(parentId: string, callId: string, questionId: string, answer: string): Promise<boolean> {
+    return (await this.call('agentCalls.reply', { id: parentId, callId: callId, questionId: questionId, answer: answer, by: 'user' })) !== null
+  }
+
+  // A handed-out task sent back from its review card, with the user's word to its conversation.
+  async sendTaskBack(parentId: string, callId: string, text: string): Promise<boolean> {
+    return (await this.call('taskCalls.message', { id: parentId, callId: callId, text: text, by: 'user' })) !== null
   }
 
   // The conversations whose chat text holds the query, each with a snippet of where; null where it
@@ -1413,7 +1559,7 @@ export class Session {
   }
 
   async watch(id: string): Promise<void> {
-    this.watched.add(id)
+    this.watched.set(id, (this.watched.get(id) ?? 0) + 1)
     this.opened = this.opened.filter((each: string) => each !== id).concat([id])
     try {
       await this.loadChat(id)
@@ -1423,6 +1569,11 @@ export class Session {
   }
 
   unwatch(id: string): void {
+    const count = this.watched.get(id) ?? 0
+    if (count > 1) {
+      this.watched.set(id, count - 1)
+      return
+    }
     this.watched.delete(id)
     const rpc = this.rpc
     if (rpc !== null) rpc.call('conversations.unwatchChat', { id: id }).catch(() => {})

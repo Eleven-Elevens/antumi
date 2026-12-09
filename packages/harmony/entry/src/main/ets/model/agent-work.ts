@@ -62,7 +62,8 @@ function taskEntry(task: JsonRecord): WorkEntry | null {
   return made
 }
 
-function delegationState(state: string): string {
+// A delegated member's state, as its work entry and the 委派 page name it.
+export function delegationStateName(state: string): string {
   switch (state) {
     case 'queued': return say('delegation_queued')
     case 'starting': return say('delegation_starting')
@@ -83,7 +84,7 @@ function callEntry(call: JsonRecord): WorkEntry | null {
   const active = state === 'awaiting' ? 'waiting' : state === 'queued' || state === 'starting' || state === 'running' ? 'running' : ''
   const settled = state === 'completed' ? 'done' : state === 'failed' ? 'failed' : 'idle'
   const parentTitle = textOf(call['parentTitle'], '')
-  const line = parentTitle.length > 0 ? `${delegationState(state)} · ${say('work_asked_by', parentTitle)}` : delegationState(state)
+  const line = parentTitle.length > 0 ? `${delegationStateName(state)} · ${say('work_asked_by', parentTitle)}` : delegationStateName(state)
   const made = entry('call', `call:${id}`, textOf(call['instruction'], ''), line, active, active.length > 0 ? active : settled, numberOf(call['updatedAt'], 0))
   made.conversationId = conversationId
   return made
