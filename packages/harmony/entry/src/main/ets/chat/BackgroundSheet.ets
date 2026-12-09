@@ -3,6 +3,7 @@ import { SmallButton } from '../common/Ui';
 import { BackgroundWork, LIMIT_SOON_MS, backgroundLabel, bareCommand, canStop, isBackgroundCommand, limitAt, limitText, ranFor } from '../model/background';
 import { PaletteColors } from '../model/palettes';
 import { say } from '../model/words';
+import { GESTURE_BAR_KEY } from '../platform/GestureBar';
 
 // Every piece of the agent's background work, a row each: what it is, how long it has run and when
 // its time limit falls, the command itself; a stop where the computer lets this phone stop it,
@@ -10,6 +11,7 @@ import { say } from '../model/words';
 @Component
 export struct BackgroundSheet {
   @StorageProp(PALETTE_KEY) colors: PaletteColors = currentColors();
+  @StorageProp(GESTURE_BAR_KEY) gestureBar: number = 0;
   @Prop work: BackgroundWork[] = [];
   @Prop now: number = 0;
   // The computer lets this phone stop work on its own (mobile-background).
@@ -82,10 +84,10 @@ export struct BackgroundSheet {
         }, (work: BackgroundWork) => `${work.item.id}:${work.tool.status}:${this.stopping.indexOf(work.item.id) >= 0}:${Math.floor(this.now / 1000)}`)
       }
       .width('100%')
-      .padding({ left: Space.inset, right: Space.inset, top: Space.xs, bottom: Space.xxl })
+      .padding({ left: Space.inset, right: Space.inset, top: Space.xs, bottom: Space.xxl + this.gestureBar })
     }
+    // As tall as its rows, as the sheet fits them: at the sheet's height a few rows sat atop an empty page.
     .width('100%')
-    .height('100%')
     .align(Alignment.Top)
     .scrollBar(BarState.Off)
     .backgroundColor(this.colors.bg)

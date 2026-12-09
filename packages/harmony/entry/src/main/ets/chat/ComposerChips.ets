@@ -1,6 +1,6 @@
 import { PALETTE_KEY, Space, currentColors } from '../common/Theme';
 import { Chip } from '../common/Ui';
-import { sheetOptions } from '../common/Sheet';
+import { SheetBody, sheetOptions } from '../common/Sheet';
 import { LOCKED_KEY } from '../platform/AppLock';
 import { KEYBOARD_KEY, WINDOW_KEY, windowRoom } from '../platform/Keyboard';
 import { BackgroundWork } from '../model/background';
@@ -87,7 +87,8 @@ export struct ComposerChips {
 
   @Builder
   StepsContent() {
-    Scroll() {
+    // Fitted to the steps, as the sheet is: at the sheet's height four steps sat atop an empty page.
+    SheetBody() {
       Column() {
         StepsList({ todos: this.steps })
       }
@@ -96,12 +97,6 @@ export struct ComposerChips {
       .borderRadius(16)
       .backgroundColor(this.colors.surface)
     }
-    .width('100%')
-    .height('100%')
-    .align(Alignment.Top)
-    .padding({ left: Space.inset, right: Space.inset, top: Space.xs, bottom: Space.xxl })
-    .scrollBar(BarState.Off)
-    .backgroundColor(this.colors.bg)
   }
 
   build() {
