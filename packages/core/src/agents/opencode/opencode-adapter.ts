@@ -80,8 +80,6 @@ export const opencode: AgentAdapter = {
   mcpToolName: opencodeMcpToolName,
   catalog: opencodeCatalog,
   catalogConfigFiles: opencodeCatalogConfigFiles,
-  // A stage reports the levels of the model it runs; the others come only from the catalog.
-  partialStageCatalog: true,
   detect: detectOpenCode,
   installation: opencodeInstallation,
   // Antumi's server rides in its config, where OpenCode loads it beside the session, not before

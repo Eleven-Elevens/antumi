@@ -2711,7 +2711,7 @@ export class ConversationService {
     const providerId = this.catalogProvider(conversation, agent)
     // Imported transcripts have messages but no model catalog until their first resume. A stage
     // that reports levels only for the model it ran cannot offer the next start another model.
-    const catalog = state?.models.length && !adapter.partialStageCatalog
+    const catalog = state?.models.length && !agentDescriptor(agent).partialStageCatalog
       ? null
       : await this.chatCatalog(agent, providerId)
     const models = catalog?.models.length ? catalog.models : state?.models ?? []
@@ -2854,7 +2854,7 @@ export class ConversationService {
         this.invalidateCli(agent)
       }
     }
-    const found = this.freshCatalogs.has(agent) || adapter.partialStageCatalog ? null : this.catalogFromStages(agent, configModifiedAt)
+    const found = this.freshCatalogs.has(agent) || agentDescriptor(agent).partialStageCatalog ? null : this.catalogFromStages(agent, configModifiedAt)
     const activeAccountCtx = async () => {
       if (!this.accounts) return undefined
       const launched = await this.accounts.launch(agent)
@@ -3044,7 +3044,7 @@ export class ConversationService {
     if (!catalog || !agent) return
     this.noteEfforts(agent, catalog.models)
     const active = this.store.activeStage(conversationId)
-    if (!active || active.route || Boolean(active.isolatedHistory) !== Boolean(this.isolatedHistory[agent]) || adapterOf(agent).partialStageCatalog) return
+    if (!active || active.route || Boolean(active.isolatedHistory) !== Boolean(this.isolatedHistory[agent]) || agentDescriptor(agent).partialStageCatalog) return
     const existing = this.catalogs.get(agent)
     // Do not let an older running stage overwrite a fresher probe or newer stage's catalog.
     if (existing && existing.observedAt > active.startedAt) return

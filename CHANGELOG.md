@@ -14,6 +14,7 @@
 - Claude Code 后台子 Agent 的审批不再在下一轮结束后消失，可在总览「等你处理」和输入框上方处理（感谢 @singleton-altman 贡献）。
 - 保存的智能体在聊天回合头、派出的任务、@ 菜单等处显示自己的头像，不再显示所用 Agent 的图标（感谢 @singleton-altman 贡献）。
 - OpenCode 会话不再清空其他模型的思考强度，新建会话、委派和团队启动不再被拒（感谢 @Tong-bit-art 贡献）。
+- 已停止的 OpenCode、Antigravity 会话换模型后，输入框上方的思考强度不再是空的。
 
 ## 0.23.1-beta.2 — 2026-12-09
 
