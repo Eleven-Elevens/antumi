@@ -49,6 +49,10 @@ export interface Conversation {
   // The model and effort picked for the next start while no agent runs; null where none was.
   nextModel: string | null
   nextEffort: string | null
+  // When the turn under way began, for the list's timer; null when the core does not say.
+  turnStartedAt: number | null
+  // How the last turn this core saw ended ('completed', 'failed', …); null for none seen.
+  lastTurnState: string | null
 }
 
 function requestOf(value: JsonValue | undefined): ConversationRequest | null {
@@ -78,6 +82,7 @@ export function parseConversation(value: JsonValue | undefined): Conversation | 
   const delegation = recordOrNull(record['delegation'])
   const context = recordOrNull(record['context'])
   const chatOptions = recordOrNull(record['chatOptions'])
+  const lastTurn = recordOrNull(record['lastTurn'])
   const turn = chat === null ? null : textOf(chat['turn'], 'idle')
   return {
     id: id,
@@ -105,7 +110,9 @@ export function parseConversation(value: JsonValue | undefined): Conversation | 
     taskId: textOrNull(record['taskId']),
     permissionMode: chatOptions === null ? null : textOrNull(chatOptions['permissionMode']),
     nextModel: chatOptions === null ? null : textOrNull(chatOptions['model']),
-    nextEffort: chatOptions === null ? null : textOrNull(chatOptions['effort'])
+    nextEffort: chatOptions === null ? null : textOrNull(chatOptions['effort']),
+    turnStartedAt: chat === null ? null : numberOrNull(chat['turnStartedAt']),
+    lastTurnState: lastTurn === null ? null : textOrNull(lastTurn['state'])
   }
 }
 
@@ -143,7 +150,9 @@ export function parseCachedConversation(value: JsonValue | undefined): Conversat
     taskId: textOrNull(record['taskId']),
     permissionMode: textOrNull(record['permissionMode']),
     nextModel: textOrNull(record['nextModel']),
-    nextEffort: textOrNull(record['nextEffort'])
+    nextEffort: textOrNull(record['nextEffort']),
+    turnStartedAt: numberOrNull(record['turnStartedAt']),
+    lastTurnState: textOrNull(record['lastTurnState'])
   }
 }
 

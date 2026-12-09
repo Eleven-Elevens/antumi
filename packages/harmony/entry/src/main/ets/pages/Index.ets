@@ -448,7 +448,7 @@ struct Index {
         }
         if (this.groups().waiting.length > 0) {
           Column({ space: Space.sm }) {
-            SectionLabel({ title: say('section_waiting_label'), count: this.groups().waiting.length, tone: 'waiting' })
+            SectionLabel({ title: say('section_waiting_label'), count: this.groups().waiting.length })
             ForEach(this.groups().waiting, (conversation: Conversation) => {
               this.Waiting(conversation)
             }, (conversation: Conversation) => `${conversation.id}:${conversation.updatedAt}:${conversation.title}:${conversation.turn}:${conversation.request !== null ? conversation.request.requestId : ''}:${this.busy}`)

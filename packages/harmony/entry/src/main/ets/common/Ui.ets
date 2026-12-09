@@ -1,19 +1,20 @@
-import { PALETTE_KEY, Radius, Space, currentColors } from './Theme';
+import { PALETTE_KEY, Radius, Space, Type, currentColors } from './Theme';
 import { MOTION_KEY } from './Motion';
 import { PaletteColors } from '../model/palettes';
 import { tap } from '../platform/Haptics';
+import { say } from '../model/words';
 
-// The pieces every page is built of, as the Android app's components/ui.tsx and the desktop's
-// DESIGN.md have them: content first, rows grouped in one rounded card with hairlines that start
-// where the text does, one accent kept for what the user acts on, colour for state with a word or a
-// mark beside it.
+// The pieces every page is built of, as the Android app's components/ui.tsx has them: content
+// first, the accent for what is primary or selected, colour for state with a word or a mark beside
+// it. Grouped rows are in ListGroup.ets, sheets in Sheet.ets, the status marks in StatusGlyph.ets.
 
-// The text sizes, two plus titles, as the Android app's type.
+// The older text sizes, as the Android app keeps them beside its type scale (Theme.ets's Type) for
+// the pages not yet moved to it.
 export class TypeSize {
-  static readonly largeTitle: number = 28;
-  static readonly title: number = 17;
+  static readonly largeTitle: number = 24;
+  static readonly title: number = 16;
   static readonly body: number = 16;
-  static readonly rowTitle: number = 16;
+  static readonly rowTitle: number = 15;
   static readonly secondary: number = 14;
   static readonly caption: number = 13;
   static readonly micro: number = 12;
@@ -140,29 +141,52 @@ export struct AgentAvatar {
   }
 }
 
-// What a group of rows is called, small and muted, with an optional count.
+// An agent's mark on a small tile, ahead of its name in a row's meta line.
+@Component
+export struct AgentTile {
+  @StorageProp(PALETTE_KEY) colors: PaletteColors = currentColors();
+  @Prop agent: string = '';
+
+  build() {
+    Column() {
+      if (hasAgentMark(this.agent)) {
+        Image(agentMark(this.agent))
+          .width(9)
+          .height(9)
+          .objectFit(ImageFit.Contain)
+          .fillColor(colouredMark(this.agent) ? undefined : this.colors.textMuted)
+          .draggable(false)
+      } else {
+        Text(this.agent.slice(0, 1).toUpperCase())
+          .fontSize(8)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.colors.textMuted)
+      }
+    }
+    .width(14)
+    .height(14)
+    .borderRadius(4)
+    .backgroundColor(this.colors.raised)
+    .justifyContent(FlexAlign.Center)
+    .accessibilityLevel('no')
+  }
+}
+
+// What a group of rows is called, small and muted: 「等你 · 2」.
 @Component
 export struct SectionLabel {
   @StorageProp(PALETTE_KEY) colors: PaletteColors = currentColors();
   @Prop title: string = '';
   @Prop count: number = -1;
-  @Prop tone: string = '';
 
   build() {
-    Row({ space: Space.sm }) {
-      Text(this.title)
-        .fontSize(TypeSize.caption)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.tone === 'waiting' ? this.colors.waiting : this.colors.textMuted)
-      if (this.count >= 0) {
-        Text(`${this.count}`)
-          .fontSize(TypeSize.caption)
-          .fontColor(this.colors.text3)
-      }
-    }
-    .width('100%')
-    .padding({ left: Space.xs, right: Space.xs })
-    .accessibilityGroup(true)
+    Text(this.count >= 0 ? `${this.title} · ${this.count}` : this.title)
+      .fontSize(Type.sectionLabel.size)
+      .lineHeight(Type.sectionLabel.line)
+      .fontWeight(Type.sectionLabel.weight)
+      .fontColor(this.colors.text3)
+      .maxLines(1)
+      .layoutWeight(1)
   }
 }
 
@@ -206,7 +230,7 @@ export struct StatusPill {
   }
 }
 
-// A round button with a system symbol, for a page's title bar.
+// A round 36 vp control on the raised fill, as header actions are.
 @Component
 export struct IconButton {
   @StorageProp(PALETTE_KEY) colors: PaletteColors = currentColors();
@@ -220,12 +244,12 @@ export struct IconButton {
   build() {
     Button({ type: ButtonType.Circle }) {
       SymbolGlyph(this.icon)
-        .fontSize(19)
-        .fontColor([this.tone === 'accent' ? this.colors.accentText : this.colors.text])
+        .fontSize(20)
+        .fontColor([this.tone === 'accent' ? this.colors.primaryText : this.colors.text])
     }
-    .width(40)
-    .height(40)
-    .backgroundColor(this.tone === 'accent' ? this.colors.accent : this.colors.raised)
+    .width(36)
+    .height(36)
+    .backgroundColor(this.tone === 'accent' ? this.colors.primary : this.colors.raised)
     .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT } : null)
     .accessibilityText(this.label)
     .onClick(() => {
@@ -235,37 +259,220 @@ export struct IconButton {
   }
 }
 
-// The page's one main action, floating at the bottom where a thumb reaches it.
+// A page's button: primary is the main action, in the accent; secondary on the raised fill; ghost
+// a link in the accent; danger for what destroys.
 @Component
-export struct FloatingButton {
+export struct ActionButton {
   @StorageProp(PALETTE_KEY) colors: PaletteColors = currentColors();
   @StorageProp(MOTION_KEY) motion: boolean = true;
-  icon: Resource = $r('sys.symbol.plus');
-  label: string = '';
+  @Prop label: string = '';
+  @Prop kind: string = 'secondary';
+  @Prop disabled: boolean = false;
+  @Prop busy: boolean = false;
   onTap: () => void = () => {};
 
+  private ink(): string {
+    if (this.kind === 'primary') return this.colors.primaryText;
+    if (this.kind === 'danger') return this.colors.danger;
+    if (this.kind === 'ghost') return this.colors.accent;
+    return this.colors.text;
+  }
+
+  private ground(): ResourceColor {
+    if (this.kind === 'primary') return this.colors.primary;
+    if (this.kind === 'ghost') return Color.Transparent;
+    return this.colors.raised;
+  }
+
   build() {
-    Button() {
-      Row({ space: Space.sm }) {
-        SymbolGlyph(this.icon)
-          .fontSize(18)
-          .fontColor([this.colors.accentText])
+    Button({ type: ButtonType.Normal }) {
+      if (this.busy) {
+        LoadingProgress()
+          .width(22)
+          .height(22)
+          .color(this.ink())
+      } else {
         Text(this.label)
           .fontSize(15)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(this.colors.accentText)
+          .lineHeight(20)
+          .fontWeight(600)
+          .fontColor(this.ink())
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
       }
-      .padding({ left: Space.xl, right: Space.xl })
     }
-    .height(52)
-    .borderRadius(Radius.pill)
-    .backgroundColor(this.colors.accent)
-    .shadow({ radius: 16, color: '#29000000', offsetY: 4 })
-    .clickEffect(this.motion ? { level: ClickEffectLevel.MIDDLE } : null)
+    .width('100%')
+    .constraintSize({ minHeight: 44 })
+    .padding({ left: Space.lg, right: Space.lg })
+    .borderRadius(Radius.control)
+    .backgroundColor(this.ground())
+    .enabled(!this.disabled && !this.busy)
+    .opacity(this.disabled ? 0.45 : 1)
+    .clickEffect(this.motion ? { level: ClickEffectLevel.LIGHT, scale: 0.97 } : null)
     .onClick(() => {
       tap();
       this.onTap();
     })
+  }
+}
+
+// A 32 vp button for a row's own answer (deny, allow, accept), primary in the accent.
+@Component
+export struct SmallButton {
+  @StorageProp(PALETTE_KEY) colors: PaletteColors = currentColors();
+  @Prop label: string = '';
+  @Prop primary: boolean = false;
+  @Prop disabled: boolean = false;
+  @Prop busy: boolean = false;
+  onTap: () => void = () => {};
+
+  build() {
+    Button({ type: ButtonType.Normal }) {
+      if (this.busy) {
+        LoadingProgress()
+          .width(18)
+          .height(18)
+          .color(this.primary ? this.colors.primaryText : this.colors.text)
+      } else {
+        Text(this.label)
+          .fontSize(Type.rowSub.size)
+          .fontWeight(600)
+          .fontColor(this.primary ? this.colors.primaryText : this.colors.text)
+          .maxLines(1)
+      }
+    }
+    .height(32)
+    .constraintSize({ minWidth: 56 })
+    .padding({ left: Space.md, right: Space.md })
+    .borderRadius(Radius.tile)
+    .backgroundColor(this.primary ? this.colors.primary : this.colors.raised)
+    .enabled(!this.disabled)
+    .opacity(this.disabled && !this.busy ? 0.45 : 1)
+    .onClick(() => this.onTap())
+  }
+}
+
+// A small rounded control naming what something is set to, tapped to change it: an optional quiet
+// key before its value; active fills it in the accent.
+@Component
+export struct Chip {
+  @StorageProp(PALETTE_KEY) colors: PaletteColors = currentColors();
+  @Prop label: string = '';
+  @Prop value: string = '';
+  @Prop active: boolean = false;
+  @Prop chevron: boolean = false;
+  onTap: () => void = () => {};
+
+  build() {
+    Row({ space: 6 }) {
+      Text() {
+        if (this.label.length > 0) {
+          Span(`${this.label} `)
+            .fontColor(this.active ? this.colors.primaryText : this.colors.text3)
+        }
+        Span(this.value)
+          .fontColor(this.active ? this.colors.primaryText : this.colors.text)
+      }
+      .fontSize(13)
+      .fontWeight(500)
+      .maxLines(1)
+      .textOverflow({ overflow: TextOverflow.Ellipsis })
+      .flexShrink(1)
+      if (this.chevron) {
+        SymbolGlyph($r('sys.symbol.chevron_down'))
+          .fontSize(14)
+          .fontColor([this.active ? this.colors.primaryText : this.colors.textMuted])
+      }
+    }
+    .height(32)
+    .padding({ left: 11, right: 11 })
+    .borderRadius(Radius.pill)
+    .backgroundColor(this.active ? this.colors.primary : this.colors.raised)
+    .accessibilityGroup(true)
+    .accessibilityText(this.label.length > 0 ? `${this.label} ${this.value}` : this.value)
+    .onClick(() => {
+      tap();
+      this.onTap();
+    })
+  }
+}
+
+// Two or three choices side by side, the picked one raised on the card's colour.
+@Component
+export struct Segmented {
+  @StorageProp(PALETTE_KEY) colors: PaletteColors = currentColors();
+  @Prop values: string[] = [];
+  @Prop labels: string[] = [];
+  @Prop picked: string = '';
+  onPick: (value: string) => void = () => {};
+
+  build() {
+    Row() {
+      ForEach(this.values, (value: string, index: number) => {
+        Text(index < this.labels.length ? this.labels[index] : value)
+          .fontSize(13)
+          .fontWeight(value === this.picked ? 600 : 400)
+          .fontColor(value === this.picked ? this.colors.text : this.colors.textMuted)
+          .maxLines(1)
+          .textAlign(TextAlign.Center)
+          .height('100%')
+          .constraintSize({ minWidth: 56 })
+          .padding({ left: 14, right: 14 })
+          .borderRadius(Radius.sm)
+          .backgroundColor(value === this.picked ? this.colors.surface : Color.Transparent)
+          .border({ width: value === this.picked ? 0.5 : 0, color: this.colors.border })
+          .accessibilityDescription(value === this.picked ? say('current') : '')
+          .onClick(() => {
+            if (value === this.picked) return;
+            tap();
+            this.onPick(value);
+          })
+      }, (value: string, index: number) => `${value}:${index}:${value === this.picked}`)
+    }
+    .height(34)
+    .padding(2)
+    .borderRadius(Radius.tile)
+    .backgroundColor(this.colors.raised)
+  }
+}
+
+// The session's notice as a capsule near the bottom, in the inverse colours so it never reads as
+// a button; gone after a few seconds or on a tap.
+@Component
+export struct NoticeToast {
+  @StorageProp(PALETTE_KEY) colors: PaletteColors = currentColors();
+  @Prop @Watch('restart') text: string = '';
+  onDismiss: () => void = () => {};
+  private timer: number = -1;
+
+  restart(): void {
+    clearTimeout(this.timer);
+    if (this.text.length === 0) return;
+    this.timer = setTimeout(() => this.onDismiss(), 4000);
+  }
+
+  aboutToAppear(): void {
+    this.restart();
+  }
+
+  aboutToDisappear(): void {
+    clearTimeout(this.timer);
+  }
+
+  build() {
+    if (this.text.length > 0) {
+      Text(this.text)
+        .fontSize(Type.rowSub.size)
+        .lineHeight(Type.rowSub.line)
+        .fontColor(this.colors.inverseText)
+        .textAlign(TextAlign.Center)
+        .width('100%')
+        .padding({ left: Space.lg, right: Space.lg, top: 10, bottom: 10 })
+        .borderRadius(Radius.pill)
+        .backgroundColor(this.colors.inverse)
+        .accessibilityLevel('yes')
+        .onClick(() => this.onDismiss())
+    }
   }
 }
 
@@ -311,6 +518,41 @@ export struct RowIcon {
   }
 }
 
+// Until the tabs replace the pages using them.
+// The page's one main action, floating at the bottom where a thumb reaches it.
+@Component
+export struct FloatingButton {
+  @StorageProp(PALETTE_KEY) colors: PaletteColors = currentColors();
+  @StorageProp(MOTION_KEY) motion: boolean = true;
+  icon: Resource = $r('sys.symbol.plus');
+  label: string = '';
+  onTap: () => void = () => {};
+
+  build() {
+    Button() {
+      Row({ space: Space.sm }) {
+        SymbolGlyph(this.icon)
+          .fontSize(18)
+          .fontColor([this.colors.accentText])
+        Text(this.label)
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.colors.accentText)
+      }
+      .padding({ left: Space.xl, right: Space.xl })
+    }
+    .height(52)
+    .borderRadius(Radius.pill)
+    .backgroundColor(this.colors.accent)
+    .shadow({ radius: 16, color: '#29000000', offsetY: 4 })
+    .clickEffect(this.motion ? { level: ClickEffectLevel.MIDDLE } : null)
+    .onClick(() => {
+      tap();
+      this.onTap();
+    })
+  }
+}
+
 // A page's large title and what is said under it, as the Android app's list screens open.
 @Component
 export struct LargeTitle {
@@ -351,23 +593,24 @@ export struct EmptyState {
       Column() {
         SymbolGlyph(this.icon)
           .fontSize(28)
-          .fontColor([this.colors.accent])
+          .fontColor([this.colors.text])
       }
       .width(64)
       .height(64)
       .borderRadius(32)
-      .backgroundColor(this.colors.accentSoft)
+      .backgroundColor(this.colors.raised)
       .justifyContent(FlexAlign.Center)
       .margin({ bottom: Space.xs })
       Text(this.title)
-        .fontSize(TypeSize.title)
-        .fontWeight(FontWeight.Medium)
+        .fontSize(Type.navTitle.size)
+        .lineHeight(Type.navTitle.line)
+        .fontWeight(Type.navTitle.weight)
         .fontColor(this.colors.text)
         .textAlign(TextAlign.Center)
       if (this.body.length > 0) {
         Text(this.body)
-          .fontSize(TypeSize.secondary)
-          .lineHeight(20)
+          .fontSize(Type.rowSub.size)
+          .lineHeight(Type.rowSub.line)
           .fontColor(this.colors.textMuted)
           .textAlign(TextAlign.Center)
       }
