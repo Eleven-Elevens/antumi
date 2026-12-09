@@ -134,6 +134,8 @@ export struct TodoSheet {
           .fontColor(this.colors.text3)
       }
       .width('100%')
+      // Beside the title, not the middle of a title and its note.
+      .alignItems(VerticalAlign.Top)
       ForEach(view.items, (item: TodoEntry) => {
         this.Item(view.group, item, false)
       }, (item: TodoEntry) => `${item.id}:${item.done}`)
