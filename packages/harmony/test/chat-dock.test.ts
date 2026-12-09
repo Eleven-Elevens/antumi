@@ -10,6 +10,7 @@ import { messageBlocks, parseQuotes } from '../entry/src/main/ets/model/message-
 import { addCheck, handOverDraft, openOwnedCount, openSections, todoChipValue, todoView, withChecks } from '../entry/src/main/ets/model/todos'
 import type { TodoGroup } from '../entry/src/main/ets/model/todos'
 import { approvalTool, parseChatItems } from '../entry/src/main/ets/model/chat'
+import { contextUse } from '../entry/src/main/ets/model/chat-text'
 import { parseProvider } from '../entry/src/main/ets/model/usage'
 import type { ModelProvider } from '../entry/src/main/ets/model/usage'
 import type { JsonRecord } from '../entry/src/main/ets/link/json'
@@ -310,5 +311,16 @@ describe('an approval\'s whole command', () => {
     ])
     expect(approvalTool(items, items[1]!)?.input).toBe('npm test\nnpm run lint')
     expect(approvalTool(items, items[2]!)).toBeNull()
+  })
+})
+
+describe('the chat\'s title', () => {
+  it('says how full the context is, tinted as it nears full, or the tokens alone without a window', () => {
+    expect(contextUse(null, 1000)).toBeNull()
+    expect(contextUse(100, 1000)).toEqual({ text: '上下文 10%', tone: 'quiet' })
+    expect(contextUse(600, 1000)).toEqual({ text: '上下文 60%', tone: 'warning' })
+    expect(contextUse(850, 1000)).toEqual({ text: '上下文 85%', tone: 'danger' })
+    expect(contextUse(2000, 1000)).toEqual({ text: '上下文 100%', tone: 'danger' })
+    expect(contextUse(1200, null)).toEqual({ text: '上下文 1.2k', tone: 'quiet' })
   })
 })

@@ -364,10 +364,21 @@ export struct Chip {
   @Prop value: string = '';
   @Prop active: boolean = false;
   @Prop chevron: boolean = false;
+  // At most this wide (vp), its words cut short; 0 for as wide as they are.
+  @Prop maxWidth: number = 0;
+  icon: Resource | null = null;
+  // What a screen reader says in place of the label and value, where those are cut short.
+  @Prop spoken: string = '';
   onTap: () => void = () => {};
 
   build() {
     Row({ space: 6 }) {
+      if (this.icon !== null) {
+        SymbolGlyph(this.icon)
+          .fontSize(14)
+          .fontColor([this.active ? this.colors.primaryText : this.colors.textMuted])
+          .flexShrink(0)
+      }
       Text() {
         if (this.label.length > 0) {
           Span(`${this.label} `)
@@ -388,11 +399,12 @@ export struct Chip {
       }
     }
     .height(32)
+    .constraintSize({ maxWidth: this.maxWidth > 0 ? this.maxWidth : undefined })
     .padding({ left: 11, right: 11 })
     .borderRadius(Radius.pill)
     .backgroundColor(this.active ? this.colors.primary : this.colors.raised)
     .accessibilityGroup(true)
-    .accessibilityText(this.label.length > 0 ? `${this.label} ${this.value}` : this.value)
+    .accessibilityText(this.spoken.length > 0 ? this.spoken : this.label.length > 0 ? `${this.label} ${this.value}` : this.value)
     .onClick(() => {
       tap();
       this.onTap();
@@ -407,12 +419,15 @@ export struct Segmented {
   @Prop values: string[] = [];
   @Prop labels: string[] = [];
   @Prop picked: string = '';
+  // Across the whole width, the choices sharing it.
+  @Prop wide: boolean = false;
   onPick: (value: string) => void = () => {};
 
   build() {
     Row() {
       ForEach(this.values, (value: string, index: number) => {
         Text(index < this.labels.length ? this.labels[index] : value)
+          .layoutWeight(this.wide ? 1 : 0)
           .fontSize(13)
           .fontWeight(value === this.picked ? 600 : 400)
           .fontColor(value === this.picked ? this.colors.text : this.colors.textMuted)
@@ -433,6 +448,7 @@ export struct Segmented {
       }, (value: string, index: number) => `${value}:${index}:${value === this.picked}`)
     }
     .height(34)
+    .width(this.wide ? '100%' : undefined)
     .padding(2)
     .borderRadius(Radius.tile)
     .backgroundColor(this.colors.raised)

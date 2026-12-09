@@ -122,6 +122,21 @@ export function formatTokens(count: number): string {
   return `${(count / 1000000).toFixed(1)}M`
 }
 
+// How full the context is, as the chat's title says it: by share of the window, or only the tokens
+// where the agent reports no window; tinted as it nears full, at the desktop's thresholds.
+export interface ContextUse {
+  text: string
+  // quiet, warning or danger
+  tone: string
+}
+
+export function contextUse(used: number | null, window: number | null): ContextUse | null {
+  if (used === null) return null
+  if (window === null || window <= 0) return { text: say('context_use_value', formatTokens(used)), tone: 'quiet' }
+  const ratio = Math.min(1, used / window)
+  return { text: say('context_use_value', `${Math.round(ratio * 100)}%`), tone: ratio < 0.6 ? 'quiet' : ratio < 0.85 ? 'warning' : 'danger' }
+}
+
 export function workedFor(durationMs: number): string {
   const seconds = Math.max(1, Math.round(durationMs / 1000))
   if (seconds < 60) return say('duration_seconds', seconds)

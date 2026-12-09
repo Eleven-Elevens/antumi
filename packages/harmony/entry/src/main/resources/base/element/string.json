@@ -197,10 +197,6 @@
       "value": "重新连接并重试"
     },
     {
-      "name": "todos_progress",
-      "value": "待办 %1$d/%2$d"
-    },
-    {
       "name": "working",
       "value": "正在工作…"
     },
@@ -486,7 +482,7 @@
     },
     {
       "name": "tool_todos",
-      "value": "待办"
+      "value": "步骤"
     },
     {
       "name": "tool_plan",
@@ -1885,18 +1881,6 @@
       "value": "停止 %s"
     },
     {
-      "name": "todos_current_step",
-      "value": "当前步骤：%s"
-    },
-    {
-      "name": "todos_all_done",
-      "value": "全部步骤已完成"
-    },
-    {
-      "name": "todos_agent_list",
-      "value": "Agent 的待办"
-    },
-    {
       "name": "todos_panel_title",
       "value": "待办"
     },
@@ -1917,12 +1901,8 @@
       "value": "Agent 可做"
     },
     {
-      "name": "todos_item_done",
-      "value": "已完成"
-    },
-    {
       "name": "todos_side_open",
-      "value": "待办 %d"
+      "value": "未完成 %d"
     },
     {
       "name": "todos_side_done",
@@ -2263,6 +2243,70 @@
     {
       "name": "options_after_turn",
       "value": "模型和推理强度在回合结束后才能更改。"
+    },
+    {
+      "name": "context_use_value",
+      "value": "上下文 %s"
+    },
+    {
+      "name": "command_cut",
+      "value": "共 %d 行，没显示完"
+    },
+    {
+      "name": "todo_hand_over",
+      "value": "交给 Agent"
+    },
+    {
+      "name": "todo_hand_over_item",
+      "value": "交给 Agent：%s"
+    },
+    {
+      "name": "todos_view_only",
+      "value": "这部手机只能查看，不能勾选。"
+    },
+    {
+      "name": "todos_edit_on_computer",
+      "value": "添加、修改和删除在电脑上进行。"
+    },
+    {
+      "name": "todos_none_left",
+      "value": "没有待办了。"
+    },
+    {
+      "name": "todo_group_mark_undone",
+      "value": "把「%s」整组改回未完成"
+    },
+    {
+      "name": "background_none",
+      "value": "后台没有在运行的了。"
+    },
+    {
+      "name": "background_chip",
+      "value": "后台"
+    },
+    {
+      "name": "steps_title",
+      "value": "步骤"
+    },
+    {
+      "name": "steps_chip_label",
+      "value": "步骤 %1$d/%2$d"
+    },
+    {
+      "name": "steps_chip_step",
+      "value": "步骤 %1$d/%2$d，当前步骤：%3$s"
+    },
+    {
+      "name": "chip_model",
+      "value": "模型"
+    },
+    {
+      "name": "chip_mode",
+      "value": "权限"
+    },
+    {
+      "name": "chip_effort",
+      "value": "强度"
     }
   ]
 }
