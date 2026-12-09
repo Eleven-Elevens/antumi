@@ -29,6 +29,16 @@
       "name": "newTask",
       "pageSourceFile": "src/main/ets/pages/NewTask.ets",
       "buildFunction": "NewTaskBuilder"
+    },
+    {
+      "name": "agent",
+      "pageSourceFile": "src/main/ets/pages/Agent.ets",
+      "buildFunction": "AgentBuilder"
+    },
+    {
+      "name": "routine",
+      "pageSourceFile": "src/main/ets/pages/Routine.ets",
+      "buildFunction": "RoutineBuilder"
     }
   ]
 }

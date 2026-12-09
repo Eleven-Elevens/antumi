@@ -1,8 +1,6 @@
-// The home page's tabs, as the Android app's home-tabs.ts: 会话 · 任务 · 智能体 · 我的. The
-// 智能体 tab comes in a later step; adding it is putting 'agents' back in HOME_TABS between tasks
-// and me, with its entry in the tab bar (common/TabBar.ets) and its page in pages/Index.ets.
+// The home page's tabs, as the Android app's home-tabs.ts: 会话 · 任务 · 智能体 · 我的.
 
-export const HOME_TABS: string[] = ['conversations', 'tasks', 'me']
+export const HOME_TABS: string[] = ['conversations', 'tasks', 'agents', 'me']
 
 export function homeTabOf(tab: string): string {
   return HOME_TABS.indexOf(tab) >= 0 ? tab : 'conversations'

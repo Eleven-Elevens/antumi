@@ -3,9 +3,11 @@ import { HOME_TABS, backGoesHome, homeTabOf, needsYouShown, tabCount } from '../
 
 // The home page's tabs, as the Android app's home-tabs.ts and tab bar have them.
 describe('the HarmonyOS home tabs', () => {
-  it('has 会话, 任务 and 我的 in Android\'s order, 智能体 still to come between them', () => {
-    expect(HOME_TABS).toEqual(['conversations', 'tasks', 'me'])
-    expect(homeTabOf('agents')).toBe('conversations')
+  it('has 会话, 任务, 智能体 and 我的 in Android\'s order', () => {
+    expect(HOME_TABS).toEqual(['conversations', 'tasks', 'agents', 'me'])
+    expect(homeTabOf('agents')).toBe('agents')
+    expect(homeTabOf('someday')).toBe('conversations')
+    expect(tabCount('agents', 3, 1)).toBe(0)
     expect(homeTabOf('me')).toBe('me')
   })
 

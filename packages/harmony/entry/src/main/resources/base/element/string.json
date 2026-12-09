@@ -2025,12 +2025,92 @@
       "value": "等你 · %d"
     },
     {
+      "name": "tab_agents",
+      "value": "智能体"
+    },
+    {
+      "name": "agents_note",
+      "value": "%d 个"
+    },
+    {
+      "name": "agents_unsupported",
+      "value": "这台电脑的 Antumi 版本暂不支持在手机上查看智能体，请更新电脑端。"
+    },
+    {
+      "name": "loading_agents",
+      "value": "正在读取智能体…"
+    },
+    {
+      "name": "no_saved_agents",
+      "value": "电脑上还没有智能体"
+    },
+    {
+      "name": "routines",
+      "value": "定时任务"
+    },
+    {
+      "name": "direct_agents",
+      "value": "直接用 Agent"
+    },
+    {
+      "name": "direct_agents_note",
+      "value": "临时会话"
+    },
+    {
       "name": "agent_waiting_many",
       "value": "%d 处在等你"
     },
     {
       "name": "state_idle",
       "value": "空闲"
+    },
+    {
+      "name": "send_message",
+      "value": "发消息"
+    },
+    {
+      "name": "agent_home",
+      "value": "常驻会话"
+    },
+    {
+      "name": "agent_home_missing",
+      "value": "还没有常驻会话，在电脑上的智能体页打开。"
+    },
+    {
+      "name": "on_hands",
+      "value": "手上的事"
+    },
+    {
+      "name": "agent_work_unavailable",
+      "value": "读不到它的工作。"
+    },
+    {
+      "name": "agent_work_empty",
+      "value": "它手上还没有事。"
+    },
+    {
+      "name": "work_tasks",
+      "value": "任务"
+    },
+    {
+      "name": "work_threads",
+      "value": "聊天平台上的对话"
+    },
+    {
+      "name": "work_calls",
+      "value": "进行中的委派"
+    },
+    {
+      "name": "work_handed_out",
+      "value": "派出去的活"
+    },
+    {
+      "name": "work_runs",
+      "value": "定时任务最近的运行"
+    },
+    {
+      "name": "recent_done",
+      "value": "最近完成"
     },
     {
       "name": "work_awaiting",
@@ -2111,6 +2191,38 @@
     {
       "name": "routine_reuse",
       "value": "同一会话续跑"
+    },
+    {
+      "name": "routine_run_once",
+      "value": "立即运行一次"
+    },
+    {
+      "name": "routine_unavailable",
+      "value": "找不到这条定时任务"
+    },
+    {
+      "name": "routine_loading_runs",
+      "value": "正在加载运行记录…"
+    },
+    {
+      "name": "routine_runs_failed",
+      "value": "无法加载运行记录"
+    },
+    {
+      "name": "routine_no_runs",
+      "value": "还没有运行记录"
+    },
+    {
+      "name": "routine_run_history",
+      "value": "运行记录"
+    },
+    {
+      "name": "routine_earlier_runs",
+      "value": "更早的运行"
+    },
+    {
+      "name": "routine_run_result",
+      "value": "运行结果"
     },
     {
       "name": "agent_mode_ask",

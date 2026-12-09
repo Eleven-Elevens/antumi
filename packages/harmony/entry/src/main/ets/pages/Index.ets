@@ -20,9 +20,10 @@ import { withAlpha } from '../model/backdrops';
 import { tap } from '../platform/Haptics';
 import { ConversationsTab } from '../tabs/ConversationsTab';
 import { TasksTab } from '../tabs/TasksTab';
+import { AgentsTab } from '../tabs/AgentsTab';
 import { MeTab } from '../tabs/MeTab';
 
-// The home page: the tabs (会话 · 任务 · 我的) over the bottom bar, as the Android app's
+// The home page: the tabs (会话 · 任务 · 智能体 · 我的) over the bottom bar, as the Android app's
 // HomeScreen. It hosts the app's Navigation: pairing, each chat, a task and the new pages are its
 // destinations (resources/base/profile/route_map.json), pushed over the tabs on a phone and beside
 // them on a wide screen (NavigationMode.Auto), where the tabs and their bar stay in the left pane.
@@ -193,6 +194,10 @@ struct Index {
       if (this.visited.indexOf('tasks') >= 0) {
         TasksTab({ shown: this.shown('tasks'), pathStack: this.pathStack })
           .visibility(this.tab === 'tasks' ? Visibility.Visible : Visibility.None)
+      }
+      if (this.visited.indexOf('agents') >= 0) {
+        AgentsTab({ shown: this.shown('agents'), pathStack: this.pathStack })
+          .visibility(this.tab === 'agents' ? Visibility.Visible : Visibility.None)
       }
       if (this.visited.indexOf('me') >= 0) {
         MeTab({ shown: this.shown('me'), pathStack: this.pathStack })

@@ -13,7 +13,7 @@ import { LOCKED_KEY } from '../platform/AppLock';
 
 @Builder
 export function NewConversationBuilder(name: string, param: Object) {
-  NewConversationPage()
+  NewConversationPage({ agentAsked: typeof param === 'string' ? param : '' })
 }
 
 // A new conversation, as on the Android app: the first message with where it runs and the send
@@ -23,6 +23,8 @@ export function NewConversationBuilder(name: string, param: Object) {
 struct NewConversationPage {
   @StorageProp(PALETTE_KEY) colors: PaletteColors = currentColors();
   @StorageProp(LOCKED_KEY) locked: boolean = false;
+  // The agent it opens with, as a 「直接用 Agent」 tile picks it; '' for the first the computer has ready.
+  agentAsked: string = '';
   @State text: string = '';
   @State caret: number = 0;
   @State suggestions: Suggestion[] = [];
@@ -107,7 +109,7 @@ struct NewConversationPage {
     const agents = await this.session.readyAgents();
     this.agentsFailed = agents === null;
     this.agents = agents ?? [];
-    if (agents !== null && agents.length > 0) this.pickAgent(agents[0]);
+    if (agents !== null && agents.length > 0) this.pickAgent(agents.indexOf(this.agentAsked) >= 0 ? this.agentAsked : agents[0]);
   }
 
   private pickAgent(agent: string): void {

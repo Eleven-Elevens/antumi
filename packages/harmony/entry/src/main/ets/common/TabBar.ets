@@ -12,9 +12,10 @@ interface TabLook {
   label: string;
 }
 
-// A tab's mark and word; the 智能体 tab's is { icon: $r('sys.symbol.robot'), label: 'tab_agents' }.
+// A tab's mark and word.
 function lookOf(tab: string): TabLook {
   if (tab === 'tasks') return { icon: $r('sys.symbol.checkmark_square_on_square'), label: 'tab_tasks' };
+  if (tab === 'agents') return { icon: $r('sys.symbol.robot'), label: 'tab_agents' };
   if (tab === 'me') return { icon: $r('sys.symbol.person'), label: 'tab_me' };
   return { icon: $r('sys.symbol.ellipsis_message'), label: 'tab_conversations' };
 }
