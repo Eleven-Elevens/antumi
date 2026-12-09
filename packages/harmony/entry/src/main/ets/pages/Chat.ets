@@ -335,9 +335,16 @@ struct ChatPage {
     return this.live().canOperate() && conversation !== null && conversation.parentId === null;
   }
 
+  // At work and not waiting on the user: what the working line in the list shows.
   private working(): boolean {
+    return this.underWay() && this.request() === null;
+  }
+
+  // A turn under way, a request of it waiting or not: the steps and the composer's stop stay while
+  // the user is asked, as on Android.
+  private underWay(): boolean {
     const conversation = this.conversation();
-    return conversation !== null && conversationWorking(conversation) && this.request() === null;
+    return conversation !== null && conversationWorking(conversation);
   }
 
   private rows(): ChatRow[] {
@@ -358,7 +365,7 @@ struct ChatPage {
   // The agent's steps while some remain, from the stage's state as the desktop's dock reads it.
   private checklist(): Todo[] {
     const stage = this.stage();
-    return stage !== null && this.working() && checklistOpen(stage.todos) ? stage.todos : [];
+    return stage !== null && this.underWay() && checklistOpen(stage.todos) ? stage.todos : [];
   }
 
   // The conversation's to-dos, where the computer shows them to phones.
@@ -382,7 +389,7 @@ struct ChatPage {
 
   // A turn under way, as opposed to only background work: then the input queues and offers a stop.
   private turnRunning(): boolean {
-    return this.working() && !this.onlyBackground();
+    return this.underWay() && !this.onlyBackground();
   }
 
   // Whether a message can go into the turn running now, as the desktop's 「立刻插入」: the agent
