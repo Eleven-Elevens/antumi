@@ -37,10 +37,10 @@ describe('Kimi Code ACP', () => {
   it('opens the official session without launching terminal authentication and maps its four modes', () => {
     const driver = opened()
     expect(driver.ready()).toBe(true)
-    expect(items(driver, 'state').at(-1)).toMatchObject({ permissionMode: 'ask', permissionModes: ['ask', 'plan', 'auto', 'bypass'], model: 'smoke', effort: 'on', models: [{ id: 'smoke', efforts: ['off', 'on'] }] })
-    expect(driver.setOption('permissionMode', 'auto')).toEqual([{ jsonrpc: '2.0', id: 'kimi-config-3', method: 'session/set_config_option', params: { sessionId: 'provider-session', configId: 'mode', value: 'auto' } }])
+    expect(items(driver, 'state').at(-1)).toMatchObject({ permissionMode: 'ask', permissionModes: ['ask', 'plan', 'bypass', 'auto'], model: 'smoke', effort: 'on', models: [{ id: 'smoke', efforts: ['off', 'on'] }] })
+    expect(driver.setOption('permissionMode', 'auto')).toEqual([{ jsonrpc: '2.0', id: 'kimi-config-3', method: 'session/set_config_option', params: { sessionId: 'provider-session', configId: 'mode', value: 'yolo' } }])
     expect(() => driver.setOption('permissionMode', 'acceptEdits')).toThrow()
-    expect(opened({ allowBypass: true }).setOption('permissionMode', 'bypass')).toMatchObject([{ params: { value: 'yolo' } }])
+    expect(opened({ allowBypass: true }).setOption('permissionMode', 'bypass')).toMatchObject([{ params: { value: 'auto' } }])
   })
 
   it('replays the official two-turn recording, including a shell approval and restored history, without duplicating messages or inventing token usage', () => {
