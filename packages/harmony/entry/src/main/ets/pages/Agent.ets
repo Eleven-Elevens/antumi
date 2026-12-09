@@ -300,7 +300,7 @@ struct AgentPage {
       .margin({ top: Space.xs })
       Column() {
         if (this.home() !== null || this.operates()) {
-          ActionButton({ label: say('send_message'), kind: 'primary', busy: this.opening, onTap: () => this.message() })
+          ActionButton({ label: say('send_message'), kind: 'primary', icon: $r('sys.symbol.message'), busy: this.opening, onTap: () => this.message() })
         } else {
           Text(say('agent_home_missing'))
             .fontSize(Type.rowSub.size)
@@ -482,7 +482,8 @@ struct AgentPage {
         this.Page(this.profile()!)
       }
     }
-    .title(this.profile() !== null ? this.profile()!.name : say('tab_agents'))
+    // The name stands under the face, so the bar holds only the back button, as on Android.
+    .title(this.profile() !== null ? '' : say('tab_agents'))
     .backgroundColor(this.colors.bg)
     .onReady((context: NavDestinationContext) => {
       this.pathStack = context.pathStack;

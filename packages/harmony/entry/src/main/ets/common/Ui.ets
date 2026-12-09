@@ -271,6 +271,8 @@ export struct ActionButton {
   @Prop busy: boolean = false;
   // Its label's width at 36 vp, as a banner's button, rather than the full width.
   @Prop compact: boolean = false;
+  // A symbol before the label, as Android's Button takes an icon; none by default.
+  icon: Resource | null = null;
   onTap: () => void = () => {};
 
   private ink(): string {
@@ -296,13 +298,21 @@ export struct ActionButton {
           .height(22)
           .color(this.ink())
       } else {
-        Text(this.label)
-          .fontSize(15)
-          .lineHeight(20)
-          .fontWeight(600)
-          .fontColor(this.ink())
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
+        Row({ space: 6 }) {
+          if (this.icon !== null) {
+            SymbolGlyph(this.icon)
+              .fontSize(18)
+              .fontColor([this.ink()])
+          }
+          Text(this.label)
+            .fontSize(15)
+            .lineHeight(20)
+            .fontWeight(600)
+            .fontColor(this.ink())
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .flexShrink(1)
+        }
       }
     }
     .width(this.compact ? undefined : '100%')
