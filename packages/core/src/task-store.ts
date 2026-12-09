@@ -665,7 +665,8 @@ export const MIGRATIONS = [
   `ALTER TABLE conversation_stages ADD COLUMN isolated_history INTEGER NOT NULL DEFAULT 0;`,
   // A handed-out task's call nothing can change any more (TaskCallStore.settle): left out of every pass.
   `ALTER TABLE task_calls ADD COLUMN settled INTEGER NOT NULL DEFAULT 0;
-   CREATE INDEX idx_task_calls_unsettled ON task_calls(settled);`
+   CREATE INDEX idx_task_calls_unsettled ON task_calls(settled);`,
+  `ALTER TABLE discussion_posts ADD COLUMN model_settings TEXT;`
 ]
 
 
