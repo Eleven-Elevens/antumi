@@ -51,8 +51,17 @@
 
 **修改文件：**
 - `packages/desktop/src/renderer/src/components/icons.tsx`
-  - 新增三个图标组件：`DoubaoMark`、`RaccoonMark`、`DeepaiMark`（占位图标）
+  - 新增三个图标组件：`DoubaoMark`、`RaccoonMark`、`DeepaiMark`
   - 在 `AGENT_MARKS` 对象中登记三个新图标
+  - 使用从已安装应用提取的**官方图标**（PNG，经 Vite 资源导入后以 `<image href>` 渲染）：
+    - `assets/doubao.png` — 豆包工作 `Logo.png`（600×600）
+    - `assets/raccoon.png` — 小浣熊 `icon.ico` 转 PNG（128×128）
+    - `assets/deepai.png` — DeepAI Code exe 图标（256×256，`PrivateExtractIcons`）
+- `packages/desktop/src/renderer/src/components/McpSettingsSection.tsx`
+  - `SOURCE_TEXT` 补上三个新 Agent 的原生 MCP 配置路径：
+    - `doubao: ~/.doubao/mcp.json`
+    - `raccoon: ~/.antumi/raccoon-home/config/mcp.json`（实际存在）
+    - `deepai: ~/.deepai-code/userdata/mcp.json`
 
 ### 验证结果
 
@@ -105,7 +114,7 @@ omp / Hermes Agent / Qoder CN（国内版）/ 豆包工作 / 小浣熊 / DeepAI 
    - 豆包：Magpie 网关配置（已有 `doubao` CLI 2.39.2）
    - DeepAI：客户端凭据（已有 `~/.deepai-code`）
 3. **对话测试**：在真实会话中分别验证三个 Agent 的收发、工具调用和权限模式
-4. **图标优化**：当前使用占位图标，后续替换为官方 logo
+4. **图标**：已替换为官方图标（豆包 600×600、小浣熊 128×128、DeepAI 256×256）
 
 ### 影响范围
 

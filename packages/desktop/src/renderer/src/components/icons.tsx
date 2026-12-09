@@ -6,6 +6,9 @@ import geminiMark from '../assets/gemini-cli.svg'
 import codebuddyMark from '../assets/codebuddy.svg'
 import workbuddyMark from '../assets/workbuddy.svg'
 import codeartsMark from '../assets/codearts.svg'
+import doubaoMark from '../assets/doubao.png'
+import raccoonMark from '../assets/raccoon.png'
+import deepaiMark from '../assets/deepai.png'
 
 // Line icons on a 20px grid; they take the button's text color.
 const stroked = {
@@ -326,33 +329,29 @@ function KiroMark() {
   )
 }
 
-// 豆包工作 (Doubao Work) - placeholder icon
+// 豆包工作 (Doubao Work) 官方图标
 function DoubaoMark() {
   return (
-    <svg className="agent-mark" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-      <path d="M10 2C5.58 2 2 5.58 2 10s3.58 8 8 8 8-3.58 8-8-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6s2.69-6 6-6 6 2.69 6 6-2.69 6-6 6z" />
-      <circle cx="7" cy="9" r="1" />
-      <circle cx="13" cy="9" r="1" />
-      <path d="M7 13h6v1H7z" />
+    <svg className="agent-mark" viewBox="0 0 24 24" aria-hidden="true">
+      <image href={doubaoMark} width="24" height="24" />
     </svg>
   )
 }
 
-// 小浣熊 (Raccoon) - placeholder icon
+// 小浣熊 (Raccoon) 官方图标
 function RaccoonMark() {
   return (
-    <svg className="agent-mark" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-      <path d="M10 3c-1.5 0-2.8.5-3.8 1.3L4 3v4.5C3.4 8.4 3 9.7 3 11c0 3.3 2.7 6 6 6s6-2.7 6-6c0-1.3-.4-2.6-1-3.5V3l-2.2 1.3C12.8 3.5 11.5 3 10 3zm-2 7a1 1 0 110-2 1 1 0 010 2zm4 0a1 1 0 110-2 1 1 0 010 2zm-3 3h2v1H9v-1z" />
+    <svg className="agent-mark" viewBox="0 0 24 24" aria-hidden="true">
+      <image href={raccoonMark} width="24" height="24" />
     </svg>
   )
 }
 
-// DeepAI Code - placeholder icon
+// DeepAI Code 官方图标
 function DeepaiMark() {
   return (
-    <svg className="agent-mark" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-      <path d="M10 2L3 7v6l7 5 7-5V7l-7-5zm0 2.2L15 8v4l-5 3.8L5 12V8l5-3.8z" />
-      <path d="M10 6a2 2 0 100 4 2 2 0 000-4zm0 2a.5.5 0 110-1 .5.5 0 010 1z" />
+    <svg className="agent-mark" viewBox="0 0 24 24" aria-hidden="true">
+      <image href={deepaiMark} width="24" height="24" />
     </svg>
   )
 }
