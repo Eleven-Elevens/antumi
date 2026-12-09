@@ -5,10 +5,11 @@ import { ChatImageView } from '../common/ChatImageView';
 import { ChatImage, commandsOf } from '../model/chat';
 import { SavedCommand, Suggestion, Trigger, agentPicks, commandPicks, expandSaved, filePicks, placeSuggestion, rankPicks, savedCommands, squadPicks,
   triggerAt } from '../model/mentions';
-import { Session } from '../session/session';
+import { FileToSend, Session } from '../session/session';
 import { agentName, folderName } from '../model/conversation';
 import { modeName } from '../model/chat-text';
-import { NewImage, carriedImages, imageRoom, taskImageRefs } from '../model/new-attachments';
+import { NewImage, PickedFile, carriedAttachments, filesOffered, imageRoom, taskImageRefs } from '../model/new-attachments';
+import { MAX_CHAT_FILES, MAX_FILE_BYTES, fileRoom } from '../model/uploaded-files';
 import { newTaskMode, offersStartChoice, runModesOf } from '../model/task-start';
 import { say } from '../model/words';
 import { sessionFor } from '../common/SessionPage';
@@ -22,6 +23,8 @@ import { LOCKED_KEY } from '../platform/AppLock';
 import { KEYBOARD_KEY } from '../platform/Keyboard';
 import { confirmTap, tap } from '../platform/Haptics';
 import { PickedPhoto, pickPhotos } from '../platform/PhotoPicker';
+import { pickFiles, readPickedFile } from '../platform/DocumentPicker';
+import { FileCard, attachmentChoices } from '../common/FileCard';
 
 @Builder
 export function NewConversationBuilder(name: string, param: Object) {
@@ -37,7 +40,8 @@ export function NewTaskBuilder(name: string, param: Object) {
 // app's new sheet: what to do, then where, by whom and how as chips each opening a sheet, and the
 // button that starts it pinned above the keyboard. A task also has a title and whether it plans
 // first. What is written and attached stays when switching sides. Only in recent projects, which is
-// all core takes from a phone.
+// all core takes from a phone. A conversation also carries files where the computer takes them,
+// kept on the phone until it starts (model/new-attachments.ts); a task takes pictures only.
 @Component
 struct NewPage {
   @StorageProp(PALETTE_KEY) colors: PaletteColors = currentColors();
@@ -68,6 +72,11 @@ struct NewPage {
   @State start: string = 'plan';
   @State images: NewImage[] = [];
   @State uploading: number = 0;
+  // Files for the conversation side, read and sent once it starts.
+  @State files: PickedFile[] = [];
+  // The choice of pictures or files, and the picker to open once it has closed ('' for none).
+  @State addOpen: boolean = false;
+  private picking: string = '';
   // The sheet open: projects, agent, provider, mode, model or effort; '' for none.
   @State sheet: string = '';
   @State busy: boolean = false;
@@ -246,7 +255,16 @@ struct NewPage {
   private ready(): boolean {
     if (!this.operates() || this.busy || this.uploading > 0 || this.picked.length === 0 || this.pick.agent === null) return false;
     if (this.task()) return this.title.trim().length > 0;
-    return this.live().defaultModeKnown && !this.pick.loading && (this.text.trim().length > 0 || this.images.length > 0);
+    return this.live().defaultModeKnown && !this.pick.loading && (this.text.trim().length > 0 || this.images.length > 0 || this.filesShown());
+  }
+
+  // Files go with a conversation, where the computer takes them; a task keeps them aside unsent.
+  private filesTaken(): boolean {
+    return filesOffered(this.kind, this.live().filesSupported());
+  }
+
+  private filesShown(): boolean {
+    return this.filesTaken() && this.files.length > 0;
   }
 
   private async submit(): Promise<void> {
@@ -255,7 +273,8 @@ struct NewPage {
     if (agent === null || !this.ready()) return;
     confirmTap();
     this.busy = true;
-    const images = carriedImages(this.images);
+    const carried = carriedAttachments(this.kind, this.live().filesSupported(), this.images, this.files);
+    const images = carried.images;
     if (this.task()) {
       const created = await session.createTask({
         title: this.title.trim(), details: this.text.trim(), repos: this.picked, agent: agent,
@@ -269,6 +288,7 @@ struct NewPage {
     const id = await session.startConversation({
       agent: agent, projectPaths: this.picked, worktree: this.worktree && this.worktreeOffered(), text: expandSaved(this.text, this.saved) ?? this.text.trim(),
       images: images.map((image: NewImage): ChatImage => ({ id: image.id, width: image.width, height: image.height })),
+      files: carried.files.map((file: PickedFile): FileToSend => ({ name: file.name, read: (): Uint8Array => readPickedFile(file.uri, MAX_FILE_BYTES) })),
       permissionMode: this.pick.shownMode(), modelProvider: this.pick.provider, model: this.pick.pickedModel(), effort: this.pick.pickedEffort()
     });
     this.busy = false;
@@ -296,6 +316,64 @@ struct NewPage {
 
   private removeImage(id: string): void {
     this.images = this.images.filter((each: NewImage) => each.id !== id);
+  }
+
+  private plusEnabled(): boolean {
+    return imageRoom(this.images, this.uploading) > 0 || (this.filesTaken() && this.files.length < MAX_CHAT_FILES);
+  }
+
+  // A choice of pictures or files on the conversation side where the computer takes files.
+  private add(): void {
+    if (this.filesTaken()) {
+      tap();
+      this.addOpen = true;
+    } else {
+      this.addPhotos();
+    }
+  }
+
+  private chosen(): void {
+    const kind = this.picking;
+    this.picking = '';
+    if (kind === 'photos') this.addPhotos();
+    else if (kind === 'files') this.addFiles();
+  }
+
+  // Kept on the phone, each checked against core's limit now: the conversation they go into is
+  // made only on Start. A size the picker could not tell is learnt by reading the file.
+  private async addFiles(): Promise<void> {
+    const session = this.live();
+    if (fileRoom(this.files.length, 1).room === 0) {
+      session.tell(say('draft_files_full', MAX_CHAT_FILES));
+      return;
+    }
+    const picked = await pickFiles(this.getUIContext().getHostContext() as common.UIAbilityContext, MAX_CHAT_FILES - this.files.length);
+    const room = fileRoom(this.files.length, picked.length);
+    if (room.over) session.tell(say('draft_files_full', MAX_CHAT_FILES));
+    const kept: PickedFile[] = [];
+    for (const file of picked.slice(0, room.room)) {
+      let size = file.size;
+      if (size < 0) {
+        try {
+          size = readPickedFile(file.uri, MAX_FILE_BYTES).length;
+        } catch (error) {
+          session.tell(say('file_too_large', '10 MB'));
+          continue;
+        }
+      }
+      if (size > MAX_FILE_BYTES) {
+        session.tell(say('file_too_large', '10 MB'));
+        continue;
+      }
+      if (!this.files.some((each: PickedFile) => each.uri === file.uri) && !kept.some((each: PickedFile) => each.uri === file.uri)) {
+        kept.push({ uri: file.uri, name: file.name, size: size });
+      }
+    }
+    this.files = this.files.concat(kept).slice(0, MAX_CHAT_FILES);
+  }
+
+  private removeFile(uri: string): void {
+    this.files = this.files.filter((each: PickedFile) => each.uri !== uri);
   }
 
   private reconnect(): void {
@@ -385,6 +463,19 @@ struct NewPage {
   }
 
   @Builder
+  AddChoices() {
+    Column() {
+      ChoiceList({ choices: attachmentChoices(), current: [], onPick: (kind: string) => {
+        this.picking = kind;
+        this.addOpen = false;
+      } })
+    }
+    .width('100%')
+    .padding({ left: Space.inset, right: Space.inset, top: Space.xs, bottom: Space.xxl })
+    .backgroundColor(this.colors.bg)
+  }
+
+  @Builder
   Pictures() {
     Flex({ wrap: FlexWrap.Wrap }) {
       ForEach(this.images, (picture: NewImage) => {
@@ -466,6 +557,16 @@ struct NewPage {
       if (this.images.length > 0 || this.uploading > 0) {
         this.Pictures()
       }
+      if (this.filesShown()) {
+        Column({ space: Space.sm }) {
+          ForEach(this.files, (file: PickedFile) => {
+            FileCard({ name: file.name, bytes: file.size, cardWidth: 210, removable: true, onRemove: () => this.removeFile(file.uri) })
+          }, (file: PickedFile) => file.uri)
+        }
+        .alignItems(HorizontalAlign.Start)
+        .width('100%')
+        .padding({ top: 5, right: 5 })
+      }
       if (this.operates()) {
         Button({ type: ButtonType.Circle }) {
           SymbolGlyph($r('sys.symbol.plus'))
@@ -476,12 +577,16 @@ struct NewPage {
         .height(36)
         .margin({ left: -6 })
         .backgroundColor(Color.Transparent)
-        .enabled(imageRoom(this.images, this.uploading) > 0)
-        .opacity(imageRoom(this.images, this.uploading) > 0 ? 1 : 0.5)
-        .accessibilityText($r('app.string.add_image'))
+        .enabled(this.plusEnabled())
+        .opacity(this.plusEnabled() ? 1 : 0.5)
+        .accessibilityText(this.filesTaken() ? $r('app.string.add_attachment') : $r('app.string.add_image'))
         .onClick(() => {
-          this.addPhotos();
+          this.add();
         })
+        .bindSheet(this.addOpen && !this.locked, this.AddChoices(), sheetOptions($r('app.string.add_attachment'), this.colors, false, () => {
+          this.addOpen = false;
+          this.chosen();
+        }))
       }
     }
     .width('100%')
@@ -634,6 +739,15 @@ struct NewPage {
         .width('100%')
         .align(Alignment.Top)
         .scrollBar(BarState.Off)
+        if (this.live().notice !== null) {
+          // Why a start or a file did not go through: this page covers the tabs' own notice.
+          Text(this.live().notice)
+            .fontSize(13)
+            .fontColor(this.colors.danger)
+            .padding({ left: Space.inset, right: Space.inset, top: Space.xs, bottom: Space.xs })
+            .width('100%')
+            .onClick(() => this.live().dismissNotice())
+        }
         if (!this.noProjects()) {
           Column() {
             ActionButton({

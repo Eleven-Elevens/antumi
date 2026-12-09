@@ -2,6 +2,8 @@ import type { AgentCommand } from './mentions'
 import { flagOf, numberOf, numberOrNull, recordOrNull, recordsOf, textOf, textOrNull, textsOf } from '../link/json'
 import type { JsonRecord, JsonValue } from '../link/json'
 import { say } from './words'
+import { parseCachedFileReferences, parseFileReferences } from './uploaded-files'
+import type { FileReference } from './uploaded-files'
 
 // Core's chat items (packages/protocol/src/chat.ts) as the phone holds them: one flat shape, each
 // kind filling its own part, read leniently. An item of a kind this app does not know, or one it
@@ -174,13 +176,15 @@ export interface ChatItem {
   usageLimit: UsageLimit | null
   todos: Todo[]
   state: StageState | null
+  // A user message's file references: the files picked on the phone that it carries.
+  references: FileReference[]
 }
 
 
 function blank(id: string, stageId: string, revision: number, at: number, kind: string): ChatItem {
   return {
     id: id, stageId: stageId, revision: revision, at: at, kind: kind, text: '', streaming: false, images: [], delivery: null,
-    tool: null, approval: null, question: null, turn: null, notice: null, usageLimit: null, todos: [], state: null
+    tool: null, approval: null, question: null, turn: null, notice: null, usageLimit: null, todos: [], state: null, references: []
   }
 }
 
@@ -428,6 +432,7 @@ export function parseChatItem(value: JsonValue | undefined): ChatItem | null {
     item.text = textOf(record['text'], '')
     item.images = imagesOf(record['images'])
     item.delivery = textOrNull(record['delivery'])
+    item.references = parseFileReferences(record['references'])
   } else if (kind === 'assistant' || kind === 'reasoning') {
     item.text = textOf(record['text'], '')
     item.streaming = flagOf(record['streaming'])
@@ -488,6 +493,7 @@ export function parseCachedChatItem(value: JsonValue | undefined): ChatItem | nu
     item.text = textOf(record['text'], '')
     item.images = imagesOf(record['images'])
     item.delivery = textOrNull(record['delivery'])
+    item.references = parseCachedFileReferences(record['references'])
   } else if (kind === 'assistant' || kind === 'reasoning') {
     item.text = textOf(record['text'], '')
     item.streaming = flagOf(record['streaming'])

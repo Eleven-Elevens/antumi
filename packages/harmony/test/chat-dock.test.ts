@@ -81,7 +81,7 @@ describe('the request card folding', () => {
 })
 
 describe('the chat composer', () => {
-  const empty = { text: '', images: 0, uploading: false }
+  const empty = { text: '', images: 0, files: 0, uploading: false }
 
   it('is a capsule only while idle and empty', () => {
     expect(composerShape(empty, false)).toBe('pill')
@@ -89,12 +89,14 @@ describe('the chat composer', () => {
     expect(composerShape(empty, true)).toBe('box')
     expect(composerShape({ ...empty, text: 'hi' }, false)).toBe('box')
     expect(composerShape({ ...empty, images: 1 }, false)).toBe('box')
+    expect(composerShape({ ...empty, files: 1 }, false)).toBe('box')
     expect(composerShape({ ...empty, uploading: true }, false)).toBe('box')
   })
 
   it('offers stop only while busy with nothing written', () => {
     expect(composerAction(empty, true)).toBe('stop')
     expect(composerAction({ ...empty, images: 1 }, true)).toBe('send')
+    expect(composerAction({ ...empty, files: 1 }, true)).toBe('send')
     expect(composerAction({ ...empty, text: 'next' }, true)).toBe('send')
     expect(composerAction(empty, false)).toBe('send')
   })

@@ -33,6 +33,7 @@ import { ComposerChips } from '../chat/ComposerChips';
 import { BackgroundSheet } from '../chat/BackgroundSheet';
 import { QueuedMessages } from '../chat/QueuedMessages';
 import { Composer } from '../chat/Composer';
+import { MAX_CHAT_FILES, UploadedFile, textWithoutUploadedFiles, uploadedFiles } from '../model/uploaded-files';
 
 // A chat's title bar, title and subtitle: the list starts below it while the bar overlays it.
 const TITLE_BAR_HEIGHT = 56;
@@ -57,6 +58,8 @@ struct ChatPage {
   @State draft: string = '';
   // Pictures already uploaded for the message being written.
   @State draftImages: ChatImage[] = [];
+  // Files already kept in the conversation's folder for it.
+  @State draftFiles: UploadedFile[] = [];
   // How tall the dock over the bottom of the list is: with the system's glass the messages scroll
   // under it, and the list leaves this much room after its last one.
   @State dockHeight: number = 0;
@@ -372,7 +375,7 @@ struct ChatPage {
   @Builder
   UserBubble(item: ChatItem) {
     Column({ space: Space.xs }) {
-      UserMessage({ text: item.text, images: item.images, session: this.live() })
+      UserMessage({ text: textWithoutUploadedFiles(item.text, item.references), images: item.images, files: uploadedFiles(item.references), session: this.live() })
       if (this.delivery(item) !== null) {
         Row({ space: Space.sm }) {
           Text(this.deliveryText(this.delivery(item)!))
@@ -385,9 +388,12 @@ struct ChatPage {
               .onClick(() => {
                 const message = this.live().takeBack(this.conversationId, this.delivery(item)!.ref);
                 if (message === null) return;
-                this.draft = this.draft.length > 0 && message.text.length > 0 ? `${this.draft}\n${message.text}` : this.draft + message.text;
+                const text = textWithoutUploadedFiles(message.text, message.references);
+                this.draft = this.draft.length > 0 && text.length > 0 ? `${this.draft}\n${text}` : this.draft + text;
                 const held = new Set<string>(this.draftImages.map((each: ChatImage) => each.id));
                 this.draftImages = this.draftImages.concat(message.images.filter((each: ChatImage) => !held.has(each.id)));
+                const files = new Set<string>(this.draftFiles.map((each: UploadedFile) => each.path));
+                this.draftFiles = this.draftFiles.concat(uploadedFiles(message.references).filter((each: UploadedFile) => !files.has(each.path))).slice(0, MAX_CHAT_FILES);
               })
           }
         }
@@ -933,7 +939,7 @@ struct ChatPage {
             QueuedMessages({ queue: this.stage()!.queue, canInsert: this.canInsert(), conversationId: this.conversationId, session: this.live() })
           }
           Composer({
-            version: this.version, draft: $draft, draftImages: $draftImages, turnRunning: this.turnRunning(), canInsert: this.canInsert(),
+            version: this.version, draft: $draft, draftImages: $draftImages, draftFiles: $draftFiles, turnRunning: this.turnRunning(), canInsert: this.canInsert(),
             optionsOffered: this.optionsOffered(), conversationId: this.conversationId, controller: this.inputController,
             onSent: () => {
               this.scroller.scrollEdge(Edge.Bottom);

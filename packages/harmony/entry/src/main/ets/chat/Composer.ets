@@ -18,6 +18,11 @@ import { CallTargets, Session } from '../session/session';
 import { LOCKED_KEY } from '../platform/AppLock';
 import { confirmTap, tap } from '../platform/Haptics';
 import { PickedPhoto, pickPhotos } from '../platform/PhotoPicker';
+import { pickFiles, readPickedFile } from '../platform/DocumentPicker';
+import { MAX_CHAT_FILES, MAX_FILE_BYTES, UploadedFile, fileRoom } from '../model/uploaded-files';
+import { PickedFile } from '../model/new-attachments';
+import { FileCard, attachmentChoices } from '../common/FileCard';
+import { ChoiceList, sheetOptions } from '../common/Sheet';
 import { OptionsSheet, chatOptionsLocks, chatShownOptions } from './OptionsSheet';
 
 interface OptionChip {
@@ -30,11 +35,12 @@ interface OptionChip {
 const CHIP_SHARE = 0.42;
 
 // The chat's input, as the Android app's composer: idle and empty, a capsule with ＋, the options
-// button and the placeholder; focused or holding a draft, a box with the pictures, the text, and a
+// button and the placeholder; focused or holding a draft, a box with the attachments, the text, and a
 // row of ＋, chips for the model, mode and effort the next message will use (each opening the
 // options), 立刻插入 where the agent takes one, and send (or stop while a turn runs and nothing is
 // written). The field is one node in both shapes, so it keeps focus as the capsule becomes the box.
-// @ and / at the caret offer what the agent reads (model/mentions.ts).
+// @ and / at the caret offer what the agent reads (model/mentions.ts). ＋ offers pictures, and files
+// where the computer takes them; each goes up as soon as it is picked.
 @Component
 export struct Composer {
   @StorageProp(PALETTE_KEY) colors: PaletteColors = currentColors();
@@ -44,6 +50,8 @@ export struct Composer {
   @Link draft: string;
   // Pictures already uploaded for the message being written.
   @Link draftImages: ChatImage[];
+  // Files already kept in the conversation's folder for it.
+  @Link draftFiles: UploadedFile[];
   // The agent is at a turn, not only on background work: the input queues and offers a stop.
   @Prop turnRunning: boolean = false;
   // A message can go into the turn running now (the stage's steerable).
@@ -57,6 +65,9 @@ export struct Composer {
   @State focused: boolean = false;
   @State uploading: number = 0;
   @State optionsOpen: boolean = false;
+  // The choice of pictures or files, and the picker to open once it has closed ('' for none).
+  @State addOpen: boolean = false;
+  private picking: string = '';
   // Changes of the options still on their way to the computer.
   @State saving: number = 0;
   @State rowWidth: number = 0;
@@ -91,15 +102,15 @@ export struct Composer {
   }
 
   private shape(): string {
-    return composerShape({ text: this.draft, images: this.draftImages.length, uploading: this.uploading > 0 }, this.focused);
+    return composerShape({ text: this.draft, images: this.draftImages.length, files: this.draftFiles.length, uploading: this.uploading > 0 }, this.focused);
   }
 
   private canSend(): boolean {
-    return (this.draft.trim().length > 0 || this.draftImages.length > 0) && this.uploading === 0;
+    return (this.draft.trim().length > 0 || this.draftImages.length > 0 || this.draftFiles.length > 0) && this.uploading === 0;
   }
 
   private stops(): boolean {
-    return composerAction({ text: this.draft, images: this.draftImages.length, uploading: this.uploading > 0 }, this.turnRunning) === 'stop';
+    return composerAction({ text: this.draft, images: this.draftImages.length, files: this.draftFiles.length, uploading: this.uploading > 0 }, this.turnRunning) === 'stop';
   }
 
   // What the next message will use: before an agent is live, what was chosen for its start.
@@ -138,11 +149,12 @@ export struct Composer {
     confirmTap();
     // The user's own command goes as its prompt; the agent's own goes as typed.
     const expanded = this.saved !== null ? expandSaved(this.draft, this.saved) : null;
-    this.live().submit(this.conversationId, expanded ?? this.draft, this.draftImages, steer && this.canInsert);
+    this.live().submit(this.conversationId, expanded ?? this.draft, this.draftImages, steer && this.canInsert, this.draftFiles);
     this.suggestions = [];
     this.suggestionsFor = '';
     this.draft = '';
     this.draftImages = [];
+    this.draftFiles = [];
     this.onSent();
   }
 
@@ -219,6 +231,62 @@ export struct Composer {
     this.draftImages = this.draftImages.filter((each: ChatImage) => each.id !== id);
   }
 
+  // A choice of pictures or files where the computer takes files; otherwise straight to the pictures.
+  private add(): void {
+    if (this.live().filesSupported()) {
+      tap();
+      this.addOpen = true;
+    } else {
+      this.addPhotos();
+    }
+  }
+
+  // The system's picker opens once the sheet has gone: it cannot show over a sheet still closing.
+  private chosen(): void {
+    const kind = this.picking;
+    this.picking = '';
+    if (kind === 'photos') this.addPhotos();
+    else if (kind === 'files') this.addFiles();
+  }
+
+  // Up to ten files a message, each checked against core's limit, read and put in the
+  // conversation's folder at once.
+  private async addFiles(): Promise<void> {
+    const session = this.live();
+    if (fileRoom(this.draftFiles.length, 1).room === 0) {
+      session.tell(say('draft_files_full', MAX_CHAT_FILES));
+      return;
+    }
+    const picked = await pickFiles(this.getUIContext().getHostContext() as common.UIAbilityContext, MAX_CHAT_FILES - this.draftFiles.length);
+    const room = fileRoom(this.draftFiles.length + this.uploading, picked.length);
+    if (room.over) session.tell(say('draft_files_full', MAX_CHAT_FILES));
+    for (const file of picked.slice(0, room.room)) {
+      if (file.size > MAX_FILE_BYTES) {
+        session.tell(say('file_too_large', '10 MB'));
+        continue;
+      }
+      this.uploading += 1;
+      await this.uploadFile(file);
+    }
+  }
+
+  private async uploadFile(file: PickedFile): Promise<void> {
+    let bytes: Uint8Array | null = null;
+    try {
+      bytes = readPickedFile(file.uri, MAX_FILE_BYTES);
+    } catch (error) {
+      this.live().tell(say('file_pick_failed'));
+    }
+    const uploaded = bytes === null ? null : await this.live().uploadFile(bytes, file.name, this.conversationId);
+    this.uploading -= 1;
+    if (uploaded === null || this.draftFiles.length >= MAX_CHAT_FILES || this.draftFiles.some((each: UploadedFile) => each.path === uploaded.path)) return;
+    this.draftFiles = this.draftFiles.concat([uploaded]);
+  }
+
+  private removeFile(path: string): void {
+    this.draftFiles = this.draftFiles.filter((each: UploadedFile) => each.path !== path);
+  }
+
   private placeholder(): Resource {
     if (this.canInsert) return $r('app.string.insert_placeholder');
     return this.turnRunning ? $r('app.string.queue_placeholder') : $r('app.string.message_placeholder');
@@ -241,8 +309,8 @@ export struct Composer {
 
   @Builder
   Plus() {
-    this.Round($r('sys.symbol.plus'), $r('app.string.add_image'), () => {
-      this.addPhotos();
+    this.Round($r('sys.symbol.plus'), this.live().filesSupported() ? $r('app.string.add_attachment') : $r('app.string.add_image'), () => {
+      this.add();
     })
   }
 
@@ -286,6 +354,31 @@ export struct Composer {
       .backgroundColor(this.canSend() ? this.colors.accent : this.colors.sunken)
       .onClick(() => this.send())
     }
+  }
+
+  @Builder
+  Files() {
+    Column({ space: Space.sm }) {
+      ForEach(this.draftFiles, (file: UploadedFile) => {
+        FileCard({ name: file.name, bytes: file.size, cardWidth: 210, removable: true, onRemove: () => this.removeFile(file.path) })
+      }, (file: UploadedFile) => file.path)
+    }
+    .alignItems(HorizontalAlign.Start)
+    .width('100%')
+    .padding({ top: 5, right: 5 })
+  }
+
+  @Builder
+  AddChoices() {
+    Column() {
+      ChoiceList({ choices: attachmentChoices(), current: [], onPick: (kind: string) => {
+        this.picking = kind;
+        this.addOpen = false;
+      } })
+    }
+    .width('100%')
+    .padding({ left: Space.inset, right: Space.inset, top: Space.xs, bottom: Space.xxl })
+    .backgroundColor(this.colors.bg)
   }
 
   @Builder
@@ -402,6 +495,9 @@ export struct Composer {
         if (this.shape() === 'box' && (this.draftImages.length > 0 || this.uploading > 0)) {
           this.Pictures()
         }
+        if (this.shape() === 'box' && this.draftFiles.length > 0) {
+          this.Files()
+        }
         Row({ space: Space.sm }) {
           if (this.shape() === 'pill') {
             this.Plus()
@@ -456,6 +552,10 @@ export struct Composer {
         const width = Number(area.width);
         if (Math.abs(width - this.rowWidth) > 1) this.rowWidth = width;
       })
+      .bindSheet(this.addOpen && !this.locked, this.AddChoices(), sheetOptions($r('app.string.add_attachment'), this.colors, false, () => {
+        this.addOpen = false;
+        this.chosen();
+      }))
     }
     .width('100%')
     .bindSheet(this.optionsOpen && !this.locked, this.Options(), {

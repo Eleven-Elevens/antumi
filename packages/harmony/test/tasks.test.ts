@@ -5,7 +5,7 @@ import { checkCancel, checkChatResume, checkMove, checkStart, parseTask, type Ta
 import { newTaskMode, offersStartChoice, startBlockerOf, startModeOf } from '../entry/src/main/ets/model/task-start'
 import { taskActions, taskByline, taskMenu } from '../entry/src/main/ets/model/task-board'
 import { parseAgentProfile, type AgentProfile } from '../entry/src/main/ets/model/agents'
-import { MAX_IMAGE_NAME_LENGTH, NEW_IMAGE_LIMIT, carriedImages, imageRoom, taskImageRefs, type NewImage } from '../entry/src/main/ets/model/new-attachments'
+import { MAX_IMAGE_NAME_LENGTH, NEW_IMAGE_LIMIT, carriedAttachments, filesOffered, imageRoom, taskImageRefs, type NewImage, type PickedFile } from '../entry/src/main/ets/model/new-attachments'
 import { MAX_CHAT_IMAGES, MAX_IMAGE_NAME_LENGTH as PROTOCOL_NAME_LENGTH } from '@antumi/protocol'
 import { useResourceWords } from './words'
 
@@ -149,8 +149,9 @@ describe('the actions of a task page', () => {
   })
 })
 
-describe('the new page\'s pictures', () => {
+describe('the new page\'s attachments', () => {
   const image = (id: string, name = `${id}.png`): NewImage => ({ id, width: 10, height: 10, name })
+  const file: PickedFile = { uri: 'file://docs/storage/notes.txt', name: 'notes.txt', size: 12 }
 
   it('has protocol\'s limits', () => {
     expect(NEW_IMAGE_LIMIT).toBe(MAX_CHAT_IMAGES)
@@ -159,9 +160,25 @@ describe('the new page\'s pictures', () => {
 
   it('never carries more pictures than either side takes, nor picks more than fit', () => {
     const many = Array.from({ length: NEW_IMAGE_LIMIT + 2 }, (_, index) => image(String(index)))
-    expect(carriedImages(many)).toHaveLength(NEW_IMAGE_LIMIT)
+    expect(carriedAttachments('task', true, many, []).images).toHaveLength(NEW_IMAGE_LIMIT)
+    expect(carriedAttachments('conversation', true, many, []).images).toHaveLength(NEW_IMAGE_LIMIT)
     expect(imageRoom([image('a')], 2)).toBe(NEW_IMAGE_LIMIT - 3)
     expect(imageRoom(many, 0)).toBe(0)
+  })
+
+  it('carries pictures and files to a new conversation where the computer takes files', () => {
+    expect(carriedAttachments('conversation', true, [image('a')], [file])).toEqual({ images: [image('a')], files: [file] })
+    expect(filesOffered('conversation', true)).toBe(true)
+  })
+
+  it('offers no files where the computer does not take them', () => {
+    expect(filesOffered('conversation', false)).toBe(false)
+    expect(carriedAttachments('conversation', false, [image('a')], [file]).files).toEqual([])
+  })
+
+  it('carries only pictures to a task, keeping files for the conversation side', () => {
+    expect(filesOffered('task', true)).toBe(false)
+    expect(carriedAttachments('task', true, [image('a')], [file])).toEqual({ images: [image('a')], files: [] })
   })
 
   it('names a task\'s pictures within the task\'s limit', () => {

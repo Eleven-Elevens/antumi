@@ -1,18 +1,19 @@
 // How the chat composer is drawn, as the Android app's composer-state.ts: a one-line capsule while
-// idle and empty, a box once it is in use, and which round button sits at its end. The phone sends
-// pictures only, so a draft is its text, its pictures and whether one is still going up.
+// idle and empty, a box once it is in use, and which round button sits at its end. A draft is its
+// text, its pictures and files, and whether one is still going up.
 
 export interface ComposerDraft {
   text: string
   images: number
+  files: number
   uploading: boolean
 }
 
 export function draftEmpty(draft: ComposerDraft): boolean {
-  return draft.text.trim() === '' && draft.images === 0
+  return draft.text.trim() === '' && draft.images === 0 && draft.files === 0
 }
 
-// The box holds the pictures, the field and the option chips; the capsule only the field.
+// The box holds the attachments, the field and the option chips; the capsule only the field.
 export function composerShape(draft: ComposerDraft, focused: boolean): string {
   return focused || !draftEmpty(draft) || draft.uploading ? 'box' : 'pill'
 }

@@ -2811,6 +2811,46 @@
     {
       "name": "undo",
       "value": "撤销"
+    },
+    {
+      "name": "add_attachment",
+      "value": "添加附件"
+    },
+    {
+      "name": "photos",
+      "value": "照片"
+    },
+    {
+      "name": "photos_hint",
+      "value": "从相册选择图片"
+    },
+    {
+      "name": "files",
+      "value": "文件"
+    },
+    {
+      "name": "files_hint",
+      "value": "选择文档、压缩包等任意文件"
+    },
+    {
+      "name": "file_name",
+      "value": "文件"
+    },
+    {
+      "name": "file_pick_failed",
+      "value": "无法读取所选文件"
+    },
+    {
+      "name": "file_too_large",
+      "value": "文件不能超过 %s"
+    },
+    {
+      "name": "remove_file",
+      "value": "移除文件"
+    },
+    {
+      "name": "draft_files_full",
+      "value": "一条消息最多添加 %d 个文件。"
     }
   ]
 }

@@ -15,6 +15,7 @@ import { homeOf, listedAgents } from '../entry/src/main/ets/model/agents'
 import { workSections } from '../entry/src/main/ets/model/agent-work'
 import { runUnderWay } from '../entry/src/main/ets/model/routines'
 import { backgroundLabel, backgroundWork, bareCommand, limitAt } from '../entry/src/main/ets/model/background'
+import { textWithoutUploadedFiles, uploadedFiles } from '../entry/src/main/ets/model/uploaded-files'
 import { createHash } from 'node:crypto'
 import { until } from '../../core/src/fake-connection'
 import { HELLO, dropSockets, nodeSocket, random, startComputer, type TestComputer } from './fixture'
@@ -489,7 +490,7 @@ describe('the HarmonyOS app\'s session against the real gateway', () => {
     expect(catalogs).toEqual(['codex:', 'claude:custom-942a7d'])
     const id = await phone.startConversation({
       agent: 'codex', projectPaths: ['/Users/me/web', '/Users/me/api'], worktree: true, text: 'fix the login',
-      images: [{ id: PICTURE_ID, width: 640, height: 480 }], permissionMode: 'acceptEdits', modelProvider: null, model: 'gpt', effort: null
+      images: [{ id: PICTURE_ID, width: 640, height: 480 }], files: [], permissionMode: 'acceptEdits', modelProvider: null, model: 'gpt', effort: null
     })
     expect(id).toBe(NEW_ID)
     await until(() => (sent.length === 1 ? true : undefined))
@@ -1243,6 +1244,122 @@ describe('the HarmonyOS app\'s session against the real gateway', () => {
     expect(phone.conversationActionsSupported()).toBe(false)
     expect(await phone.searchConversations('login')).toEqual([])
     expect(asked).toEqual(['login'])
+  })
+
+  it('uploads a file into its conversation and sends it as a file reference, and a new conversation carries one or is taken back', async () => {
+    await computer.close()
+    const commits: Array<RpcParams<'attachments.commitFile'>> = []
+    const sends: Array<RpcParams<'conversations.send'>> = []
+    const order: string[] = []
+    let chunks: Buffer[] = []
+    let failCommit = false
+    const implemented: Partial<RpcHandlers> = {
+      'conversations.list': () => [held], 'tasks.list': () => [], 'usage.list': () => [],
+      'conversations.watchChat': () => ({ items: [], before: null }),
+      'conversations.unwatchChat': () => ({ ok: true }),
+      'conversations.create': (params) => {
+        order.push('create')
+        held = conversation({ id: NEW_ID, agent: params.agent, projectPaths: params.projectPaths, sessionId: null })
+        return held
+      },
+      'conversations.continue': ({ id }) => {
+        order.push('continue')
+        return conversation({ ...held, id, sessionId: 'session-2' })
+      },
+      'conversations.delete': ({ id }) => {
+        order.push(`delete ${id}`)
+        return { ok: true }
+      },
+      'conversations.send': (params) => {
+        order.push('send')
+        sends.push(params)
+        return { ok: true }
+      },
+      'attachments.begin': () => {
+        chunks = []
+        return { uploadId: 'up-f' }
+      },
+      'attachments.append': ({ data }) => {
+        chunks.push(Buffer.from(data, 'base64'))
+        return { ok: true }
+      },
+      'attachments.commitFile': (params) => {
+        order.push(`upload ${params.name}`)
+        commits.push(params)
+        if (failCommit) throw new Rejection('disk-full')
+        return { path: `/home/me/.antumi/attachments/pasted/${params.conversationId}/uploads/${params.name}`, size: Buffer.concat(chunks).length }
+      }
+    }
+    computer = await startComputer(implemented, null, ['mobile-file-attachments', 'chat-references'])
+    const phone = session()
+    await paired(phone)
+    await until(() => (phone.conversations.size > 0 ? true : undefined))
+    expect(phone.filesSupported()).toBe(true)
+    const bytes = Uint8Array.from({ length: 512 * 1024 + 10 }, (_, index) => index % 251)
+    const file = await phone.uploadFile(bytes, '  notes.txt ', ID)
+    expect(file).toEqual({ path: `/home/me/.antumi/attachments/pasted/${ID}/uploads/notes.txt`, name: 'notes.txt', size: bytes.length })
+    expect(Buffer.concat(chunks).equals(Buffer.from(bytes))).toBe(true)
+    // Over core's limit, nothing is sent.
+    expect(await phone.uploadFile(new Uint8Array(10 * 1024 * 1024 + 1), 'big.bin', ID)).toBeNull()
+    expect(phone.notice).toBe(STRINGS.get('file_too_large')!.replace('%s', '10 MB'))
+    expect(commits).toHaveLength(1)
+
+    phone.submit(ID, '看一下', [], false, [file!])
+    await until(() => (sends.length === 1 ? true : undefined))
+    // Claude Code reads an @path.
+    expect(sends[0]).toMatchObject({ id: ID, text: `看一下\n\n@${file!.path}`, references: [{ start: '看一下\n\n'.length, target: { kind: 'file', path: file!.path, uploaded: { name: 'notes.txt', size: bytes.length } } }] })
+    // The local copy shows the file by name until the chat holds the message.
+    const local = phone.chatItems(ID).at(-1)!
+    expect(uploadedFiles(local.references)).toEqual([file])
+    expect(textWithoutUploadedFiles(local.text, local.references)).toBe('看一下')
+
+    // A new conversation: made, its file put in its folder, then started and the first message sent.
+    order.length = 0
+    const id = await phone.startConversation({
+      agent: 'claude', projectPaths: ['/Users/me/web'], worktree: false, text: '读这个', images: [], files: [{ name: 'spec.pdf', read: () => bytes }],
+      permissionMode: 'ask', modelProvider: null, model: null, effort: null
+    })
+    expect(id).toBe(NEW_ID)
+    await until(() => (sends.length === 2 ? true : undefined))
+    expect(order).toEqual(['create', 'upload spec.pdf', 'continue', 'send'])
+    expect(sends[1]!.text).toBe(`读这个\n\n@/home/me/.antumi/attachments/pasted/${NEW_ID}/uploads/spec.pdf`)
+    // One that cannot be put there takes the conversation away again, and says why.
+    order.length = 0
+    failCommit = true
+    expect(await phone.startConversation({
+      agent: 'claude', projectPaths: ['/Users/me/web'], worktree: false, text: '读这个', images: [], files: [{ name: 'spec.pdf', read: () => bytes }],
+      permissionMode: 'ask', modelProvider: null, model: null, effort: null
+    })).toBeNull()
+    expect(order).toEqual(['create', 'upload spec.pdf', `delete ${NEW_ID}`])
+    expect(phone.notice).not.toBeNull()
+    // Nor one whose file cannot be read on the phone.
+    order.length = 0
+    failCommit = false
+    expect(await phone.startConversation({
+      agent: 'claude', projectPaths: ['/Users/me/web'], worktree: false, text: '', images: [], files: [{ name: 'gone.pdf', read: () => { throw new Error('revoked') } }],
+      permissionMode: 'ask', modelProvider: null, model: null, effort: null
+    })).toBeNull()
+    expect(order).toEqual(['create', `delete ${NEW_ID}`])
+    expect(phone.notice).toBe(STRINGS.get('file_pick_failed'))
+  })
+
+  it('offers files only where the computer takes them and the phone may operate, and sends no references to one that does not read them', async () => {
+    await computer.close()
+    const sends: Array<RpcParams<'conversations.send'>> = []
+    computer = await startComputer({
+      'conversations.list': () => [held], 'tasks.list': () => [], 'usage.list': () => [],
+      'conversations.send': (params) => {
+        sends.push(params)
+        return { ok: true }
+      }
+    }, null, ['mobile-file-attachments'])
+    const phone = session()
+    await paired(phone)
+    await until(() => (phone.conversations.size > 0 ? true : undefined))
+    expect(phone.filesSupported()).toBe(false)
+    phone.submit(ID, 'hi', [], false, [{ path: '/x/a.txt', name: 'a.txt', size: 1 }])
+    await until(() => (sends.length === 1 ? true : undefined))
+    expect(sends[0]!.references).toBeUndefined()
   })
 
   it('keeps the phone\'s key when the secret store cannot be read, rather than making a new one', async () => {

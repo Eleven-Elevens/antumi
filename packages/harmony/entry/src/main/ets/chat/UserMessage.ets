@@ -4,8 +4,10 @@ import { ChatImage } from '../model/chat';
 import { MessageBlock, QuotedPassage, messageBlocks, parseQuotes } from '../model/message-quotes';
 import { PaletteColors } from '../model/palettes';
 import { Session } from '../session/session';
+import { UploadedFile } from '../model/uploaded-files';
+import { FileCard } from '../common/FileCard';
 
-// What the user said, as they said it (the Android app's UserMessage): its pictures, the passages
+// What the user said, as they said it (the Android app's UserMessage): its pictures and files, the passages
 // of a reply it opens by quoting as cards (the desktop's quote form), and the rest in the bubble,
 // where Markdown quote lines (a to-do handed over, say) are drawn as quotes and the rest stays as
 // written.
@@ -14,6 +16,8 @@ export struct UserMessage {
   @StorageProp(PALETTE_KEY) colors: PaletteColors = currentColors();
   @Prop text: string = '';
   @Prop images: ChatImage[] = [];
+  // Files picked on the phone that it carries, shown by name rather than by their path in the text.
+  @Prop files: UploadedFile[] = [];
   session: Session | null = null;
 
   private quotes(): QuotedPassage[] {
@@ -35,6 +39,9 @@ export struct UserMessage {
         }
         .width('100%')
       }
+      ForEach(this.files, (file: UploadedFile) => {
+        FileCard({ name: file.name, bytes: file.size })
+      }, (file: UploadedFile) => file.path)
       ForEach(this.quotes(), (quote: QuotedPassage) => {
         Column({ space: Space.xs }) {
           Text(quote.text)
