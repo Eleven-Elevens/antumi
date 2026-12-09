@@ -1185,10 +1185,6 @@
       "value": "新会话"
     },
     {
-      "name": "first_message_placeholder",
-      "value": "想让 Agent 做什么？"
-    },
-    {
       "name": "new_worktree",
       "value": "新 worktree"
     },
@@ -1371,10 +1367,6 @@
     {
       "name": "project",
       "value": "项目"
-    },
-    {
-      "name": "also_projects",
-      "value": "还有 %s"
     },
     {
       "name": "add_image",
@@ -2307,6 +2299,406 @@
     {
       "name": "chip_effort",
       "value": "强度"
+    },
+    {
+      "name": "mode_desc_claude_ask",
+      "value": "改文件、运行命令前都先问你"
+    },
+    {
+      "name": "mode_desc_claude_acceptedits",
+      "value": "改文件不再问，运行命令仍会问"
+    },
+    {
+      "name": "mode_desc_claude_plan",
+      "value": "只读代码、给出计划，你确认后才动手"
+    },
+    {
+      "name": "mode_desc_claude_auto",
+      "value": "由模型判断哪些操作要先问你"
+    },
+    {
+      "name": "mode_desc_claude_bypass",
+      "value": "什么都不问，也不受限制"
+    },
+    {
+      "name": "mode_desc_codex_ask",
+      "value": "每一步都先问你"
+    },
+    {
+      "name": "mode_desc_codex_acceptedits",
+      "value": "在项目里自由修改，越界时才问"
+    },
+    {
+      "name": "mode_desc_codex_plan",
+      "value": "只读代码、给出计划，你确认后才动手"
+    },
+    {
+      "name": "mode_desc_codex_readonly",
+      "value": "只能读，不能修改文件"
+    },
+    {
+      "name": "mode_desc_codex_bypass",
+      "value": "什么都不问，也不受沙箱限制"
+    },
+    {
+      "name": "mode_desc_cursor_ask",
+      "value": "Cursor 原生 Agent 模式，审批按 CLI 提供的选项处理"
+    },
+    {
+      "name": "mode_desc_cursor_plan",
+      "value": "先探索代码并制定计划，确认后执行"
+    },
+    {
+      "name": "mode_desc_cursor_auto",
+      "value": "Cursor 的分类器自动放行安全的工具调用，其余仍会询问（Cursor CLI --auto-review）；切换会重启会话进程"
+    },
+    {
+      "name": "mode_desc_cursor_readonly",
+      "value": "Cursor 原生 Ask 模式，用于提问和理解代码"
+    },
+    {
+      "name": "mode_desc_cursor_bypass",
+      "value": "工具调用不再询问，明确禁止的除外（Cursor CLI --force）；切换会重启会话进程"
+    },
+    {
+      "name": "mode_desc_opencode_ask",
+      "value": "OpenCode 的 Build agent，按你的 OpenCode 权限配置执行（默认什么都不问）"
+    },
+    {
+      "name": "mode_desc_opencode_acceptedits",
+      "value": "在项目里自由修改、运行命令；项目外的操作直接拒绝，不会停下来问"
+    },
+    {
+      "name": "mode_desc_opencode_plan",
+      "value": "探索代码、制定计划，不修改文件"
+    },
+    {
+      "name": "mode_desc_opencode_readonly",
+      "value": "只能读，不能修改文件；运行命令前先问你"
+    },
+    {
+      "name": "mode_desc_opencode_bypass",
+      "value": "什么都不问，不管你的 OpenCode 权限配置"
+    },
+    {
+      "name": "mode_desc_pi_ask",
+      "value": "Pi 原本的工作方式：所有工具直接运行，不会停下来问"
+    },
+    {
+      "name": "mode_desc_pi_acceptedits",
+      "value": "在项目里自由修改、运行命令；改项目外的文件直接拒绝，不会停下来问"
+    },
+    {
+      "name": "mode_desc_pi_plan",
+      "value": "只读代码、给出计划，你确认后才动手"
+    },
+    {
+      "name": "mode_desc_pi_readonly",
+      "value": "只能读和搜索文件；改文件和会改东西的命令直接拒绝，不会问"
+    },
+    {
+      "name": "mode_desc_pi_bypass",
+      "value": "和默认一样，什么都不问，项目外也照样改"
+    },
+    {
+      "name": "mode_desc_dsh_ask",
+      "value": "在项目沙箱内编辑和运行命令；扩大权限前先问你"
+    },
+    {
+      "name": "mode_desc_dsh_acceptedits",
+      "value": "在项目里编辑和运行命令；越界操作直接拒绝，不会停下来问"
+    },
+    {
+      "name": "mode_desc_dsh_plan",
+      "value": "只读探索并提交计划，你批准后才执行"
+    },
+    {
+      "name": "mode_desc_dsh_readonly",
+      "value": "只读和搜索文件，拒绝修改及有副作用的工具"
+    },
+    {
+      "name": "mode_desc_dsh_bypass",
+      "value": "不限制文件访问，也不请求工具审批"
+    },
+    {
+      "name": "mode_desc_antigravity_ask",
+      "value": "按权限设置执行，改文件、运行命令前先问你"
+    },
+    {
+      "name": "mode_desc_antigravity_acceptedits",
+      "value": "直接批准工作区内的文件修改，其他操作仍会问"
+    },
+    {
+      "name": "mode_desc_antigravity_plan",
+      "value": "先分析并制定执行计划，再开始动手"
+    },
+    {
+      "name": "mode_desc_antigravity_auto",
+      "value": "自动批准文件修改和安全命令，不可逆操作前先问你"
+    },
+    {
+      "name": "mode_desc_antigravity_bypass",
+      "value": "所有工具直接运行，不再询问"
+    },
+    {
+      "name": "mode_desc_zcode_ask",
+      "value": "每次修改文件或运行有风险的命令前先问你"
+    },
+    {
+      "name": "mode_desc_zcode_acceptedits",
+      "value": "直接修改项目里的文件，其他操作仍会询问"
+    },
+    {
+      "name": "mode_desc_zcode_plan",
+      "value": "只读代码、给出计划，你确认后才动手"
+    },
+    {
+      "name": "mode_desc_zcode_auto",
+      "value": "自己往下做，有风险时才问你"
+    },
+    {
+      "name": "mode_desc_zcode_readonly",
+      "value": "只能读，不能修改文件；运行有风险的命令前先问你"
+    },
+    {
+      "name": "mode_desc_zcode_bypass",
+      "value": "修改和运行命令都不再询问"
+    },
+    {
+      "name": "mode_desc_kimi_ask",
+      "value": "按 Kimi Code 的手动审批规则执行"
+    },
+    {
+      "name": "mode_desc_kimi_plan",
+      "value": "探索代码、制定计划，确认后再修改"
+    },
+    {
+      "name": "mode_desc_kimi_auto",
+      "value": "由 Kimi Code 自动批准安全操作，其他操作仍会询问"
+    },
+    {
+      "name": "mode_desc_kimi_bypass",
+      "value": "所有工具直接运行，不再询问"
+    },
+    {
+      "name": "mode_desc_gemini_ask",
+      "value": "需要授权的工具运行前询问"
+    },
+    {
+      "name": "mode_desc_gemini_acceptedits",
+      "value": "自动批准文件编辑，其他工具仍可能询问"
+    },
+    {
+      "name": "mode_desc_gemini_plan",
+      "value": "探索代码、制定计划，确认后再修改"
+    },
+    {
+      "name": "mode_desc_gemini_bypass",
+      "value": "所有工具直接运行，不再询问"
+    },
+    {
+      "name": "mode_desc_codebuddy_ask",
+      "value": "每个工具第一次使用前先问你"
+    },
+    {
+      "name": "mode_desc_codebuddy_acceptedits",
+      "value": "改文件不再问，其他操作仍会问"
+    },
+    {
+      "name": "mode_desc_codebuddy_plan",
+      "value": "只读代码、给出计划，你确认后才动手"
+    },
+    {
+      "name": "mode_desc_codebuddy_auto",
+      "value": "由 AI 审查每个操作并直接放行或拦下，不再问你"
+    },
+    {
+      "name": "mode_desc_codebuddy_bypass",
+      "value": "所有工具直接运行，不再询问"
+    },
+    {
+      "name": "mode_desc_codearts_ask",
+      "value": "码道自己的 Build：改文件不问，命令在它的沙箱里运行，有风险的先问你"
+    },
+    {
+      "name": "mode_desc_codearts_acceptedits",
+      "value": "在项目里自由修改、运行命令；项目外的操作和码道认为有风险的命令直接拒绝，不会停下来问"
+    },
+    {
+      "name": "mode_desc_codearts_plan",
+      "value": "读代码、给出计划；不修改文件，也不运行命令"
+    },
+    {
+      "name": "mode_desc_codearts_readonly",
+      "value": "只读文件、回答问题；不修改文件，也不运行命令"
+    },
+    {
+      "name": "mode_desc_codearts_bypass",
+      "value": "什么都不问；命令仍按码道的运行模式执行"
+    },
+    {
+      "name": "mode_desc_trae_acceptedits",
+      "value": "在项目里自由修改，越界时才问"
+    },
+    {
+      "name": "mode_desc_trae_plan",
+      "value": "只读代码、给出计划，你确认后才动手"
+    },
+    {
+      "name": "mode_desc_trae_auto",
+      "value": "权限同工作区编辑，需要确认的操作交给 AI 审查"
+    },
+    {
+      "name": "mode_desc_trae_bypass",
+      "value": "什么都不问，也不受沙箱限制"
+    },
+    {
+      "name": "mode_desc_omp_ask",
+      "value": "读和搜索直接运行；改文件、会改东西的命令和其他工具先问你"
+    },
+    {
+      "name": "mode_desc_omp_acceptedits",
+      "value": "在项目里自由修改、运行命令；改项目外的文件直接拒绝，不会停下来问"
+    },
+    {
+      "name": "mode_desc_omp_plan",
+      "value": "只读代码、给出计划，你确认后才动手"
+    },
+    {
+      "name": "mode_desc_omp_readonly",
+      "value": "只能读和搜索文件；改文件和会改东西的命令直接拒绝，不会问"
+    },
+    {
+      "name": "mode_desc_omp_bypass",
+      "value": "什么都不问，项目外也照样改"
+    },
+    {
+      "name": "mode_desc_hermes_ask",
+      "value": "编辑前与危险命令前询问"
+    },
+    {
+      "name": "mode_desc_hermes_acceptedits",
+      "value": "工作区与临时目录的编辑自动放行，敏感路径仍询问"
+    },
+    {
+      "name": "mode_desc_hermes_auto",
+      "value": "本会话文件编辑自动放行，敏感路径与危险命令仍询问"
+    },
+    {
+      "name": "mode_desc_workbuddy_ask",
+      "value": "每个工具第一次使用前先问你"
+    },
+    {
+      "name": "mode_desc_workbuddy_acceptedits",
+      "value": "改文件不再问，其他操作仍会问"
+    },
+    {
+      "name": "mode_desc_workbuddy_plan",
+      "value": "只读代码、给出计划，你确认后才动手"
+    },
+    {
+      "name": "mode_desc_workbuddy_auto",
+      "value": "由 AI 审查每个操作并直接放行或拦下，不再问你"
+    },
+    {
+      "name": "mode_desc_workbuddy_bypass",
+      "value": "所有工具直接运行，不再询问"
+    },
+    {
+      "name": "mode_desc_mcode_ask",
+      "value": "按 MiniMax Code 的默认规则请求批准"
+    },
+    {
+      "name": "mode_desc_mcode_auto",
+      "value": "由 MiniMax Code 自动判断工具请求"
+    },
+    {
+      "name": "mode_desc_mcode_bypass",
+      "value": "运行工具时跳过审批"
+    },
+    {
+      "name": "mode_desc_qoder_ask",
+      "value": "按 Qoder 的默认规则在执行敏感工具前先询问"
+    },
+    {
+      "name": "mode_desc_qoder_acceptedits",
+      "value": "编辑文件不再询问，其他操作仍会询问"
+    },
+    {
+      "name": "mode_desc_qoder_auto",
+      "value": "由安全分类器自动放行或拦截工具调用"
+    },
+    {
+      "name": "mode_desc_qoder_bypass",
+      "value": "所有工具直接运行，不再询问"
+    },
+    {
+      "name": "mode_desc_qodercn_ask",
+      "value": "按 Qoder 的默认规则在执行敏感工具前先询问"
+    },
+    {
+      "name": "mode_desc_qodercn_acceptedits",
+      "value": "编辑文件不再询问，其他操作仍会询问"
+    },
+    {
+      "name": "mode_desc_qodercn_auto",
+      "value": "由安全分类器自动放行或拦截工具调用"
+    },
+    {
+      "name": "mode_desc_qodercn_bypass",
+      "value": "所有工具直接运行，不再询问"
+    },
+    {
+      "name": "mode_desc_kiro_ask",
+      "value": "修改文件或执行受限操作前先询问（Supervised）"
+    },
+    {
+      "name": "mode_desc_kiro_acceptedits",
+      "value": "自动批准文件修改与常规工具，受限操作仍遵循 Kiro 权限规则（Autopilot）"
+    },
+    {
+      "name": "what_to_do",
+      "value": "要做什么…"
+    },
+    {
+      "name": "start",
+      "value": "开始"
+    },
+    {
+      "name": "start_way",
+      "value": "开始方式"
+    },
+    {
+      "name": "plan_first",
+      "value": "先规划"
+    },
+    {
+      "name": "plan_first_hint",
+      "value": "先出计划，你确认后再改代码"
+    },
+    {
+      "name": "run_directly_hint",
+      "value": "按所选权限直接开始"
+    },
+    {
+      "name": "syncing_permission_mode",
+      "value": "正在同步默认权限模式…"
+    },
+    {
+      "name": "default_permission_fallback",
+      "value": "默认「%1$s」暂不被 %2$s 支持，已采用「%3$s」"
+    },
+    {
+      "name": "default_permission_fallback_with_description",
+      "value": "默认「%1$s」暂不被 %2$s 支持，已采用「%3$s」：%4$s"
+    },
+    {
+      "name": "worktree_needs_git",
+      "value": "选中的项目都是 Git 仓库才能新建 worktree"
+    },
+    {
+      "name": "image_name",
+      "value": "图片"
     },
     {
       "name": "chip_status",

@@ -12,7 +12,7 @@
     },
     {
       "name": "new",
-      "pageSourceFile": "src/main/ets/pages/NewConversation.ets",
+      "pageSourceFile": "src/main/ets/pages/New.ets",
       "buildFunction": "NewConversationBuilder"
     },
     {
@@ -27,7 +27,7 @@
     },
     {
       "name": "newTask",
-      "pageSourceFile": "src/main/ets/pages/NewTask.ets",
+      "pageSourceFile": "src/main/ets/pages/New.ets",
       "buildFunction": "NewTaskBuilder"
     },
     {

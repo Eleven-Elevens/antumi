@@ -211,3 +211,8 @@ export const CONTEXT_COMPACTED = '对话上下文已压缩'
 export function modeName(agent: string, mode: string): string {
   return sayIfKnown(`mode_${resourceKey(agent)}_${resourceKey(mode)}`) ?? mode
 }
+
+// What the mode lets the agent do, as its descriptor says; null for a mode without one.
+export function modeDescription(agent: string, mode: string): string | null {
+  return sayIfKnown(`mode_desc_${resourceKey(agent)}_${resourceKey(mode)}`)
+}

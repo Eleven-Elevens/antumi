@@ -1,5 +1,7 @@
-import { PALETTE_KEY, Space, currentColors } from './Theme';
+import { PALETTE_KEY, Radius, Space, Type, currentColors } from './Theme';
 import { PaletteColors } from '../model/palettes';
+import { say } from '../model/words';
+import { tap } from '../platform/Haptics';
 
 // A panel rising from the bottom over the page, as the Android app's sheet.tsx: the system's sheet
 // (rounded top, grabber, its title and round close button), on the page's colour so the cards in
@@ -43,4 +45,67 @@ export struct SheetBody {
 
 @Builder
 function nothing() {
+}
+
+export interface SheetChoice {
+  value: string;
+  label: string;
+  // A line under the label, '' for none.
+  detail: string;
+}
+
+// One pick from a list, in a card, the current ones checked, as the Android app's ChoiceList.
+@Component
+export struct ChoiceList {
+  @StorageProp(PALETTE_KEY) colors: PaletteColors = currentColors();
+  @Prop choices: SheetChoice[] = [];
+  @Prop current: string[] = [];
+  @Prop detailLines: number = 1;
+  onPick: (value: string) => void = () => {};
+
+  build() {
+    Column() {
+      ForEach(this.choices, (choice: SheetChoice, index: number) => {
+        Row({ space: Space.md }) {
+          Column({ space: 2 }) {
+            Text(choice.label)
+              .fontSize(Type.rowTitle.size + 1)
+              .lineHeight(Type.rowTitle.line + 2)
+              .fontWeight(this.current.indexOf(choice.value) >= 0 ? 600 : 400)
+              .fontColor(this.colors.text)
+            if (choice.detail.length > 0) {
+              Text(choice.detail)
+                .fontSize(Type.rowSub.size)
+                .lineHeight(Type.rowSub.line)
+                .fontColor(this.colors.textMuted)
+                .maxLines(this.detailLines)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+            }
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+          if (this.current.indexOf(choice.value) >= 0) {
+            SymbolGlyph($r('sys.symbol.checkmark'))
+              .fontSize(18)
+              .fontColor([this.colors.selected])
+          }
+        }
+        .width('100%')
+        .constraintSize({ minHeight: 48 })
+        .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+        .border({ width: { top: index === 0 ? 0 : 0.5 }, color: { top: this.colors.border } })
+        .stateStyles({ pressed: { .backgroundColor(this.colors.press) }, normal: { .backgroundColor(Color.Transparent) } })
+        .accessibilityGroup(true)
+        .accessibilityDescription(this.current.indexOf(choice.value) >= 0 ? say('current') : '')
+        .onClick(() => {
+          tap();
+          this.onPick(choice.value);
+        })
+      }, (choice: SheetChoice, index: number) => `${index}:${choice.value}:${choice.label}:${this.current.indexOf(choice.value) >= 0}`)
+    }
+    .width('100%')
+    .borderRadius(Radius.group)
+    .backgroundColor(this.colors.surface)
+    .clip(true)
+  }
 }

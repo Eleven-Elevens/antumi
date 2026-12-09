@@ -5,10 +5,12 @@ import { checkCancel, checkChatResume, checkMove, checkStart, parseTask, type Ta
 import { newTaskMode, offersStartChoice, startBlockerOf, startModeOf } from '../entry/src/main/ets/model/task-start'
 import { taskActions, taskByline, taskMenu } from '../entry/src/main/ets/model/task-board'
 import { parseAgentProfile, type AgentProfile } from '../entry/src/main/ets/model/agents'
+import { MAX_IMAGE_NAME_LENGTH, NEW_IMAGE_LIMIT, carriedImages, imageRoom, taskImageRefs, type NewImage } from '../entry/src/main/ets/model/new-attachments'
+import { MAX_CHAT_IMAGES, MAX_IMAGE_NAME_LENGTH as PROTOCOL_NAME_LENGTH } from '@antumi/protocol'
 import { useResourceWords } from './words'
 
-// A task's page and the new page's task side, as the Android app's task-start.test.ts and
-// task-board.test.ts state them; the rules ported from protocol are
+// A task's page and the new page's task side, as the Android app's task-start.test.ts,
+// task-board.test.ts and new-attachments.test.ts state them; the rules ported from protocol are
 // checked against protocol itself.
 
 beforeAll(() => useResourceWords())
@@ -144,5 +146,26 @@ describe('the actions of a task page', () => {
     expect(taskMenu(task(), true)).toEqual(['markDone', 'cancel'])
     expect(taskMenu(task({ status: 'review' }), true)).toEqual(['cancel'])
     expect(taskMenu(task({ status: 'done' }), true)).toEqual([])
+  })
+})
+
+describe('the new page\'s pictures', () => {
+  const image = (id: string, name = `${id}.png`): NewImage => ({ id, width: 10, height: 10, name })
+
+  it('has protocol\'s limits', () => {
+    expect(NEW_IMAGE_LIMIT).toBe(MAX_CHAT_IMAGES)
+    expect(MAX_IMAGE_NAME_LENGTH).toBe(PROTOCOL_NAME_LENGTH)
+  })
+
+  it('never carries more pictures than either side takes, nor picks more than fit', () => {
+    const many = Array.from({ length: NEW_IMAGE_LIMIT + 2 }, (_, index) => image(String(index)))
+    expect(carriedImages(many)).toHaveLength(NEW_IMAGE_LIMIT)
+    expect(imageRoom([image('a')], 2)).toBe(NEW_IMAGE_LIMIT - 3)
+    expect(imageRoom(many, 0)).toBe(0)
+  })
+
+  it('names a task\'s pictures within the task\'s limit', () => {
+    expect(taskImageRefs([image('a', '  shot.png ')])).toEqual([{ id: 'a', name: 'shot.png' }])
+    expect(taskImageRefs([image('b', 'x'.repeat(300))])[0]!.name).toHaveLength(MAX_IMAGE_NAME_LENGTH)
   })
 })

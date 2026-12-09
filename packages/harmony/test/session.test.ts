@@ -488,7 +488,7 @@ describe('the HarmonyOS app\'s session against the real gateway', () => {
     expect(catalogs).toEqual(['codex:', 'claude:custom-942a7d'])
     const id = await phone.startConversation({
       agent: 'codex', projectPaths: ['/Users/me/web', '/Users/me/api'], worktree: true, text: 'fix the login',
-      permissionMode: 'acceptEdits', modelProvider: null, model: 'gpt', effort: null
+      images: [{ id: PICTURE_ID, width: 640, height: 480 }], permissionMode: 'acceptEdits', modelProvider: null, model: 'gpt', effort: null
     })
     expect(id).toBe(NEW_ID)
     await until(() => (sent.length === 1 ? true : undefined))
@@ -497,7 +497,8 @@ describe('the HarmonyOS app\'s session against the real gateway', () => {
       `continue ${NEW_ID}`,
       `send ${NEW_ID}`
     ])
-    expect(sent[0]).toMatchObject({ id: NEW_ID, text: 'fix the login', queue: true })
+    // The pictures picked on the new page go with the first message.
+    expect(sent[0]).toMatchObject({ id: NEW_ID, text: 'fix the login', images: [PICTURE_ID], queue: true })
     expect(phone.conversations.get(NEW_ID)).toMatchObject({ agent: 'codex', sessionId: 'session-2' })
   })
 
@@ -530,14 +531,27 @@ describe('the HarmonyOS app\'s session against the real gateway', () => {
     expect(await phone.startTask('task-1', 'acceptEdits')).toMatchObject({ status: 'running', conversationId: ID })
     expect(await phone.finishTask('task-1')).toMatchObject({ status: 'done' })
     expect(await phone.cancelTask('task-1')).toMatchObject({ status: 'abandoned' })
-    const made = await phone.createTask({ title: 'New one', details: '', repos: ['/Users/me/web'], agent: 'codex', modelProvider: null, model: 'gpt', effort: null })
+    const made = await phone.createTask({
+      title: 'New one', details: '', repos: ['/Users/me/web'], agent: 'codex', modelProvider: null, model: 'gpt', effort: null, permissionMode: null, images: []
+    })
     expect(made).toMatchObject({ id: 'task-new', title: 'New one', agent: 'codex' })
+    // One that runs straight away keeps its mode, and its pictures by name.
+    await phone.createTask({
+      title: 'Run it', details: 'now', repos: ['/Users/me/web'], agent: 'claude', modelProvider: null, model: null, effort: null, permissionMode: 'acceptEdits',
+      images: [{ id: PICTURE_ID, name: 'shot.png' }]
+    })
     expect(steps).toEqual([
       `task.start ${JSON.stringify({ id: 'task-1', allowBypass: true, permissionMode: 'acceptEdits' })}`,
       `task.move ${JSON.stringify({ id: 'task-1', status: 'done' })}`,
       `task.cancel ${JSON.stringify({ id: 'task-1' })}`
     ])
-    expect(created).toEqual([{ title: 'New one', repos: ['/Users/me/web'], agent: 'codex', launch: { modelProvider: null, model: 'gpt', effort: null } }])
+    expect(created).toEqual([
+      { title: 'New one', repos: ['/Users/me/web'], agent: 'codex', launch: { modelProvider: null, model: 'gpt', effort: null } },
+      {
+        title: 'Run it', details: 'now', repos: ['/Users/me/web'], agent: 'claude', images: [{ id: PICTURE_ID, name: 'shot.png' }],
+        launch: { modelProvider: null, model: null, effort: null, permissionMode: 'acceptEdits' }
+      }
+    ])
     // Under review with no chat to send back to, the page offers only accepting; a phone that only
     // views is offered nothing.
     expect(taskActions(phone.tasks.get('task-2')!, phone.tasks, phone.canOperate())).toEqual([{ action: 'accept', primary: true }])
@@ -1041,6 +1055,43 @@ describe('the HarmonyOS app\'s session against the real gateway', () => {
     // Forgotten, nothing of the computer's agents or routines stays.
     phone.forget(phone.current!)
     expect([phone.agents, phone.routines, phone.disabledAgents]).toEqual([null, null, null])
+  })
+
+  it('reads the computer\'s default mode for a new conversation, follows it, and waits for it only where there is one', async () => {
+    await computer.close()
+    let asked = 0
+    computer = await startComputer({
+      'conversations.list': () => [], 'tasks.list': () => [], 'usage.list': () => [],
+      'mobile.chatDefaults': () => {
+        asked += 1
+        return { defaultPermissionMode: 'bypass', disabledAgents: [] }
+      }
+    }, null, ['default-permission-mode'])
+    const phone = session()
+    await paired(phone)
+    await until(() => (phone.defaultModeKnown ? true : undefined))
+    expect(phone.defaultPermissionMode).toBe('bypass')
+    // Only the part the computer says it has: it does not turn agents off for phones here.
+    expect(phone.disabledAgents).toEqual([])
+    computer.server.broadcast('mobile.chatDefaultsChanged', { defaultPermissionMode: null, disabledAgents: ['codex'] })
+    await until(() => (phone.defaultPermissionMode === null ? true : undefined))
+    expect(phone.disabledAgents).toEqual([])
+    expect(asked).toBe(1)
+
+    // A computer without one is not asked, and a new conversation does not wait.
+    await computer.close()
+    asked = 0
+    computer = await startComputer({
+      'conversations.list': () => [], 'tasks.list': () => [], 'usage.list': () => [],
+      'mobile.chatDefaults': () => {
+        asked += 1
+        return { defaultPermissionMode: 'bypass' }
+      }
+    })
+    const older = session()
+    await paired(older)
+    await until(() => (older.status === 'online' ? true : undefined))
+    expect([older.defaultModeKnown, older.defaultPermissionMode, asked]).toEqual([true, null, 0])
   })
 
   it('shows a view-only phone the agents but lets it open no home nor start a routine', async () => {

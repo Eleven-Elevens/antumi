@@ -22,6 +22,7 @@ import type { AgentWork } from '../model/agent-work'
 import { parseRoutineRuns, parseRoutines } from '../model/routines'
 import type { RoutineRun, RoutineSummary } from '../model/routines'
 import type { Task } from '../model/task'
+import type { TaskImageRef } from '../model/new-attachments'
 import { parseTodoGroups } from '../model/todos'
 import type { TodoGroup } from '../model/todos'
 import type { StartModel } from '../model/start'
@@ -152,6 +153,10 @@ export class Session {
   // The agents the user turned off on the computer (mobile-disabled-agents); null until read where
   // the computer says, [] where it cannot.
   disabledAgents: string[] | null = null
+  // The computer's default mode for a new conversation (default-permission-mode), null for none;
+  // defaultModeKnown false until read where the computer has one, and a new chat waits for it.
+  defaultPermissionMode: string | null = null
+  defaultModeKnown: boolean = true
   // Ask for fingerprint, face or the screen PIN when the app opens, and after a minute away.
   lockOnOpen: boolean = false
   // The look: a palette of the desktop's, and light, dark or as the system is (model/palettes.ts).
@@ -354,6 +359,7 @@ export class Session {
     this.agents = null
     this.routines = null
     this.disabledAgents = null
+    this.defaultPermissionMode = null
     this.conversations = new Map<string, Conversation>()
     this.chats = new Map<string, ChatView>()
     this.deliveries = new Map<string, Delivery[]>()
@@ -429,6 +435,8 @@ export class Session {
     if (features.indexOf('mobile-routines') < 0) this.routines = null
     if (features.indexOf('agent-mobile') < 0) this.agents = null
     this.disabledAgents = features.indexOf('mobile-disabled-agents') >= 0 ? null : []
+    this.defaultPermissionMode = null
+    this.defaultModeKnown = features.indexOf('default-permission-mode') < 0
     // A link given up on (a forgotten computer's, kept a moment to take its push back) still
     // delivers; what it says must not land in another computer's lists or cache.
     const on = (method: string, handler: (params: JsonValue) => void): void => {
@@ -535,11 +543,11 @@ export class Session {
         this.changed()
       })
     }
-    if (features.indexOf('mobile-disabled-agents') >= 0) {
+    if (features.indexOf('mobile-disabled-agents') >= 0 || features.indexOf('default-permission-mode') >= 0) {
       on('mobile.chatDefaultsChanged', (params: JsonValue) => {
-        if (!isRecord(params) || !Array.isArray(params['disabledAgents'])) return
+        if (!isRecord(params)) return
         this.defaultsRevision += 1
-        this.disabledAgents = textsOf(params['disabledAgents'])
+        this.takeChatDefaults(params)
         this.changed()
       })
     }
@@ -681,15 +689,25 @@ export class Session {
   // The agents turned off on the computer; on failure they stay unknown, and the agents ready to
   // start are then not offered (readyAgents asks again).
   private async loadChatDefaults(rpc: RpcClient): Promise<void> {
-    if (!this.hasFeature('mobile-disabled-agents')) return
+    if (!this.hasFeature('mobile-disabled-agents') && !this.hasFeature('default-permission-mode')) return
     const revision = this.defaultsRevision
     try {
       const defaults = recordOrNull(await rpc.call('mobile.chatDefaults', {}))
       if (this.rpc !== rpc || revision !== this.defaultsRevision || defaults === null) return
-      this.disabledAgents = textsOf(defaults['disabledAgents'])
+      this.takeChatDefaults(defaults)
       this.changed()
     } catch (error) {
       console.error(`[antumi] chat defaults not read: ${asError(error).message}`)
+    }
+  }
+
+  // What the computer says of new chats, each part only where it says it (a notice may leave the
+  // agents turned off out).
+  private takeChatDefaults(defaults: JsonRecord): void {
+    if (this.hasFeature('mobile-disabled-agents') && Array.isArray(defaults['disabledAgents'])) this.disabledAgents = textsOf(defaults['disabledAgents'])
+    if (this.hasFeature('default-permission-mode')) {
+      this.defaultPermissionMode = textOrNull(defaults['defaultPermissionMode'])
+      this.defaultModeKnown = true
     }
   }
 
@@ -902,7 +920,7 @@ export class Session {
     if (started === null) return created.id
     this.conversations.set(started.id, started)
     this.changed()
-    if (options.text.length > 0) this.submit(created.id, options.text)
+    if (options.text.length > 0 || options.images.length > 0) this.submit(created.id, options.text, options.images)
     return created.id
   }
 
@@ -934,11 +952,14 @@ export class Session {
     return task
   }
 
-  // A task in recent projects, the first its primary, for the agent to plan or carry out once started.
+  // A task in recent projects, the first its primary, for the agent to plan or carry out once started:
+  // in the mode given, or planning first where none is.
   async createTask(options: NewTask): Promise<Task | null> {
     const launch: JsonRecord = { modelProvider: options.modelProvider, model: options.model, effort: options.effort }
+    if (options.permissionMode !== null) launch['permissionMode'] = options.permissionMode
     const params: JsonRecord = { title: options.title, repos: options.repos, agent: options.agent, launch: launch }
     if (options.details.length > 0) params['details'] = options.details
+    if (options.images.length > 0) params['images'] = options.images.map((image: TaskImageRef): JsonRecord => ({ id: image.id, name: image.name }))
     return this.keepTask(await this.call('tasks.create', params))
   }
 
@@ -1596,6 +1617,7 @@ export interface StartOptions {
   projectPaths: string[]
   worktree: boolean
   text: string
+  images: ChatImage[]
   permissionMode: string
   modelProvider: string | null
   model: string | null
@@ -1610,6 +1632,9 @@ export interface NewTask {
   modelProvider: string | null
   model: string | null
   effort: string | null
+  // null plans first.
+  permissionMode: string | null
+  images: TaskImageRef[]
 }
 
 export interface HandoffOptions {
