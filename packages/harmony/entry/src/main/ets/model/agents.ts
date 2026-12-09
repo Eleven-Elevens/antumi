@@ -150,6 +150,8 @@ export function agentModeName(mode: string): string {
     case 'ask': return say('agent_mode_ask')
     case 'acceptEdits': return say('agent_mode_acceptedits')
     case 'auto': return say('agent_mode_auto')
+    case 'plan': return say('agent_mode_plan')
+    case 'readOnly': return say('agent_mode_readonly')
     case 'bypass': return say('agent_mode_bypass')
     default: return mode
   }

@@ -6,7 +6,9 @@ import { Session, readCache, type SessionStore } from '../entry/src/main/ets/ses
 import { conversationWaiting, listed } from '../entry/src/main/ets/model/conversation'
 import { latestState, openRequest } from '../entry/src/main/ets/model/chat'
 import { percentText, providerServes, resetText, tightestWindow, usedText } from '../entry/src/main/ets/model/usage'
-import { canCancel, canMarkDone, startBlocker, startMode } from '../entry/src/main/ets/model/task'
+import { checkCancel, checkMove } from '../entry/src/main/ets/model/task'
+import { startBlockerOf, startModeOf } from '../entry/src/main/ets/model/task-start'
+import { taskActions } from '../entry/src/main/ets/model/task-board'
 import { openTodoCount } from '../entry/src/main/ets/model/todos'
 import { homeOf, listedAgents } from '../entry/src/main/ets/model/agents'
 import { workSections } from '../entry/src/main/ets/model/agent-work'
@@ -515,16 +517,16 @@ describe('the HarmonyOS app\'s session against the real gateway', () => {
     await paired(phone)
     await until(() => (phone.tasks.size === 2 ? true : undefined))
     const first = phone.tasks.get('task-1')!
-    expect(startBlocker(first, phone.tasks)).toBeNull()
-    expect(startMode(first, phone.tasks)).toBe('acceptEdits')
+    expect(startBlockerOf(first, phone.tasks)).toBeNull()
+    expect(startModeOf(first, phone.tasks)).toBe('acceptEdits')
     // A task that builds on one not yet accepted only plans.
     const dependent = { ...first, dependsOn: ['task-2'] }
-    expect(startMode(dependent, phone.tasks)).toBe('plan')
-    expect(startBlocker({ ...dependent, conversationId: ID }, phone.tasks)).toBe('planning')
-    expect(startBlocker({ ...first, repos: [] }, phone.tasks)).toBe('missing-repo')
-    expect(startBlocker({ ...first, sourceInvestigationOnly: true }, phone.tasks)).toBe('missing-repo')
-    expect(canMarkDone(phone.tasks.get('task-2')!)).toBe(true)
-    expect(canCancel({ ...first, status: 'done' })).toBe(false)
+    expect(startModeOf(dependent, phone.tasks)).toBe('plan')
+    expect(startBlockerOf({ ...dependent, conversationId: ID }, phone.tasks)).toBe('planning')
+    expect(startBlockerOf({ ...first, repos: [] }, phone.tasks)).toBe('missing-repo')
+    expect(startBlockerOf({ ...first, sourceInvestigationOnly: true }, phone.tasks)).toBe('missing-repo')
+    expect(checkMove(phone.tasks.get('task-2')!, 'done')).toBeNull()
+    expect(checkCancel({ ...first, status: 'done' })).toBe('task-done')
     expect(await phone.startTask('task-1', 'acceptEdits')).toMatchObject({ status: 'running', conversationId: ID })
     expect(await phone.finishTask('task-1')).toMatchObject({ status: 'done' })
     expect(await phone.cancelTask('task-1')).toMatchObject({ status: 'abandoned' })
@@ -536,6 +538,10 @@ describe('the HarmonyOS app\'s session against the real gateway', () => {
       `task.cancel ${JSON.stringify({ id: 'task-1' })}`
     ])
     expect(created).toEqual([{ title: 'New one', repos: ['/Users/me/web'], agent: 'codex', launch: { modelProvider: null, model: 'gpt', effort: null } }])
+    // Under review with no chat to send back to, the page offers only accepting; a phone that only
+    // views is offered nothing.
+    expect(taskActions(phone.tasks.get('task-2')!, phone.tasks, phone.canOperate())).toEqual([{ action: 'accept', primary: true }])
+    expect(taskActions(phone.tasks.get('task-2')!, phone.tasks, false)).toEqual([])
     computer.server.broadcast('tasks.changed', { task: task({ id: 'task-3', title: 'From the computer' }) })
     await until(() => (phone.tasks.has('task-3') ? true : undefined))
     computer.server.broadcast('tasks.deleted', { id: 'task-3' })

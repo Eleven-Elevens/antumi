@@ -1,21 +1,26 @@
 import { common } from '@kit.AbilityKit';
 import { Session } from '../session/session';
-import { Task, taskProject, taskStatusName, taskWhere } from '../model/task';
+import { Task, taskProject, taskStatusName } from '../model/task';
 import { Conversation } from '../model/conversation';
+import { AgentProfile } from '../model/agents';
 import { conversationStatus, requestText } from '../model/conversation-rows';
-import { FINISHED_SHOWN, PENDING_SHOWN, TaskSections, allAccepted, taskSections, tasksToReview } from '../model/task-board';
+import { FINISHED_SHOWN, PENDING_SHOWN, TaskAction, TaskRoute, TaskSections, allAccepted, taskActions, taskByline, taskProfile, taskSections,
+  tasksToReview } from '../model/task-board';
 import { say } from '../model/words';
 import { sessionFor } from '../common/SessionPage';
 import { PALETTE_KEY, Space, Type, currentColors } from '../common/Theme';
+import { FaceTile, RingedAvatar } from '../common/AgentFace';
 import { PaletteColors } from '../model/palettes';
 import { ListGroup, MoreRow, RowDivider } from '../common/ListGroup';
 import { TaskGlyphView } from '../common/StatusGlyph';
 import { LinkBanner, TabTitle } from '../common/TabPage';
-import { AgentAvatar, EmptyState } from '../common/Ui';
-import { tap } from '../platform/Haptics';
+import { EmptyState, SmallButton } from '../common/Ui';
+import { confirmTap, tap } from '../platform/Haptics';
 
 // Where a task row's text starts: its padding and the status column.
 const ROW_STATUS_INSET = 12 + 24 + 4;
+// A review card's side padding, where its hairline starts.
+const CARD_PADDING = 14;
 // Room under the last row for the needs-you bar floating over it.
 const BOTTOM_ROOM = 44 + Space.sm + Space.lg;
 
@@ -37,6 +42,8 @@ export struct TasksTab {
   @State version: number = 0;
   @State pendingOpen: boolean = false;
   @State finishedShown: number = 0;
+  // Review cards whose acceptance is on its way to the computer.
+  @State accepting: string[] = [];
   private session: Session | null = null;
   private unsubscribe: (() => void) | null = null;
   private cached: TaskSections | null = null;
@@ -94,7 +101,7 @@ export struct TasksTab {
       return { text: `${word} · ${requestText(chat)}`, tone: 'waiting' };
     }
     if (chat !== null && conversationStatus(chat) === 'running' && chat.doing !== null) return { text: chat.doing, tone: 'running' };
-    return { text: taskWhere(task), tone: 'muted' };
+    return { text: taskByline(task, this.live().agents), tone: 'muted' };
   }
 
   private toneColor(tone: string): string {
@@ -110,7 +117,100 @@ export struct TasksTab {
 
   private rowKey(task: Task, index: number): string {
     const chat = this.chatOf(task);
-    return `${index === 0}:${task.id}:${task.updatedAt}:${task.status}:${task.title}:${chat !== null ? `${chat.turn}:${chat.doing ?? ''}:${chat.updatedAt}` : ''}:${this.shown}`;
+    const profile = this.profileOf(task);
+    return `${index === 0}:${task.id}:${task.updatedAt}:${task.status}:${task.title}:${chat !== null ? `${chat.turn}:${chat.doing ?? ''}:${chat.updatedAt}` : ''}:${this.shown}` +
+      `:${profile !== null ? `${profile.name}:${profile.updatedAt}` : ''}:${this.live().status}:${this.accepting.indexOf(task.id) >= 0}`;
+  }
+
+  private profileOf(task: Task): AgentProfile | null {
+    return taskProfile(task, this.live().agents);
+  }
+
+  private faceId(task: Task): string {
+    const profile = this.profileOf(task);
+    return profile !== null ? profile.id : '';
+  }
+
+  private mascot(task: Task): string {
+    const profile = this.profileOf(task);
+    return profile !== null && profile.avatar !== null ? profile.avatar.mascot : '';
+  }
+
+  private faceColor(task: Task): string {
+    const profile = this.profileOf(task);
+    return profile !== null && profile.avatar !== null ? profile.avatar.color : '';
+  }
+
+  private cardActions(task: Task): string[] {
+    const operates = this.live().status === 'online' && this.live().canOperate();
+    return taskActions(task, this.live().tasks, operates).map((each: TaskAction) => each.action);
+  }
+
+  private async accept(task: Task): Promise<void> {
+    confirmTap();
+    this.accepting = this.accepting.concat([task.id]);
+    await this.live().finishTask(task.id);
+    this.accepting = this.accepting.filter((id: string) => id !== task.id);
+  }
+
+  // A task back for review: who did it where, and accepting or sending it back right on the card.
+  // Sending back takes a sentence, written on the task's page.
+  @Builder
+  ReviewCard(task: Task, first: boolean) {
+    Column() {
+      RowDivider(first, CARD_PADDING, this.colors.border)
+      Column({ space: 4 }) {
+        Text(task.title)
+          .fontSize(Type.rowTitle.size)
+          .lineHeight(Type.rowTitle.line)
+          .fontWeight(600)
+          .fontColor(this.colors.text)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+        Row({ space: 6 }) {
+          if (task.agent !== null) {
+            FaceTile({ agent: task.agent, faceId: this.faceId(task), mascot: this.mascot(task), color: this.faceColor(task) })
+          }
+          Text(taskByline(task, this.live().agents))
+            .fontSize(Type.rowSub.size)
+            .lineHeight(Type.rowSub.line)
+            .fontColor(this.colors.textMuted)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .layoutWeight(1)
+        }
+        .width('100%')
+        if (this.cardActions(task).length > 0) {
+          Row({ space: Space.sm }) {
+            if (this.cardActions(task).indexOf('sendBack') >= 0) {
+              SmallButton({ label: say('send_back'), disabled: this.accepting.indexOf(task.id) >= 0, onTap: () => {
+                tap();
+                this.pathStack.pushPathByName('task', new TaskRoute(task.id, true));
+              } })
+            }
+            if (this.cardActions(task).indexOf('accept') >= 0) {
+              SmallButton({
+                label: say('accept'), primary: true, busy: this.accepting.indexOf(task.id) >= 0, disabled: this.accepting.indexOf(task.id) >= 0,
+                onTap: () => {
+                  this.accept(task);
+                }
+              })
+            }
+          }
+          .width('100%')
+          .justifyContent(FlexAlign.End)
+          .margin({ top: 4 })
+        }
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+      .padding({ left: CARD_PADDING, right: CARD_PADDING, top: 10, bottom: 10 })
+    }
+    .width('100%')
+    .stateStyles({ pressed: { .backgroundColor(this.colors.press) }, normal: { .backgroundColor(Color.Transparent) } })
+    .accessibilityGroup(true)
+    .accessibilityText(`${task.title} · ${taskStatusName(task.status)}`)
+    .onClick(() => this.open(task))
   }
 
   @Builder
@@ -144,7 +244,10 @@ export struct TasksTab {
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
         if (task.status === 'running' && task.agent !== null) {
-          AgentAvatar({ agent: task.agent, side: 24, status: this.shown ? this.ringOf(task) : '' })
+          RingedAvatar({
+            agent: task.agent, faceId: this.faceId(task), mascot: this.mascot(task), color: this.faceColor(task), side: 24, status: this.ringOf(task),
+            animate: this.shown
+          })
             .margin({ left: Space.sm })
         } else if (task.status !== 'running' && taskProject(task).length > 0) {
           Text(taskProject(task))
@@ -170,7 +273,7 @@ export struct TasksTab {
   @Builder
   ReviewRows() {
     ForEach(this.sections().review, (task: Task, index: number) => {
-      this.TaskRow(task, index === 0)
+      this.ReviewCard(task, index === 0)
     }, (task: Task, index: number) => this.rowKey(task, index))
   }
 

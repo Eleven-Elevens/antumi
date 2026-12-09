@@ -2307,6 +2307,42 @@
     {
       "name": "chip_effort",
       "value": "强度"
+    },
+    {
+      "name": "chip_status",
+      "value": "状态"
+    },
+    {
+      "name": "task_conversation",
+      "value": "会话"
+    },
+    {
+      "name": "task_analysis",
+      "value": "分析会话"
+    },
+    {
+      "name": "task_details",
+      "value": "说明"
+    },
+    {
+      "name": "more_actions",
+      "value": "更多操作"
+    },
+    {
+      "name": "send_back",
+      "value": "打回"
+    },
+    {
+      "name": "send_back_placeholder",
+      "value": "要它改什么？这句话会发给任务的会话"
+    },
+    {
+      "name": "agent_mode_plan",
+      "value": "规划"
+    },
+    {
+      "name": "agent_mode_readonly",
+      "value": "只读"
     }
   ]
 }

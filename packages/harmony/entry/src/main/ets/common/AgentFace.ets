@@ -4,7 +4,7 @@ import { FaceChoice, agentAvatar, agentAvatarXml, faceHash, sizedSvg } from '../
 import { PaletteColors } from '../model/palettes';
 import { PALETTE_KEY, currentColors } from './Theme';
 import { MOTION_KEY } from './Motion';
-import { agentMark, colouredMark, hasAgentMark } from './Ui';
+import { AgentTile, agentMark, colouredMark, hasAgentMark } from './Ui';
 
 // A saved agent's face, as the desktop and the Android app draw it (model/agent-mascots.ts), in a
 // ring saying what it does, as the Android app's ringed-avatar.tsx.
@@ -153,5 +153,49 @@ export struct RingedAvatar {
     .width(this.side)
     .height(this.side)
     .accessibilityLevel('no')
+  }
+}
+
+// A saved agent's face where a row's meta line names who does it, else the agent's mark on its
+// tile, as the Android app's AgentTile with a face.
+@Component
+export struct FaceTile {
+  @Prop agent: string = '';
+  // The saved agent's id, '' for an agent called as it is, and the face the user picked for it.
+  @Prop @Watch('draw') faceId: string = '';
+  @Prop @Watch('draw') mascot: string = '';
+  @Prop @Watch('draw') color: string = '';
+  @State private uri: string = '';
+  @State private failed: boolean = false;
+
+  aboutToAppear(): void {
+    this.draw();
+  }
+
+  draw(): void {
+    this.failed = false;
+    if (this.faceId.length === 0) {
+      this.uri = '';
+      return;
+    }
+    const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    const avatar: FaceChoice | null = this.mascot.length > 0 && this.color.length > 0 ? { mascot: this.mascot, color: this.color } : null;
+    this.uri = faceUri(context, this.faceId, avatar);
+  }
+
+  build() {
+    if (this.uri.length > 0 && !this.failed) {
+      Image(this.uri)
+        .width(14)
+        .height(14)
+        .objectFit(ImageFit.Contain)
+        .draggable(false)
+        .accessibilityLevel('no')
+        .onError(() => {
+          this.failed = true;
+        })
+    } else {
+      AgentTile({ agent: this.agent })
+    }
   }
 }

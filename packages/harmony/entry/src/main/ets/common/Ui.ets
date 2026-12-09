@@ -259,8 +259,8 @@ export struct IconButton {
   }
 }
 
-// A page's button: primary is the main action, in the accent; secondary on the raised fill; ghost
-// a link in the accent; danger for what destroys.
+// A page's button: primary is the main action; brand the same in the accent, for what sends the
+// user's words; secondary on the raised fill; ghost a link in the accent; danger for what destroys.
 @Component
 export struct ActionButton {
   @StorageProp(PALETTE_KEY) colors: PaletteColors = currentColors();
@@ -275,6 +275,7 @@ export struct ActionButton {
 
   private ink(): string {
     if (this.kind === 'primary') return this.colors.primaryText;
+    if (this.kind === 'brand') return this.colors.accentText;
     if (this.kind === 'danger') return this.colors.danger;
     if (this.kind === 'ghost') return this.colors.accent;
     return this.colors.text;
@@ -282,6 +283,7 @@ export struct ActionButton {
 
   private ground(): ResourceColor {
     if (this.kind === 'primary') return this.colors.primary;
+    if (this.kind === 'brand') return this.colors.accent;
     if (this.kind === 'ghost') return Color.Transparent;
     return this.colors.raised;
   }
@@ -367,6 +369,10 @@ export struct Chip {
   // At most this wide (vp), its words cut short; 0 for as wide as they are.
   @Prop maxWidth: number = 0;
   icon: Resource | null = null;
+  // An agent whose mark leads in place of an icon, '' for none.
+  @Prop mark: string = '';
+  // Words after the value that stay when it is cut short, as a 「+2」.
+  @Prop trailing: string = '';
   // What a screen reader says in place of the label and value, where those are cut short.
   @Prop spoken: string = '';
   onTap: () => void = () => {};
@@ -377,6 +383,14 @@ export struct Chip {
         SymbolGlyph(this.icon)
           .fontSize(14)
           .fontColor([this.active ? this.colors.primaryText : this.colors.textMuted])
+          .flexShrink(0)
+      } else if (this.mark.length > 0 && hasAgentMark(this.mark)) {
+        Image(agentMark(this.mark))
+          .width(14)
+          .height(14)
+          .objectFit(ImageFit.Contain)
+          .fillColor(colouredMark(this.mark) ? undefined : (this.active ? this.colors.primaryText : this.colors.textMuted))
+          .draggable(false)
           .flexShrink(0)
       }
       Text() {
@@ -392,6 +406,13 @@ export struct Chip {
       .maxLines(1)
       .textOverflow({ overflow: TextOverflow.Ellipsis })
       .flexShrink(1)
+      if (this.trailing.length > 0) {
+        Text(this.trailing)
+          .fontSize(12)
+          .fontWeight(500)
+          .fontColor(this.active ? this.colors.primaryText : this.colors.text)
+          .flexShrink(0)
+      }
       if (this.chevron) {
         SymbolGlyph($r('sys.symbol.chevron_down'))
           .fontSize(14)
