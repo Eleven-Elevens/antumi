@@ -2,6 +2,7 @@ import { PALETTE_KEY, Radius, Space, Type, currentColors } from './Theme';
 import { PaletteColors } from '../model/palettes';
 import { say } from '../model/words';
 import { tap } from '../platform/Haptics';
+import { GESTURE_BAR_KEY } from '../platform/GestureBar';
 
 // A panel rising from the bottom over the page, as the Android app's sheet.tsx: the system's sheet
 // (rounded top, grabber, its title and round close button), on the page's colour so the cards in
@@ -27,6 +28,8 @@ export function sheetOptions(title: ResourceStr, colors: PaletteColors, tall: bo
 @Component
 export struct SheetBody {
   @StorageProp(PALETTE_KEY) colors: PaletteColors = currentColors();
+  // The sheet runs under the gesture bar: its last card stays clear of it.
+  @StorageProp(GESTURE_BAR_KEY) gestureBar: number = 0;
   @BuilderParam content: () => void = nothing;
 
   build() {
@@ -35,7 +38,7 @@ export struct SheetBody {
         this.content()
       }
       .width('100%')
-      .padding({ left: Space.inset, right: Space.inset, top: Space.xs, bottom: Space.xxl })
+      .padding({ left: Space.inset, right: Space.inset, top: Space.xs, bottom: Space.xxl + this.gestureBar })
     }
     .width('100%')
     .scrollBar(BarState.Off)
