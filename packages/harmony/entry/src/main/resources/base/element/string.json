@@ -85,10 +85,6 @@
       "value": "配对电脑"
     },
     {
-      "name": "section_running",
-      "value": "在跑"
-    },
-    {
       "name": "section_recent",
       "value": "最近"
     },
@@ -1033,10 +1029,6 @@
       "value": "%d 天"
     },
     {
-      "name": "settings",
-      "value": "设置"
-    },
-    {
       "name": "security",
       "value": "安全"
     },
@@ -1275,10 +1267,6 @@
     {
       "name": "hand_off_action",
       "value": "换个 Agent 接着做"
-    },
-    {
-      "name": "tasks",
-      "value": "任务"
     },
     {
       "name": "new_task",
@@ -1975,6 +1963,58 @@
     {
       "name": "tasks_closed",
       "value": "%d 个已结束"
+    },
+    {
+      "name": "tab_conversations",
+      "value": "会话"
+    },
+    {
+      "name": "tab_me",
+      "value": "我的"
+    },
+    {
+      "name": "waiting_note",
+      "value": "%d 件等你"
+    },
+    {
+      "name": "state_working",
+      "value": "工作中"
+    },
+    {
+      "name": "state_done",
+      "value": "已完成"
+    },
+    {
+      "name": "state_failed",
+      "value": "失败"
+    },
+    {
+      "name": "exited_with",
+      "value": "异常退出，退出码 %d"
+    },
+    {
+      "name": "delegated_by",
+      "value": "由「%s」委派"
+    },
+    {
+      "name": "answer",
+      "value": "回答"
+    },
+    {
+      "name": "view_request",
+      "value": "查看"
+    },
+    {
+      "name": "more_rows",
+      "value": "还有 %d 条"
+    },
+    {
+      "name": "no_conversations_hint",
+      "value": "在电脑上的最近项目里开一个新会话。"
+    },
+    {
+      "name": "pair_new_computer",
+      "value": "配对新电脑"
     }
   ]
 }
