@@ -247,7 +247,9 @@ export interface AgentAdapter {
   // The sessions it kept of its runs outside Antumi, which an imported conversation resumes.
   readonly transcripts?: TranscriptSource
   readonly usageTranscripts?: { format: 'claude' | 'codex'; home(home?: string): string }
-  readonly warmup?: { probe: QuickCommand; args(printed: string): string[] }
+  // The probe runs where the daemon's PATH may not hold its CLI, so it is built when the warmup
+  // starts rather than declared as one name.
+  readonly warmup?: { probe(): QuickCommand | Promise<QuickCommand>; args(printed: string): string[] }
   // Its models without a chat to read them from; without it, a probe of its chat protocol.
   catalog?(cwd: string, account?: { id: string; home?: string; env?: Record<string, string> }, isolatedHistory?: boolean): Promise<ChatCatalog | null>
   // User-level config files whose changes can alter this agent's native model list (stat-only).

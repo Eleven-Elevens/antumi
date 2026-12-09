@@ -142,6 +142,7 @@ describe('ConversationService', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.unstubAllEnvs()
     projects.close()
     favorites.close()
     store.close()
@@ -1781,8 +1782,8 @@ describe('ConversationService', () => {
 
     let ready = false
     const starting = service.continue(created.id).then((conversation) => { ready = true; return conversation })
+    await vi.waitFor(() => expect(daemon.spawns).toHaveLength(1), { timeout: 2500 })
     await settle()
-    expect(daemon.spawns).toHaveLength(1)
     expect(ready).toBe(false)
     expect(service.get(created.id).sessionId).toBe('pipe-1')
     expect(service.get(created.id).starting).toBe(true)
@@ -2275,6 +2276,8 @@ describe('ConversationService', () => {
   })
 
   it('uses the first of multiple projects as cwd and grants every extra directory to both agents', async () => {
+    // A host Codex Desktop must not decide what this launch runs.
+    vi.stubEnv('LOCALAPPDATA', path.join(root, 'no-codex-desktop'))
     const first = path.join(root, 'first')
     const second = path.join(root, 'second')
     mkdirSync(first)
@@ -3116,6 +3119,8 @@ describe('ConversationService', () => {
   })
 
   it('runs Codex through app-server and binds the thread it opens', async () => {
+    // A host Codex Desktop must not decide what this launch runs.
+    vi.stubEnv('LOCALAPPDATA', path.join(root, 'no-codex-desktop'))
     const created = await codexOpens(service.create('codex', []))
     expect(daemon.spawns[0]).toMatchObject({ command: 'codex', args: ['app-server'] })
     expect(daemon.written('pipe-1').find((frame) => JSON.stringify(frame).includes('thread/start')))
