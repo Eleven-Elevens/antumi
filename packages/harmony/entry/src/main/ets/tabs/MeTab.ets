@@ -6,7 +6,7 @@ import { sessionFor } from '../common/SessionPage';
 import { Space } from '../common/Theme';
 import { ComputerList, openComputer } from '../common/ComputerList';
 import { QuotaRows } from '../common/QuotaView';
-import { TabTitle } from '../common/TabPage';
+import { TabTitle, TabRefresh } from '../common/TabPage';
 import { AppearanceGroup } from '../settings/AppearanceGroup';
 import { BackdropGroup } from '../settings/BackdropGroup';
 import { MarkdownThemeGroup } from '../settings/MarkdownThemeGroup';
@@ -70,32 +70,34 @@ export struct MeTab {
   }
 
   build() {
-    Scroll() {
-      Column({ space: Space.lg }) {
-        TabTitle({ title: say('tab_me') })
-        ComputerList({
-          title: say('computers'),
-          onPick: (computer: Computer) => this.pick(computer),
-          onPair: () => this.pathStack.pushPathByName('pair', '')
-        })
-        if (this.live().computer() !== null && this.live().usage !== null) {
-          QuotaRows({ usage: this.live().usage!, now: this.now })
+    TabRefresh({ pulls: this.live().status === 'online', refresh: () => this.live().refresh() }) {
+      Scroll() {
+        Column({ space: Space.lg }) {
+          TabTitle({ title: say('tab_me') })
+          ComputerList({
+            title: say('computers'),
+            onPick: (computer: Computer) => this.pick(computer),
+            onPair: () => this.pathStack.pushPathByName('pair', '')
+          })
+          if (this.live().computer() !== null && this.live().usage !== null) {
+            QuotaRows({ usage: this.live().usage!, now: this.now })
+          }
+          AppearanceGroup()
+          BackdropGroup()
+          MarkdownThemeGroup()
+          TranslationGroup()
+          SecurityGroup()
+          ThisComputerGroup({ onForgotten: () => this.pathStack.clear() })
+          AboutGroup()
         }
-        AppearanceGroup()
-        BackdropGroup()
-        MarkdownThemeGroup()
-        TranslationGroup()
-        SecurityGroup()
-        ThisComputerGroup({ onForgotten: () => this.pathStack.clear() })
-        AboutGroup()
+        .width('100%')
+        .padding({ left: Space.inset, right: Space.inset, top: Space.sm, bottom: BOTTOM_ROOM })
       }
       .width('100%')
-      .padding({ left: Space.inset, right: Space.inset, top: Space.sm, bottom: BOTTOM_ROOM })
+      .height('100%')
+      .align(Alignment.Top)
+      .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.Spring)
     }
-    .width('100%')
-    .height('100%')
-    .align(Alignment.Top)
-    .scrollBar(BarState.Off)
-    .edgeEffect(EdgeEffect.Spring)
   }
 }

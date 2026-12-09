@@ -8,7 +8,7 @@ import { sessionFor } from '../common/SessionPage';
 import { PALETTE_KEY, Radius, Space, Type, currentColors } from '../common/Theme';
 import { PaletteColors } from '../model/palettes';
 import { ListGroup, RowDivider } from '../common/ListGroup';
-import { LinkBanner, TabTitle } from '../common/TabPage';
+import { LinkBanner, TabTitle, TabRefresh } from '../common/TabPage';
 import { EmptyState, SectionLabel, agentMark, colouredMark, hasAgentMark } from '../common/Ui';
 import { RingedAvatar } from '../common/AgentFace';
 import { RoutineRow } from '../common/RoutineRow';
@@ -266,41 +266,43 @@ export struct AgentsTab {
   }
 
   build() {
-    Scroll() {
-      Column({ space: Space.lg }) {
-        TabTitle({ title: say('tab_agents'), note: this.listed().length > 0 ? say('agents_note', this.listed().length) : '' })
-        LinkBanner({
-          status: this.live().status,
-          onRetry: () => this.reconnect(),
-          onPair: () => this.pathStack.pushPathByName('pair', '')
-        })
-        if (this.unsupported()) {
-          this.Muted(say('agents_unsupported'))
-        } else if (this.live().agents === null) {
-          this.Muted(say('loading_agents'))
-        } else if (this.listed().length === 0) {
-          EmptyState({ icon: $r('sys.symbol.robot'), title: say('no_saved_agents') })
-        } else {
-          ListGroup() {
-            this.AgentRows()
+    TabRefresh({ pulls: this.live().status === 'online', refresh: () => this.live().refresh() }) {
+      Scroll() {
+        Column({ space: Space.lg }) {
+          TabTitle({ title: say('tab_agents'), note: this.listed().length > 0 ? say('agents_note', this.listed().length) : '' })
+          LinkBanner({
+            status: this.live().status,
+            onRetry: () => this.reconnect(),
+            onPair: () => this.pathStack.pushPathByName('pair', '')
+          })
+          if (this.unsupported()) {
+            this.Muted(say('agents_unsupported'))
+          } else if (this.live().agents === null) {
+            this.Muted(say('loading_agents'))
+          } else if (this.listed().length === 0) {
+            EmptyState({ icon: $r('sys.symbol.robot'), title: say('no_saved_agents') })
+          } else {
+            ListGroup() {
+              this.AgentRows()
+            }
+          }
+          if (this.routines().length > 0) {
+            ListGroup({ title: say('routines'), count: this.routines().length }) {
+              this.RoutineRows()
+            }
+          }
+          if (this.live().status === 'online' && this.live().canOperate() && this.ready.length > 0) {
+            this.DirectAgents()
           }
         }
-        if (this.routines().length > 0) {
-          ListGroup({ title: say('routines'), count: this.routines().length }) {
-            this.RoutineRows()
-          }
-        }
-        if (this.live().status === 'online' && this.live().canOperate() && this.ready.length > 0) {
-          this.DirectAgents()
-        }
+        .width('100%')
+        .padding({ left: Space.inset, right: Space.inset, top: Space.sm, bottom: BOTTOM_ROOM })
       }
       .width('100%')
-      .padding({ left: Space.inset, right: Space.inset, top: Space.sm, bottom: BOTTOM_ROOM })
+      .height('100%')
+      .align(Alignment.Top)
+      .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.Spring)
     }
-    .width('100%')
-    .height('100%')
-    .align(Alignment.Top)
-    .scrollBar(BarState.Off)
-    .edgeEffect(EdgeEffect.Spring)
   }
 }

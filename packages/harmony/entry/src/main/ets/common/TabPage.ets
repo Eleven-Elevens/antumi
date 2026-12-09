@@ -94,3 +94,34 @@ export struct LinkBanner {
     }
   }
 }
+
+// A tab's page pulled down to read everything again, as the Android app's tab-screen.tsx does
+// with the session's refresh; offline it does not pull, the banner above offering to reconnect.
+@Component
+export struct TabRefresh {
+  // Whether a pull refreshes: online only.
+  @Prop pulls: boolean = true;
+  refresh: () => Promise<void> = () => Promise.resolve();
+  @BuilderParam content: () => void = noContent;
+  @State private refreshing: boolean = false;
+
+  build() {
+    Refresh({ refreshing: $$this.refreshing }) {
+      this.content()
+    }
+    .width('100%')
+    .height('100%')
+    .pullToRefresh(this.pulls)
+    .onRefreshing(() => {
+      this.refresh().then(() => {
+        this.refreshing = false;
+      }, () => {
+        this.refreshing = false;
+      });
+    })
+  }
+}
+
+@Builder
+function noContent() {
+}

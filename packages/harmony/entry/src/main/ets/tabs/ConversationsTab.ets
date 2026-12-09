@@ -16,7 +16,7 @@ import { PaletteColors } from '../model/palettes';
 import { ListGroup, MoreRow } from '../common/ListGroup';
 import { ConversationRow } from '../common/ConversationRow';
 import { faceColorOf, faceIdOf, mascotOf } from '../common/AgentFace';
-import { LinkBanner, TabTitle } from '../common/TabPage';
+import { LinkBanner, TabTitle, TabRefresh } from '../common/TabPage';
 import { ProjectFilter } from '../common/ProjectFilter';
 import { ActionButton, ActionToast, EmptyState } from '../common/Ui';
 import { SheetBody, sheetOptions } from '../common/Sheet';
@@ -505,74 +505,76 @@ export struct ConversationsTab {
 
   @Builder
   List() {
-    Scroll(this.scroller) {
-      Column({ space: Space.lg }) {
-        TabTitle({
-          title: say('tab_conversations'),
-          note: this.waitingTotal() > 0 ? say('waiting_note', this.waitingTotal()) : ''
-        })
-        LinkBanner({
-          status: this.live().status,
-          onRetry: () => this.reconnect(),
-          onPair: () => this.pathStack.pushPathByName('pair', '')
-        })
-        if (this.searchOpen) {
-          this.SearchField()
-          if (this.needle().length > 0 && this.searchNote().length > 0) {
-            Text(this.searchNote())
-              .fontSize(Type.meta.size)
-              .lineHeight(Type.meta.line)
-              .fontColor(this.searchFailed ? this.colors.danger : this.colors.textMuted)
-              .padding({ left: Space.xs })
-              .accessibilityLevel('yes')
-          }
-        }
-        ProjectFilter({ projects: this.projects(), project: this.project, onChange: (project: string) => this.pickProject(project) })
-        if (this.sections().waiting.length > 0) {
-          Column() {
-            ListGroup({ title: say('section_waiting_label'), count: this.sections().waiting.length }) {
-              this.WaitingRows()
+    TabRefresh({ pulls: this.live().status === 'online', refresh: () => this.live().refresh() }) {
+      Scroll(this.scroller) {
+        Column({ space: Space.lg }) {
+          TabTitle({
+            title: say('tab_conversations'),
+            note: this.waitingTotal() > 0 ? say('waiting_note', this.waitingTotal()) : ''
+          })
+          LinkBanner({
+            status: this.live().status,
+            onRetry: () => this.reconnect(),
+            onPair: () => this.pathStack.pushPathByName('pair', '')
+          })
+          if (this.searchOpen) {
+            this.SearchField()
+            if (this.needle().length > 0 && this.searchNote().length > 0) {
+              Text(this.searchNote())
+                .fontSize(Type.meta.size)
+                .lineHeight(Type.meta.line)
+                .fontColor(this.searchFailed ? this.colors.danger : this.colors.textMuted)
+                .padding({ left: Space.xs })
+                .accessibilityLevel('yes')
             }
           }
-          .onAreaChange((_: Area, area: Area) => {
-            this.waitingBottom = Number(area.position.y) + Number(area.height);
-          })
-        }
-        if (this.sections().running.length > 0) {
-          ListGroup({ title: say('state_working'), count: this.sections().running.length }) {
-            this.RunningRows()
-          }
-        }
-        if (this.sections().recent.length > 0) {
-          ListGroup({ title: say('section_recent') }) {
-            this.RecentRows()
-          }
-        }
-        if (this.nothing()) {
-          // Two branches, since the state takes its icon once.
-          if (this.needle().length > 0) {
-            EmptyState({ icon: $r('sys.symbol.magnifyingglass'), title: say('no_search_matches') })
-          } else {
-            EmptyState({
-              icon: $r('sys.symbol.ellipsis_message'),
-              title: this.project.length > 0 ? say('no_project_conversations') : say('no_conversations'),
-              body: this.project.length === 0 && this.operates() ? say('no_conversations_hint') : ''
+          ProjectFilter({ projects: this.projects(), project: this.project, onChange: (project: string) => this.pickProject(project) })
+          if (this.sections().waiting.length > 0) {
+            Column() {
+              ListGroup({ title: say('section_waiting_label'), count: this.sections().waiting.length }) {
+                this.WaitingRows()
+              }
+            }
+            .onAreaChange((_: Area, area: Area) => {
+              this.waitingBottom = Number(area.position.y) + Number(area.height);
             })
           }
+          if (this.sections().running.length > 0) {
+            ListGroup({ title: say('state_working'), count: this.sections().running.length }) {
+              this.RunningRows()
+            }
+          }
+          if (this.sections().recent.length > 0) {
+            ListGroup({ title: say('section_recent') }) {
+              this.RecentRows()
+            }
+          }
+          if (this.nothing()) {
+            // Two branches, since the state takes its icon once.
+            if (this.needle().length > 0) {
+              EmptyState({ icon: $r('sys.symbol.magnifyingglass'), title: say('no_search_matches') })
+            } else {
+              EmptyState({
+                icon: $r('sys.symbol.ellipsis_message'),
+                title: this.project.length > 0 ? say('no_project_conversations') : say('no_conversations'),
+                body: this.project.length === 0 && this.operates() ? say('no_conversations_hint') : ''
+              })
+            }
+          }
         }
+        .width('100%')
+        .padding({ left: Space.inset, right: Space.inset, top: Space.sm, bottom: BOTTOM_ROOM })
       }
       .width('100%')
-      .padding({ left: Space.inset, right: Space.inset, top: Space.sm, bottom: BOTTOM_ROOM })
+      .height('100%')
+      .align(Alignment.Top)
+      .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.Spring)
+      .onAreaChange((_: Area, area: Area) => {
+        const width = Number(area.width);
+        if (width > 0 && Math.abs(width - this.listWidth) > 1) this.listWidth = width;
+      })
+      .onDidScroll(() => this.reportWaiting())
     }
-    .width('100%')
-    .height('100%')
-    .align(Alignment.Top)
-    .scrollBar(BarState.Off)
-    .edgeEffect(EdgeEffect.Spring)
-    .onAreaChange((_: Area, area: Area) => {
-      const width = Number(area.width);
-      if (width > 0 && Math.abs(width - this.listWidth) > 1) this.listWidth = width;
-    })
-    .onDidScroll(() => this.reportWaiting())
   }
 }

@@ -13,7 +13,7 @@ import { FaceTile, RingedAvatar } from '../common/AgentFace';
 import { PaletteColors } from '../model/palettes';
 import { ListGroup, MoreRow, RowDivider } from '../common/ListGroup';
 import { TaskGlyphView } from '../common/StatusGlyph';
-import { LinkBanner, TabTitle } from '../common/TabPage';
+import { LinkBanner, TabTitle, TabRefresh } from '../common/TabPage';
 import { EmptyState, SmallButton } from '../common/Ui';
 import { confirmTap, tap } from '../platform/Haptics';
 
@@ -332,48 +332,50 @@ export struct TasksTab {
   }
 
   build() {
-    Scroll() {
-      Column({ space: Space.lg }) {
-        TabTitle({
-          title: say('tab_tasks'),
-          note: tasksToReview(this.live().tasks.values()) > 0 ? say('review_note', tasksToReview(this.live().tasks.values())) : ''
-        })
-        LinkBanner({
-          status: this.live().status,
-          onRetry: () => this.reconnect(),
-          onPair: () => this.pathStack.pushPathByName('pair', '')
-        })
-        if (this.empty()) {
-          EmptyState({ icon: $r('sys.symbol.checkmark_square_on_square'), title: say('no_tasks') })
-        }
-        if (this.sections().review.length > 0) {
-          ListGroup({ title: taskStatusName('review'), count: this.sections().review.length, taskStatus: 'review' }) {
-            this.ReviewRows()
+    TabRefresh({ pulls: this.live().status === 'online', refresh: () => this.live().refresh() }) {
+      Scroll() {
+        Column({ space: Space.lg }) {
+          TabTitle({
+            title: say('tab_tasks'),
+            note: tasksToReview(this.live().tasks.values()) > 0 ? say('review_note', tasksToReview(this.live().tasks.values())) : ''
+          })
+          LinkBanner({
+            status: this.live().status,
+            onRetry: () => this.reconnect(),
+            onPair: () => this.pathStack.pushPathByName('pair', '')
+          })
+          if (this.empty()) {
+            EmptyState({ icon: $r('sys.symbol.checkmark_square_on_square'), title: say('no_tasks') })
+          }
+          if (this.sections().review.length > 0) {
+            ListGroup({ title: taskStatusName('review'), count: this.sections().review.length, taskStatus: 'review' }) {
+              this.ReviewRows()
+            }
+          }
+          if (this.sections().running.length > 0) {
+            ListGroup({ title: taskStatusName('running'), count: this.sections().running.length, taskStatus: 'running' }) {
+              this.RunningRows()
+            }
+          }
+          if (this.sections().pending.length > 0) {
+            ListGroup({ title: taskStatusName('pending'), count: this.sections().pending.length, taskStatus: 'pending' }) {
+              this.PendingRows()
+            }
+          }
+          if (this.sections().finished.length > 0) {
+            ListGroup() {
+              this.FinishedRows()
+            }
           }
         }
-        if (this.sections().running.length > 0) {
-          ListGroup({ title: taskStatusName('running'), count: this.sections().running.length, taskStatus: 'running' }) {
-            this.RunningRows()
-          }
-        }
-        if (this.sections().pending.length > 0) {
-          ListGroup({ title: taskStatusName('pending'), count: this.sections().pending.length, taskStatus: 'pending' }) {
-            this.PendingRows()
-          }
-        }
-        if (this.sections().finished.length > 0) {
-          ListGroup() {
-            this.FinishedRows()
-          }
-        }
+        .width('100%')
+        .padding({ left: Space.inset, right: Space.inset, top: Space.sm, bottom: BOTTOM_ROOM })
       }
       .width('100%')
-      .padding({ left: Space.inset, right: Space.inset, top: Space.sm, bottom: BOTTOM_ROOM })
+      .height('100%')
+      .align(Alignment.Top)
+      .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.Spring)
     }
-    .width('100%')
-    .height('100%')
-    .align(Alignment.Top)
-    .scrollBar(BarState.Off)
-    .edgeEffect(EdgeEffect.Spring)
   }
 }
