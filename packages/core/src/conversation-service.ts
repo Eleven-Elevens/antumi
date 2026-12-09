@@ -2707,12 +2707,17 @@ export class ConversationService {
     const state = stage?.agent === agent
       ? this.chats.items(this.chatStage(conversation, stage)).findLast((item) => item.kind === 'state')
       : undefined
-    // Imported transcripts have messages but no model catalog until their first resume.
-    const models = state?.models.length ? state.models : (await this.chatCatalog(agent, this.catalogProvider(conversation, agent)))?.models ?? []
-    const latest = this.get(id)
-    if (latest.agent !== agent || latest.sessionId !== conversation.sessionId || this.store.stages(id).at(-1)?.id !== stage?.id) return this.setOption(id, option, value)
     const adapter = adapterOf(agent)
-    const onProvider = this.catalogProvider(conversation, agent) !== undefined
+    const providerId = this.catalogProvider(conversation, agent)
+    // Imported transcripts have messages but no model catalog until their first resume. A stage
+    // that reports levels only for the model it ran cannot offer the next start another model.
+    const catalog = state?.models.length && !adapter.partialStageCatalog
+      ? null
+      : await this.chatCatalog(agent, providerId)
+    const models = catalog?.models.length ? catalog.models : state?.models ?? []
+    const latest = this.get(id)
+    if (latest.agent !== agent || latest.sessionId !== conversation.sessionId || this.store.stages(id).at(-1)?.id !== stage?.id || this.catalogProvider(latest, agent) !== providerId) return this.setOption(id, option, value)
+    const onProvider = providerId !== undefined
     const backend = stage?.agent === agent
       ? (stage.backend ?? agentDescriptor(agent).legacyBackend ?? null)
       : ((await adapter.resolveBackend?.(onProvider)) ?? null)
