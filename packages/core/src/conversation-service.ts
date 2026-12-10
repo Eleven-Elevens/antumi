@@ -2696,6 +2696,19 @@ export class ConversationService {
     // A member, or the leader: its task's conversation, read-only by its brief.
     const leads = Boolean(conversation.taskId && conversation.readOnlyByInstruction)
     if (!(conversation.squadRunId || leads) || (conversation.workspaceReadOnly && !conversation.readOnlyByInstruction)) throw new Rejection('squad-managed')
+    await this.followMode(id, mode, allowBypass)
+  }
+
+  // A delegated member on its caller's mode follows it as the user switches the caller's
+  // (AgentProfileService.followCaller), as a squad member does its run's. One fenced in its agent's
+  // read-only mode never does, nor is either the user's to call on the member itself (see setOption).
+  async followCallerMode(id: string, mode: string, allowBypass = false): Promise<void> {
+    const conversation = this.get(id)
+    if (!conversation.agentCallId || hasReadOnlyFence(conversation)) throw new Rejection('profile-managed')
+    await this.followMode(id, mode, allowBypass)
+  }
+
+  private async followMode(id: string, mode: string, allowBypass: boolean): Promise<void> {
     if (allowBypass) this.store.setChatOptions(id, { allowBypass: true })
     if (this.chats.activity(id) !== null) await this.chats.setOption(id, 'permissionMode', mode)
     this.store.setChatOptions(id, { permissionMode: mode })
