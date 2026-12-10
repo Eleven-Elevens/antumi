@@ -4,7 +4,7 @@ import type { BrowserSite, BrowserStatus, WireUsage } from '@antumi/protocol'
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from 'react'
 import { ProviderPicker } from './ProviderPicker'
 import { useProviderCatalog } from '../agent-models'
-import { AGENT_KINDS, agentDescriptor, DEFAULT_AGENT_CONCURRENCY, LANGUAGE_NAMES, PROTOCOL_VERSION, quickModel, TRANSLATE_LANGUAGES, UNATTENDED_MODES, type AgentKind, type SourceDescriptor, type UnattendedMode } from '@antumi/protocol'
+import { AGENT_KINDS, ANTUMI_TOOL_COUNTS, ANTUMI_TOOL_GROUPS, agentDescriptor, antumiToolsOn, isManagementToolGroup, MANAGEMENT_TOOL_GROUPS, DEFAULT_AGENT_CONCURRENCY, HISTORY_TOOLS, LANGUAGE_NAMES, PROTOCOL_VERSION, quickModel, TODO_TOOLS, TRANSLATE_LANGUAGES, UNATTENDED_MODES, type AgentKind, type AntumiToolGroup, type SourceDescriptor, type UnattendedMode } from '@antumi/protocol'
 import packageJson from '../../../../package.json'
 import { perform, setAwakeMode, setChatSettings, setSettingsOpen, useAwakeSupported, useCore, useBrowserSupported, useChatCommandsSupported, useCodingRulesSupported, useConversationArchiveSupported, useKnowledgeBaseSupported, useMcpServersSupported, useModelProvidersSupported, useSessionImportSupported, useAccountsSupported, useAgentProxySupported, useProjectConfigEditSupported, useSkillsSupported, useTranslateSupported, useWireLogSupported } from '../core-store'
 import { MAX_PROJECT_NAME, setPreference, usePreferences, type Preferences } from '../preferences'
@@ -56,7 +56,7 @@ import {
   PulseIcon,
   ProxyIcon,
   RulesIcon,
-  TerminalIcon, PhoneIcon, LaptopIcon, TuningIcon, MicIcon, PenLineIcon, NutIcon, CloseCircleIcon } from './icons'
+  TerminalIcon, PhoneIcon, LaptopIcon, TuningIcon, MicIcon, PenLineIcon, NutIcon, CloseCircleIcon, SlidersIcon } from './icons'
 import { ChatCommandSettings } from './ChatCommandSettings'
 import { CodingRulesSettings } from './CodingRulesSettings'
 import { VoiceSettings } from './VoiceSettings'
@@ -339,7 +339,7 @@ function useRunSettingsShown(): boolean {
 
 function usePermissionSettingsShown(): boolean {
   const chatSettings = useCore((s) => s.chatSettings)
-  return chatSettings?.defaultPermissionMode !== undefined || Boolean(chatSettings?.unattendedMode) || chatSettings?.userBrowser !== undefined || chatSettings?.readHistory !== undefined
+  return chatSettings?.defaultPermissionMode !== undefined || Boolean(chatSettings?.unattendedMode) || chatSettings?.userBrowser !== undefined
 }
 
 function RunSettings() {
@@ -451,15 +451,6 @@ function PermissionSettings() {
           )}
         />
       )}
-      {chatSettings?.readHistory !== undefined && (
-        <SettingsRow
-          label={t('SettingsPage.letAgentsReadYourAntumiRecords')}
-          description={t('SettingsPage.agentsCanListAndReadYourConversationsTasks')}
-          control={(labelId) => (
-            <Toggle labelId={labelId} checked={chatSettings.readHistory ?? true} onChange={(next) => void setChatSettings({ readHistory: next })} />
-          )}
-        />
-      )}
     </>
   )
 }
@@ -471,6 +462,93 @@ function RunPermissionSettings() {
     <>
       {run && <SettingsGroup title={t('ChatCodeRun.run')} icon={<PulseIcon />}><RunSettings /></SettingsGroup>}
       {permissions && <SettingsGroup title={t('SettingsPage.permissions')} icon={<LockIcon />}><PermissionSettings /></SettingsGroup>}
+    </>
+  )
+}
+
+// On a core that lets the user choose: to-dos and history by their own settings, the rest by group.
+function useAntumiToolsShown(): boolean {
+  const chatSettings = useCore((s) => s.chatSettings)
+  return chatSettings?.userTodos !== undefined || chatSettings?.readHistory !== undefined || chatSettings?.antumiTools !== undefined
+}
+
+type ToolGroupText = () => { label: string; description: string }
+
+const TOOL_GROUP_TEXT: Record<AntumiToolGroup, ToolGroupText> = {
+  terminal: () => ({ label: t('AntumiToolSettings.terminal'), description: t('AntumiToolSettings.terminalDescription') }),
+  pullRequests: () => ({ label: t('AntumiToolSettings.pullRequests'), description: t('AntumiToolSettings.pullRequestsDescription') }),
+  browser: () => ({ label: t('AntumiToolSettings.browser'), description: t('AntumiToolSettings.browserDescription') }),
+  profiles: () => ({ label: t('AntumiToolSettings.profiles'), description: t('AntumiToolSettings.profilesDescription') }),
+  squads: () => ({ label: t('AntumiToolSettings.squads'), description: t('AntumiToolSettings.squadsDescription') }),
+  schedules: () => ({ label: t('AntumiToolSettings.schedules'), description: t('AntumiToolSettings.schedulesDescription') }),
+  routines: () => ({ label: t('AntumiToolSettings.routines'), description: t('AntumiToolSettings.routinesDescription') }),
+  skills: () => ({ label: t('AntumiToolSettings.skills'), description: t('AntumiToolSettings.skillsDescription') }),
+  chatCommands: () => ({ label: t('AntumiToolSettings.chatCommands'), description: t('AntumiToolSettings.chatCommandsDescription') })
+}
+
+// The count leads, so a long description still shows how much a group adds.
+const withCount = (count: number, description: string) => `${t('AntumiToolSettings.count', { count })} · ${description}`
+
+function ToolGroupRow({ group, on }: { group: AntumiToolGroup; on: boolean }) {
+  const text = TOOL_GROUP_TEXT[group]()
+  return (
+    <SettingsRow
+      label={text.label}
+      description={withCount(ANTUMI_TOOL_COUNTS[group], text.description)}
+      control={(labelId) => (
+        <Toggle labelId={labelId} checked={on} onChange={(next) => void setChatSettings({ antumiTools: { [group]: next } })} />
+      )}
+    />
+  )
+}
+
+function AntumiToolSettings() {
+  const chatSettings = useCore((s) => s.chatSettings)
+  const groups = chatSettings?.antumiTools
+  const on = antumiToolsOn(groups)
+  // Folded like the per-agent limits: what is on still reads at a glance.
+  const [managementOpen, setManagementOpen] = useState(false)
+  const managing = MANAGEMENT_TOOL_GROUPS.filter((group) => on[group])
+  const managementCount = MANAGEMENT_TOOL_GROUPS.reduce((sum, group) => sum + ANTUMI_TOOL_COUNTS[group], 0)
+  return (
+    <>
+      {chatSettings?.userTodos !== undefined && (
+        <SettingsRow
+          label={t('AntumiToolSettings.todos')}
+          description={withCount(TODO_TOOLS.length, t('AntumiToolSettings.todosDescription'))}
+          control={(labelId) => (
+            <Toggle labelId={labelId} checked={chatSettings.userTodos ?? true} onChange={(next) => void setChatSettings({ userTodos: next })} />
+          )}
+        />
+      )}
+      {chatSettings?.readHistory !== undefined && (
+        <SettingsRow
+          label={t('AntumiToolSettings.history')}
+          description={withCount(HISTORY_TOOLS.length, t('AntumiToolSettings.historyDescription'))}
+          control={(labelId) => (
+            <Toggle labelId={labelId} checked={chatSettings.readHistory ?? true} onChange={(next) => void setChatSettings({ readHistory: next })} />
+          )}
+        />
+      )}
+      {groups !== undefined && ANTUMI_TOOL_GROUPS.filter((group) => !isManagementToolGroup(group)).map((group) => (
+        <ToolGroupRow key={group} group={group} on={on[group]} />
+      ))}
+      {groups !== undefined && (
+        <SettingsRow
+          label={t('AntumiToolSettings.management')}
+          description={withCount(managementCount, managing.length === 0
+            ? t('AntumiToolSettings.managementAllOff')
+            : t('AntumiToolSettings.managementOn', { value1: managing.map((group) => TOOL_GROUP_TEXT[group]().label).join('、') }))}
+          control={() => (
+            <button type="button" className="button ghost" aria-expanded={managementOpen} onClick={() => setManagementOpen(!managementOpen)}>
+              {t(managementOpen ? 'ChatPlan.collapse' : 'SettingsPage.adjust')}
+            </button>
+          )}
+        />
+      )}
+      {groups !== undefined && managementOpen && MANAGEMENT_TOOL_GROUPS.map((group) => (
+        <ToolGroupRow key={group} group={group} on={on[group]} />
+      ))}
     </>
   )
 }
@@ -538,15 +616,6 @@ function ConversationGeneralSettings() {
           description={t('SettingsPage.predictYourNextMessageInGrayAfterEach')}
           control={(labelId) => (
             <Toggle labelId={labelId} checked={chatSettings.promptSuggestions} onChange={(next) => void setChatSettings({ promptSuggestions: next })} />
-          )}
-        />
-      )}
-      {chatSettings?.userTodos !== undefined && (
-        <SettingsRow
-          label={t('SettingsPage.trackToDos')}
-          description={t('SettingsPage.agentRecordsThingsYouNeedToDoLater')}
-          control={(labelId) => (
-            <Toggle labelId={labelId} checked={chatSettings.userTodos ?? true} onChange={(next) => void setChatSettings({ userTodos: next })} />
           )}
         />
       )}
@@ -944,14 +1013,29 @@ const RUN_PERMISSIONS_SECTION: Section = localized(() => ({
     t('ChatCodeRun.run'), t('SettingsPage.runDescription'), t('SettingsPage.maximumConcurrentAgents'), t('SettingsPage.perAgentLimits'), t('SettingsPage.keepComputerAwake'),
     '并发', 'concurrency', 'awake', t('ChatPlan.execute'), t('GitInspector.task'), t('SettingsPage.planning'), ...AGENT_KINDS,
     t('SettingsPage.permissions'), t('SettingsPage.permissionsDescription'), 'permission', t('SettingsPage.defaultPermissionMode'), t('SettingsPage.defaultPermissionKeepExisting'), t('SettingsPage.scheduledRunPermissions'), t('SettingsPage.unattended'),
-    t('OverviewView.schedules'), t('SettingsPage.access'), 'chrome', t('SettingsPage.letClaudeCodeUseYourChrome'), t('SettingsPage.letAgentsReadYourAntumiRecords'), t('SettingsPage.records'), t('SettingsPage.history')
+    t('OverviewView.schedules'), t('SettingsPage.access'), 'chrome', t('SettingsPage.letClaudeCodeUseYourChrome')
   ],
   Icon: PulseIcon,
   Body: RunPermissionSettings,
   grouped: true
 }))
 
-// How conversations behave: suggestions, to-dos, titles, archiving, translation, the quick-task model.
+// Which of Antumi's own tools agents are handed; it follows 运行与权限.
+const ANTUMI_TOOLS_SECTION: Section = localized(() => ({
+  id: 'antumi-tools',
+  group: t('AgentProfiles.title'),
+  title: t('AntumiToolSettings.title'),
+  description: t('AntumiToolSettings.description'),
+  keywords: [
+    'antumi', 'mcp', 'tool', 'tools', t('SettingsPage.tools'), t('chatTools.toDos'), 'todo', t('SettingsPage.records'), t('SettingsPage.history'),
+    t('AntumiToolSettings.todos'), t('AntumiToolSettings.history'), t('AntumiToolSettings.terminal'), 'terminal', t('AntumiToolSettings.pullRequests'), 'pull request', 'PR',
+    t('AntumiToolSettings.browser'), 'browser', t('AntumiToolSettings.management'), t('AntumiToolSettings.profiles'), t('AntumiToolSettings.squads'), t('AntumiToolSettings.schedules'), t('AntumiToolSettings.routines'), t('AntumiToolSettings.skills'), t('AntumiToolSettings.chatCommands'), t('OverviewView.schedules'), 'antigravity', 'token', 'context'
+  ],
+  Icon: SlidersIcon,
+  Body: AntumiToolSettings
+}))
+
+// How conversations behave: suggestions, titles, archiving, translation, the quick-task model.
 const CONVERSATION_SECTION: Section = localized(() => ({
   id: 'conversation',
   group: t('SettingsPage.workspace'),
@@ -959,7 +1043,7 @@ const CONVERSATION_SECTION: Section = localized(() => ({
   description: t('SettingsPage.conversationDescription'),
   keywords: [
     t('SettingsPage.chat'), t('BrowserPanel.conversation'), t('SettingsPage.suggestNextStepsAfterEachTurn'),
-    t('chatTools.toDos'), 'todo', t('ConversationSettings.isolation'), t('ConversationList.title'), t('SettingsPage.naming'),
+    t('ConversationSettings.isolation'), t('ConversationList.title'), t('SettingsPage.naming'),
     t('ConversationActions.rename'), t('SettingsPage.firstTurn'), t('SettingsPage.everyTurn'),
     t('ConversationActions.archive'), t('SettingsPage.autoArchive'), t('SettingsPage.inactive'),
     t('SettingsPage.cleanup'), t('ChatContextMenu.translate'), t('SettingsPage.language'),
@@ -1201,6 +1285,7 @@ export function SettingsPage() {
   const wireLog = useWireLogSupported()
   const run = useRunSettingsShown()
   const permissions = usePermissionSettingsShown()
+  const antumiTools = useAntumiToolsShown()
   const backendLocation = useBackendLocationShown()
   const loginItem = canManageLoginItem()
   const closeBehavior = useCloseBehaviorSupported()
@@ -1212,13 +1297,13 @@ export function SettingsPage() {
       .flatMap((section) => {
         if (section.id === 'keyboard-shortcuts') return [section, generalSection(loginItem, closeBehavior, storage)]
         if (section.id === 'agents') return [
-          section, ...(accounts ? [ACCOUNTS_SECTION] : []), ...(modelProviders ? [MODEL_PROVIDERS_SECTION] : []), ...(agentProxy ? [AGENT_PROXY_SECTION] : []), ...(run || permissions ? [RUN_PERMISSIONS_SECTION] : []),
+          section, ...(accounts ? [ACCOUNTS_SECTION] : []), ...(modelProviders ? [MODEL_PROVIDERS_SECTION] : []), ...(agentProxy ? [AGENT_PROXY_SECTION] : []), ...(run || permissions ? [RUN_PERMISSIONS_SECTION] : []), ...(antumiTools ? [ANTUMI_TOOLS_SECTION] : []),
           ...(backendLocation ? [BACKEND_LOCATION_SECTION] : []), CONVERSATION_SECTION, VOICE_SECTION, ...(chatCommands ? [CHAT_COMMANDS_SECTION] : []), ...(codingRules ? [CODING_RULES_SECTION] : []), ...(sessionImport ? [SESSION_IMPORT_SECTION] : [])
         ]
         return [section]
       })
     return [...own, ...(plugins ? [PLUGINS_SECTION] : []), ...sourceSections(sources ?? []), ...(knowledge ? [KNOWLEDGE_SECTION] : []), ...(browser ? [BROWSER_SECTION] : []), ...(phones ? [MOBILE_SECTION] : []), ...(skills ? [SKILLS_SECTION] : []), ...(mcp ? [MCP_SECTION] : []), ...update, ...support, ...(wireLog ? [DEBUG_SECTION] : [])]
-  }, [sources, browser, phones, storage, knowledge, skills, mcp, sessionImport, accounts, modelProviders, agentProxy, chatCommands, codingRules, wireLog, plugins, run, permissions, backendLocation, loginItem, closeBehavior, locale])
+  }, [sources, browser, phones, storage, knowledge, skills, mcp, sessionImport, accounts, modelProviders, agentProxy, chatCommands, codingRules, wireLog, plugins, run, permissions, antumiTools, backendLocation, loginItem, closeBehavior, locale])
   const requestedId = useCore((state) => state.settingsSection)
   let activeId = requestedId ?? SECTIONS[0]?.id ?? ''
   if (requestedId === 'danmaku') activeId = 'notifications'

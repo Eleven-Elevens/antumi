@@ -9352,14 +9352,6 @@ export const MESSAGES = {
     "zh": "每轮回复后用灰字预测你的下一句，按 Tab 或 → 填入。每轮多一次简短请求。仅 Claude Code 支持，下次启动起生效。",
     "en": "Predict your next message in gray after each reply. Press Tab or → to insert it. Adds a short request per turn. Claude Code only; applies at next start."
   },
-  "SettingsPage.trackToDos": {
-    "zh": "记录待办",
-    "en": "Track to-dos"
-  },
-  "SettingsPage.agentRecordsThingsYouNeedToDoLater": {
-    "zh": "Agent 把需要你之后去做的事（上线前要做的、要你验证或配置的）记成会话的待办，在检查器和总览里逐项勾掉。关闭后立即生效：界面不再显示待办，正在运行的 Agent 再去记也会被拒绝。",
-    "en": "Agent records things you need to do later, such as pre-release work, verification, or configuration. Check them off in the inspector or overview. Disabling takes effect immediately: to-dos disappear and running Agents cannot add more."
-  },
   "SettingsPage.modelForQuickTasks_1609": {
     "zh": "轻量任务用的模型",
     "en": "Model for quick tasks"
@@ -9379,14 +9371,6 @@ export const MESSAGES = {
   "SettingsPage.useTheClaudeInChromeExtensionToOpen": {
     "zh": "通过 Claude in Chrome 扩展，用你已登录的 Chrome 打开、点击和填写网页。需先装好扩展，下次启动起生效。",
     "en": "Use the Claude in Chrome extension to open, click, and fill pages in your signed-in Chrome. Requires the extension; applies at next start."
-  },
-  "SettingsPage.letAgentsReadYourAntumiRecords": {
-    "zh": "让 Agent 读你在 Antumi 里的记录",
-    "en": "Let Agents read your Antumi records"
-  },
-  "SettingsPage.agentsCanListAndReadYourConversationsTasks": {
-    "zh": "Agent 可只读地列出和读取你的会话、任务和群聊（含其他 Agent 的），比如让定时任务总结本周工作。关闭后立即生效，正在运行的 Agent 也读不到。",
-    "en": "Agents can list and read your conversations, tasks, and group chats, including those of other Agents. For example, a routine can summarize your week. Disabling immediately blocks access, including for running Agents."
   },
   "SettingsPage.noRecentProjectsProjectsAddedToTasksOr": {
     "zh": "还没有用过的项目。给任务或会话添加项目后，会出现在这里。",
@@ -9607,12 +9591,40 @@ export const MESSAGES = {
   },
   "SettingsPage.runDescription": {"zh": "同时运行的 Agent 数量，以及 Agent 工作时是否保持电脑唤醒。", "en": "How many agents run at once, and whether the computer stays awake while they work."},
   "SettingsPage.runAndPermissions": {"zh": "运行与权限", "en": "Run & permissions"},
-  "SettingsPage.runAndPermissionsDescription": {"zh": "并发上限、保持电脑唤醒、预约运行权限，以及浏览器和记录访问。", "en": "Concurrency limits, keeping the computer awake, scheduled run permissions, and access to your browser and Antumi records."},
+  "SettingsPage.runAndPermissionsDescription": {"zh": "并发上限、保持电脑唤醒、预约运行权限，以及浏览器访问。", "en": "Concurrency limits, keeping the computer awake, scheduled run permissions, and access to your browser."},
+  "AntumiToolSettings.title": {"zh": "Antumi 工具", "en": "Antumi tools"},
+  "AntumiToolSettings.description": {"zh": "选择 Agent 能用哪些 Antumi 工具。关掉的不再占它的上下文，从 Agent 下次启动起生效。", "en": "Choose which Antumi tools Agents get. Ones turned off no longer take up their context, from an Agent's next start."},
+  "AntumiToolSettings.count": {"zh": "{count} 个工具", "en": "{count} {count, plural, one {tool} other {tools}}"},
+  "AntumiToolSettings.todos": {"zh": "待办", "en": "To-dos"},
+  "AntumiToolSettings.todosDescription": {"zh": "Agent 把要你之后去做的事记成会话的待办，在检查器和总览里逐项勾掉。关闭后立即生效，界面也不再显示待办。", "en": "Agents note what you need to do later as the conversation's to-dos, to check off in the inspector or overview. Turning it off applies at once and hides to-dos."},
+  "AntumiToolSettings.history": {"zh": "读取 Antumi 记录", "en": "Read Antumi records"},
+  "AntumiToolSettings.historyDescription": {"zh": "Agent 可只读地列出和读取你的会话、任务和群聊（含其他 Agent 的），比如让定时任务总结本周工作。关闭后立即生效。", "en": "Agents can list and read your conversations, tasks, and group chats, including other Agents'. For example, a routine can sum up your week. Turning it off applies at once."},
+  "AntumiToolSettings.terminal": {"zh": "终端", "en": "Terminal"},
+  "AntumiToolSettings.terminalDescription": {"zh": "Agent 在终端面板里开标签，跑开发服务器、watch 这类一直运行的命令。", "en": "Agents open tabs in the terminal panel for commands that keep running, such as dev servers and watchers."},
+  "AntumiToolSettings.pullRequests": {"zh": "Pull Request", "en": "Pull requests"},
+  "AntumiToolSettings.pullRequestsDescription": {"zh": "任务的 Agent 查看它的 Pull Request，并为它创建 Pull Request。", "en": "A task's Agent checks its pull requests and opens new ones."},
+  "AntumiToolSettings.browser": {"zh": "内置浏览器", "en": "Built-in browser"},
+  "AntumiToolSettings.browserDescription": {"zh": "Agent 在内置浏览器里打开、操作和截图网页，并查找你收藏的网页。", "en": "Agents open, use, and screenshot pages in the built-in browser, and look up your bookmarks."},
+  "AntumiToolSettings.management": {"zh": "管理", "en": "Management"},
+  "AntumiToolSettings.managementAllOff": {"zh": "Agent 查看和修改你保存的智能体、团队、预约、例程、技能和聊天命令，按类开关。现在全部关闭。", "en": "Agents view and change your saved agents, teams, schedules, routines, skills, and chat commands, switched by kind. All off now."},
+  "AntumiToolSettings.managementOn": {"zh": "Agent 查看和修改你保存的智能体、团队、预约、例程、技能和聊天命令，按类开关。已开：{value1}。", "en": "Agents view and change your saved agents, teams, schedules, routines, skills, and chat commands, switched by kind. On: {value1}."},
+  "AntumiToolSettings.profiles": {"zh": "智能体", "en": "Agents"},
+  "AntumiToolSettings.profilesDescription": {"zh": "查看、新建和修改「我的智能体」。", "en": "View, create, and edit your saved agents."},
+  "AntumiToolSettings.squads": {"zh": "团队", "en": "Teams"},
+  "AntumiToolSettings.squadsDescription": {"zh": "查看、新建和修改团队。", "en": "View, create, and edit teams."},
+  "AntumiToolSettings.schedules": {"zh": "预约", "en": "Schedules"},
+  "AntumiToolSettings.schedulesDescription": {"zh": "查看、新建和修改一次性的预约。", "en": "View, create, and edit one-off schedules."},
+  "AntumiToolSettings.routines": {"zh": "例程", "en": "Routines"},
+  "AntumiToolSettings.routinesDescription": {"zh": "查看、新建和修改周期运行的例程。", "en": "View, create, and edit recurring routines."},
+  "AntumiToolSettings.skills": {"zh": "技能", "en": "Skills"},
+  "AntumiToolSettings.skillsDescription": {"zh": "查看、搜索、安装技能，以及开启或停用。", "en": "List, search, install, and turn skills on or off."},
+  "AntumiToolSettings.chatCommands": {"zh": "聊天命令", "en": "Chat commands"},
+  "AntumiToolSettings.chatCommandsDescription": {"zh": "查看、新建和修改聊天里的斜杠命令。", "en": "View, create, and edit slash commands for chat."},
   "SettingsPage.perAgentLimits": {"zh": "各 Agent 的上限", "en": "Per-agent limits"},
   "SettingsPage.adjust": {"zh": "调整", "en": "Adjust"},
   "SettingsPage.permissions": {"zh": "权限", "en": "Permissions"},
   "SettingsPage.permissionsDescription": {"zh": "无人值守时 Agent 能做什么，以及能用你的哪些东西。", "en": "What agents may do unattended, and what of yours they can use."},
-  "SettingsPage.conversationDescription": {"zh": "下一步建议、待办、标题、自动归档、翻译和轻量任务用的模型。", "en": "Next-step suggestions, to-dos, titles, auto-archive, translation, and the model for quick tasks."},
+  "SettingsPage.conversationDescription": {"zh": "下一步建议、标题、自动归档、翻译和轻量任务用的模型。", "en": "Next-step suggestions, titles, auto-archive, translation, and the model for quick tasks."},
   "SettingsPage.extensions": {"zh": "扩展", "en": "Extensions"},
   "SettingsPage.localAgents": {
     "zh": "外部智能体",
