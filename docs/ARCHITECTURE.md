@@ -358,7 +358,7 @@ OpenCode 发消息时不告诉 Antumi 用户消息的 ID，只有回复的块带
 
 ### 统一编码规则
 
-「设置 → 编码规则」管理跨 Agent 共享的全局和项目级编码规范，默认关闭（`ChatSettings.codingRulesEnabled = false`），关闭时零开销、不触碰启动指令。Antumi 不修改任何项目仓库或 Agent 原生配置文件（如 `CLAUDE.md`、`AGENTS.md`、`GEMINI.md`），仅以只读方式探测并展示各 Agent 的原生规则文件，并支持将 Markdown、纯文本、`.docx`、HTML、JSON/YAML 或已探测的原生规则文件一键导入到平台规则库。
+「设置 → 项目 → 编码规则」管理跨 Agent 共享的全局和项目级编码规范，默认关闭（`ChatSettings.codingRulesEnabled = false`），关闭时零开销、不触碰启动指令。Antumi 不修改任何项目仓库或 Agent 原生配置文件（如 `CLAUDE.md`、`AGENTS.md`、`GEMINI.md`），仅以只读方式探测并展示各 Agent 的原生规则文件，并支持将 Markdown、纯文本、`.docx`、HTML、JSON/YAML 或已探测的原生规则文件一键导入到平台规则库。
 
 - **存储与匹配**：规则持久化在 `coding_rules` 表，每条可按作用域（全局 / 项目，项目路径经 Git 主 checkout 归一化以兼容 worktree）、适用 Agent（全部或子集）、工作模式（全部 / 开发 / 只读）与冲突策略（`supplement` 与项目文件共存 / `override` 强约束）配置。新建会话页可在弹窗内按条勾选或临时启用规则（保存在 `conversations.coding_rule_ids`），不影响全局设置；已保存智能体可通过 `inheritCodingRules` 单独选择是否继承。
 - **注入、预算与缓存稳定**：按 `AgentDescriptor.instructionDelivery` 走既有 `roleInstructions` 通道（Claude/Pi/OMP 经系统指令追加，Codex 经 `developer_instructions`，其余 ACP 系经首条消息双轨注入且不污染聊天记录与导入）。规则排在启动指令最前面，按 `override → supplement`、`global → project` 与顺序确定性打包，硬预算 10,000 字且为智能体记忆预留 2,000 字（整条打包不截断，转义 `</antumi_rules>` 围栏）。每个阶段启动时冻结快照至 `conversation_rule_snapshots`。续接原会话（`resume`）或原生分叉的阶段不重算，沿用那段会话开始时的快照，开始时没有规则的就一直没有：续接的会话只认它最初拿到的启动指令（Claude Code 2.1.310、codex-cli 0.173 实测，续接时换掉系统指令不生效），快照写的必须是它真正拿到的。编辑规则后旧快照标为「已变更」，新规则在新会话或换 Agent 开出的新会话里生效。
@@ -581,7 +581,7 @@ Claude Code 以 `claude -p --input-format stream-json --output-format stream-jso
 - **通知**：窗口不在前台时，Agent 等你允许或回答、这一轮做完、异常退出，都发一条系统通知，点它回到那条会话或任务（任务的聊天用任务的标题）。Dock 图标上的数字是等你处理的会话和任务有几个：Agent 在等你、你没看到的做完的回合、任务里等你回复的 Agent，一个任务的聊天只算一次（macOS 和 Linux；Windows 没有角标）。设置 → 通知 可以关掉通知，角标不受影响。macOS 第一次会问要不要允许 Antumi 通知。
 - **记录**：每个聊天阶段把收发的每一帧写进 `sessions/<id>/stages/<阶段 id>.jsonl`，聊天界面就是从它重建的。用户消息和最终回复也记进会话消息，标题、搜索和移交都靠它们。Cursor 的 ACP 流式增量落盘，用于重建中途停止的回复；其他 Agent 的增量依各自协议处理，Codex 被中断的回合里只流式显示过的半截回复，重新打开后就没有了。
 - **和 Agent 自己的终端界面的区别**：没有 Agent 自己的快捷键；斜杠命令在输入框里输入 / 选用（Codex 只有 /compact、/review 和技能）。Claude Code 在 `-p` 模式下不会弹出「是否信任这个目录」的确认，请只在你信任的项目里用 Antumi。Codex 的 app-server 还在实验阶段，版本太旧、没有 app-server 时会明确提示。
-- **固定的聊天命令**（core 声明 `chat-command-pins`）：设置 → 聊天命令 里每条命令可以「固定」，最多 3 条，按全部命令合计（`MAX_PINNED_CHAT_COMMANDS`，core 的 `chatCommands.pin` 拒绝第 4 条），固定时间 `pinnedAt` 决定先后，编辑命令不影响固定。它们排在会话输入框上方那一行、消息列表按钮左边（`ChatPinnedCommands`），项目命令只在该项目的会话里显示；输入框被审批卡片、归档或另一栏占住时不显示，紧凑模式没有这一行。提示词里有 `$ARGUMENTS` 的，点击后把 `/名称 ` 填到输入框开头（原有的字留在后面当参数），光标停在名称后；没有的直接把提示词发出去，Agent 正忙就排队，输入框里写的不动，此刻发不了（比如正在启动）就改为填进输入框。点击经 `composer-command-runs` 交给那条会话的输入框执行，因为只有它知道里面写了什么、能不能发。放不下时从右往左收进「更多」菜单，按隐藏的一份副本量出的宽度计算。
+- **固定的聊天命令**（core 声明 `chat-command-pins`）：设置 → 会话 → 聊天命令 里每条命令可以「固定」，最多 3 条，按全部命令合计（`MAX_PINNED_CHAT_COMMANDS`，core 的 `chatCommands.pin` 拒绝第 4 条），固定时间 `pinnedAt` 决定先后，编辑命令不影响固定。它们排在会话输入框上方那一行、消息列表按钮左边（`ChatPinnedCommands`），项目命令只在该项目的会话里显示；输入框被审批卡片、归档或另一栏占住时不显示，紧凑模式没有这一行。提示词里有 `$ARGUMENTS` 的，点击后把 `/名称 ` 填到输入框开头（原有的字留在后面当参数），光标停在名称后；没有的直接把提示词发出去，Agent 正忙就排队，输入框里写的不动，此刻发不了（比如正在启动）就改为填进输入框。点击经 `composer-command-runs` 交给那条会话的输入框执行，因为只有它知道里面写了什么、能不能发。放不下时从右往左收进「更多」菜单，按隐藏的一份副本量出的宽度计算。
 - **需要新的 daemon**：聊天界面依赖 daemon 的新方法。如果运行中的 daemon 是更早的版本，新建会话会提示重启它（`pnpm dev:daemon`）；重启 daemon 会结束它正在托管的 Agent 和终端。
 - **提交并推送**：会话空闲时，点标题旁的分支，在项目下选择「Commit & Push」，确认提交信息后即可提交这个仓库的全部改动并推送当前分支；没有 upstream 时自动使用 origin。多项目会话分别操作每个仓库。
 
@@ -645,7 +645,7 @@ Codex 首条消息未送达时，线程可能尚无 rollout 文件。恢复若�
 
 ### 导入外部 Agent 的会话
 
-设置 → 导入会话、新手引导和总览共用 `SessionImports`。扫描和解析由各 adapter 的 `transcripts` 提供，core 只读来源，不启动 CLI、不改来源数据库或日志；desktop 只展示与调用 RPC。勾选后导入成不启动的普通会话，下一条消息才恢复或移交；导入后也可切换 Agent。扫描失败按来源报告，其他来源仍可使用。
+设置 → 会话 → 导入会话、新手引导和总览共用 `SessionImports`。扫描和解析由各 adapter 的 `transcripts` 提供，core 只读来源，不启动 CLI、不改来源数据库或日志；desktop 只展示与调用 RPC。勾选后导入成不启动的普通会话，下一条消息才恢复或移交；导入后也可切换 Agent。扫描失败按来源报告，其他来源仍可使用。
 
 Core 从原工作目录查找 Git 主检出目录，以可选的 `projectGroupPath` 返回给导入页并记录到会话。导入页和会话侧栏按完整项目路径分组，侧栏的「＋」与新导入的最近项目记录使用主检出目录。新手引导和总览按项目各选最近一条；原 `cwd` 仍可在导入页查看和搜索，续聊、文件访问与 Git 检视使用原工作目录。普通目录、没有主检出的裸仓库及 Git 无法识别的目录沿用原路径。Antumi 自己建的会话同样记录归属：创建、延后准备好工作区、给无项目会话加上项目时，都按主项目目录查主检出目录，所以在工作树里开的会话和所属仓库列在同一组；fork 沿用来源会话的归属。Core 启动后在后台给还没有归属的会话（导入的和自建的）按现存工作目录补齐，通过 `conversations.changed` 刷新侧栏，与来源日志是否还在无关；工作树已被清理的，用清理时记下的所属仓库。已保存的归属在工作树消失后仍可显示，目录缺失的导入限制照旧。
 
@@ -734,7 +734,7 @@ Core 从原工作目录查找 Git 主检出目录，以可选的 `projectGroupPa
 1. **protocol**：在 `packages/protocol/src/agent.ts` 的 `AGENT_KINDS` 里加 id，新建 `packages/protocol/src/agents/<id>.ts` 写一个 `AgentDescriptor`，再登记进 `agents/index.ts` 的 `AGENT_DESCRIPTORS`。descriptor 是纯数据，core 和各客户端共用，内容包括名称、它怎么称呼 Antumi 的权限模式、新会话的起始模式、分析事项用的只读模式（`discussionMode`）、能力开关（`unattended`、`bypass`、`autoMode`、`pathMentions`、`optionsWhileBusy`）、统一编码规则的注入通道（`instructionDelivery`，缺省按 `first-message` 随首条消息双轨注入）、安装和登录提示、用量重置在哪里用，以及它在 limitreset.net 上对应的产品（`resetTracker`，可选）。core 每小时请求一次 `https://limitreset.net/api/v1/status`（手动刷新用量时也请求，至少隔 5 分钟）；它的 Codex 数据转自 Codex Resets，所以当它连不上，或它自己同步 Codex Resets 失败、超过 6 小时没成功（`discovery`）时，Codex 改问 `https://codex-resets.com/api/v1/status`（没有概率，其余照常），两边都失败就保留上次的结果。把各产品最近一次全员重置、已预告但未生效的重置、48 小时内再次重置的估算概率，作为 `AgentUsage.globalResets` 随用量推给客户端；设置 → 用量额度里可以关掉（`ChatSettings.resetAnnouncements`，默认开），关掉后不再发请求。数据由社区汇总自 X 上的公告，未经核实，界面注明非官方并按 LimitReset 的要求注明来源。界面只读这些数据，不自己编码规则。
 2. **core**：新建 `packages/core/src/agents/<id>/`，写一个 `AgentAdapter`（`agents/agent-adapter.ts`），再登记进 `agents/index.ts` 的 `AGENT_ADAPTERS`。adapter 负责以下几项，大多可选，没给就走默认实现：
    - 必填：driver（实现 `ChatDriver`）、启动命令（argv 数组，需要时加环境变量 `env`）、能用的权限模式、会话策略（是否预先指定会话 id、会话是否绑定目录、原生 fork 能从任意一轮、只能整个会话复制（只用于从最新一轮分叉），还是不支持）。
-   - 可选：模型目录、环境检测、登录检查、用量读取、使用重置卡（`useResetCredit`，没有它就只能在 Agent 自己的应用里用）、CLI 安装命令、应用发现、原生规则文件清单（`nativeRuleFiles`，用于在「设置 → 编码规则」与检查器中只读展示该 Agent 的用户级原生规则文件）。
+   - 可选：模型目录、环境检测、登录检查、用量读取、使用重置卡（`useResetCredit`，没有它就只能在 Agent 自己的应用里用）、CLI 安装命令、应用发现、原生规则文件清单（`nativeRuleFiles`，用于在「设置 → 项目 → 编码规则」与检查器中只读展示该 Agent 的用户级原生规则文件）。
    - 可选 hooks，用于命令行之外的特殊需求：启动前后的准备（`launch`，`prepare` 可以换可执行文件，也可以追加它刚写出的文件的参数，比如 Pi 的扩展）、回合处理（`turns`：串行发送、取消后分阶段停止进程、首帧超时、换新进程重试、拒绝理由作为消息发送）。注册时 `checkAdapter()` 会检查这些 hooks 是否配套，比如声明了首帧超时，就必须同时能停进程、能重试。
    - 可选的多个后端（如 Antigravity 的 agy 原生 ACP 和独立 ACP 服务）：descriptor 写 `backendModes`（各后端的权限模式，键即后端 id）、`backendNames`（设置里的名称）和 `legacyBackend`（有选择之前用的后端），adapter 写 `chooseBackend`（接收用户的选择或 `auto`）和 `resolveBackend`（新阶段实际用哪个）。选择存在聊天设置的 `agentBackends`，取值规则在 protocol 的 `agent-backend.ts`：新装机写 `auto`，老装机没选过时用 `legacyBackend`。设置 → 外部智能体按 descriptor 显示「运行后端」切换，core 启动时和每次改动时把选择交给 adapter；每个阶段记下自己跑在哪个后端上，已有对话不随全局选择改变。
 3. **desktop**：放一个图标资源，登记进 `components/icons.tsx` 的 `AGENT_MARKS`。
@@ -812,7 +812,7 @@ desktop 在首次连接且环境、供应商和任务来源数据到齐后启动
 
 `setup-progress.ts` 计算当前步骤，本机偏好保存状态、所选 Agent、原生配置确认、接着聊和任务来源选择。原生配置未知时用户可自行确认；确认按 Agent、实际路径和版本绑定，不改写检测事实，不能越过已知未登录、检测失败或版本不兼容。首次使用才授权的 Agent 可以明确推迟授权，不为此创建会话。已看过旧指导或已有任务、会话的用户不会自动触发，完成或主动退出后也不会自动重弹，可从左下角帮助 → 检查使用环境手动继续。任务来源凭证及必填设置保存后即可完成，是否启用同步、同步成功和导入任务不属于完成条件。
 
-Agent 可用之后、任务来源之前是「接着聊」一步：从零用一个新工具，不如在已有的工作上接着做。引导一开始就在后台调 `sessionImports.list`（`external-sessions.ts`，失败不报错，当作没有），到这一步时多半已有结果；还没回来时停在这一步显示「正在找」，不先跳到任务来源再跳回来。可接着聊的会话（`resumable-sessions.ts`）是未导入、目录还在、所属 Agent 已启用且没被确认未登录的；数量按全部算，列出最新的 3 个，每个目录只取一个。点「接着聊」导入这一个并打开它，「查看全部」去设置 → 导入会话，「从新会话开始」跳过；没有可接着聊的会话或 core 不支持导入时整步跳过。总览在还没有任何任务和会话时显示同样的「接着聊」卡片，引导这一步还没做完时不显示，免得重复；退出了引导，它还在。
+Agent 可用之后、任务来源之前是「接着聊」一步：从零用一个新工具，不如在已有的工作上接着做。引导一开始就在后台调 `sessionImports.list`（`external-sessions.ts`，失败不报错，当作没有），到这一步时多半已有结果；还没回来时停在这一步显示「正在找」，不先跳到任务来源再跳回来。可接着聊的会话（`resumable-sessions.ts`）是未导入、目录还在、所属 Agent 已启用且没被确认未登录的；数量按全部算，列出最新的 3 个，每个目录只取一个。点「接着聊」导入这一个并打开它，「查看全部」去设置 → 会话 → 导入会话，「从新会话开始」跳过；没有可接着聊的会话或 core 不支持导入时整步跳过。总览在还没有任何任务和会话时显示同样的「接着聊」卡片，引导这一步还没做完时不显示，免得重复；退出了引导，它还在。
 
 宠物引导浮在状态栏上方，不占工作区高度，卡片以外仍可操作；进入设置仍可见，输入、弹层和终端保持原有交互。开启引导时暂停普通宠物，关闭宠物则只显示文字和按钮。设置页导航读取 store 中的目标，支持引导在设置已打开时切换到正确章节。左下角齿轮旁的帮助菜单提供「使用指南」和「检查使用环境」；关于页只保留版本及产品信息。使用指南是静态配置与功能查阅，不读取完成状态、不创建会话。阅读时暂时隐藏宠物引导并保留进度，离开文档后恢复；从帮助启动环境检查会关闭文档。技巧的场景提示独立于首次引导。
 
@@ -870,7 +870,7 @@ Agent 可用之后、任务来源之前是「接着聊」一步：从零用一�
 
 权限只由用户设：智能体的权限、委派模式、只协调、常驻会话的项目、聊天平台和头像，以及团队成员的权限模式（成员自己的模式先于团队的，Agent 能设就能让成员全部放行），工具都不收，传了报参数不对。修改团队时整份传入的成员按 id 保留用户给各成员选的模式，新成员没有自己的模式，按团队的走。
 
-只有未归档的普通主会话及单 Agent 任务会话可用；规划、只读模式和只读工作区仅提供查询工具。团队成员与队长（包括还未产生团队运行记录的规划阶段）、委派子会话、群聊成员、例程和小助手均不提供这些工具。服务器启动时根据会话范围、模式和 core 的 feature 列表筛选工具；每次调用在同一条 RPC 连接里重新检查范围和模式，再调用业务 RPC。切到规划或只读后，旧工具调用也会被拒绝；读取会话或检查权限失败时不继续操作。未开启的工具在下次启动 MCP 时重新确定。整组默认关闭，用户在 设置 → Antumi 工具 打开后才提供（见下节）。
+只有未归档的普通主会话及单 Agent 任务会话可用；规划、只读模式和只读工作区仅提供查询工具。团队成员与队长（包括还未产生团队运行记录的规划阶段）、委派子会话、群聊成员、例程和小助手均不提供这些工具。服务器启动时根据会话范围、模式和 core 的 feature 列表筛选工具；每次调用在同一条 RPC 连接里重新检查范围和模式，再调用业务 RPC。切到规划或只读后，旧工具调用也会被拒绝；读取会话或检查权限失败时不继续操作。未开启的工具在下次启动 MCP 时重新确定。整组默认关闭，用户在 设置 → 运行与权限 → 内置工具 打开后才提供（见下节）。
 
 新增查询工具列入 `antumiReadTools`（Claude 启动时就不问）。其余 Antumi 工具 Agent 来问时由 core 替用户允许（`antumiToolAnswer`，在 `ConversationService` 的各种自动回答之后，无人值守和锁死的会话先按它们自己的规则答）：它们只在 Antumi 里动作，要用户拿主意的地方 Antumi 自己会问（比如浏览器打开新网站）。只有越出 Antumi 的三个照旧按权限模式由 Agent 问：`terminal_run`（等同于跑 shell 命令）、创建 PR（发到代码托管平台）、安装技能（从外面下载）。Codex 本来就不为 MCP 工具发审批。MCP annotations 分别标明只读、重复调用和外部访问：创建与安装不标幂等，技能启用和各修改工具标幂等，修改工具另标 `destructiveHint`（覆盖已有值），市场搜索与仓库安装标记访问外部资源。参数错误和 core 的业务拒绝以工具错误返回，不自动重试写操作。历史工具的读取开关独立，管理工具不额外提供任务或会话历史查询；预约目标须来自已知 ID 或用户允许读取的历史。
 
@@ -878,7 +878,7 @@ Agent 可用之后、任务来源之前是「接着聊」一步：从零用一�
 
 Antumi 的 MCP 工具定义（名称、说明和参数 schema）每一轮都占 Agent 的上下文：没有延迟加载工具的 Agent 每轮都要付，有的 Agent 所有 MCP 服务器共用一份工具预算，超了就静默丢掉最大的几个工具。所以工具表要小，也让用户能关掉用不上的。
 
-**开关**：设置 → Antumi 工具，一组一个开关，从 Agent 下次启动起生效（关掉的组不进工具表，也不建）。待办和读取 Antumi 记录沿用原来的 `userTodos`、`readHistory`，关闭后立即生效（每次调用先问 core）；其余各组存在聊天设置的 `antumiTools`（按 `AntumiToolGroup` 取键，缺的取默认，`antumiToolsOn`）。core 在每次启动 Agent 时把关掉的组交给 MCP 服务的命令行（如 `--off terminal,profiles`，没有就是全开，和旧版一样）。
+**开关**：设置 → 运行与权限 → 内置工具，一组一个开关，从 Agent 下次启动起生效（关掉的组不进工具表，也不建）。待办和读取 Antumi 记录沿用原来的 `userTodos`、`readHistory`，关闭后立即生效（每次调用先问 core）；其余各组存在聊天设置的 `antumiTools`（按 `AntumiToolGroup` 取键，缺的取默认，`antumiToolsOn`）。core 在每次启动 Agent 时把关掉的组交给 MCP 服务的命令行（如 `--off terminal,profiles`，没有就是全开，和旧版一样）。
 
 | 组 | 工具 | 默认 |
 | --- | --- | --- |

@@ -6,7 +6,7 @@ import { ProviderPicker } from './ProviderPicker'
 import { useProviderCatalog } from '../agent-models'
 import { AGENT_KINDS, ANTUMI_TOOL_COUNTS, ANTUMI_TOOL_GROUPS, agentDescriptor, antumiToolsOn, isManagementToolGroup, MANAGEMENT_TOOL_GROUPS, DEFAULT_AGENT_CONCURRENCY, HISTORY_TOOLS, LANGUAGE_NAMES, PROTOCOL_VERSION, quickModel, TODO_TOOLS, TRANSLATE_LANGUAGES, UNATTENDED_MODES, type AgentKind, type AntumiToolGroup, type SourceDescriptor, type UnattendedMode } from '@antumi/protocol'
 import packageJson from '../../../../package.json'
-import { perform, setAwakeMode, setChatSettings, setSettingsOpen, useAwakeSupported, useCore, useBrowserSupported, useChatCommandsSupported, useCodingRulesSupported, useConversationArchiveSupported, useKnowledgeBaseSupported, useMcpServersSupported, useModelProvidersSupported, useSessionImportSupported, useAccountsSupported, useAgentProxySupported, useProjectConfigEditSupported, useSkillsSupported, useTranslateSupported, useWireLogSupported } from '../core-store'
+import { openProjectCodingRules, perform, setAwakeMode, setChatSettings, setSettingsOpen, useAwakeSupported, useCore, useBrowserSupported, useChatCommandsSupported, useCodingRulesSupported, useConversationArchiveSupported, useKnowledgeBaseSupported, useMcpServersSupported, useModelProvidersSupported, useSessionImportSupported, useAccountsSupported, useAgentProxySupported, useProjectConfigEditSupported, useSkillsSupported, useTranslateSupported, useWireLogSupported } from '../core-store'
 import { MAX_PROJECT_NAME, setPreference, usePreferences, type Preferences } from '../preferences'
 import { renameProject } from '../project-names'
 import { ProjectColorPicker } from './ProjectColorPicker'
@@ -45,18 +45,15 @@ import {
   PlugIcon,
   CloudIcon,
   PersonIcon,
-  DownloadIcon,
   PuzzleIcon,
   SourceIcon,
   SearchIcon,
   SparkIcon,
-  LockIcon,
   BoltIcon,
   RobotIcon,
   PulseIcon,
-  ProxyIcon,
   RulesIcon,
-  TerminalIcon, PhoneIcon, LaptopIcon, TuningIcon, MicIcon, PenLineIcon, NutIcon, CloseCircleIcon, SlidersIcon } from './icons'
+  PhoneIcon, LaptopIcon, TuningIcon, MicIcon, PenLineIcon, NutIcon, CloseCircleIcon } from './icons'
 import { ChatCommandSettings } from './ChatCommandSettings'
 import { CodingRulesSettings } from './CodingRulesSettings'
 import { VoiceSettings } from './VoiceSettings'
@@ -455,17 +452,6 @@ function PermissionSettings() {
   )
 }
 
-function RunPermissionSettings() {
-  const run = useRunSettingsShown()
-  const permissions = usePermissionSettingsShown()
-  return (
-    <>
-      {run && <SettingsGroup title={t('ChatCodeRun.run')} icon={<PulseIcon />}><RunSettings /></SettingsGroup>}
-      {permissions && <SettingsGroup title={t('SettingsPage.permissions')} icon={<LockIcon />}><PermissionSettings /></SettingsGroup>}
-    </>
-  )
-}
-
 // On a core that lets the user choose: to-dos and history by their own settings, the rest by group.
 function useAntumiToolsShown(): boolean {
   const chatSettings = useCore((s) => s.chatSettings)
@@ -559,48 +545,31 @@ const isolatedHistoryDescriptions: Partial<Record<AgentKind, () => string>> = {
   hermes: () => t('ConversationSettings.hermesIsolationCredentials')
 }
 
-function ConversationSettings() {
-  const archive = useConversationArchiveSupported()
+function useHistoryIsolationShown(): boolean {
+  return useCore((s) => s.chatSettings?.isolatedHistoryByAgent !== undefined || s.chatSettings?.isolatedHistory !== undefined)
+}
+
+function ConversationIsolationSettings() {
   const isolation = useCore((s) => s.chatSettings?.isolatedHistoryByAgent)
   const codexIsolation = useCore((s) => s.chatSettings?.isolatedHistory)
-  const [tab, setTab] = useState<'general' | 'archived' | 'isolation'>('general')
-  const tabLabel = useId()
-  const options: Array<{ value: typeof tab; label: string }> = [
-    { value: 'general', label: t('ConversationSettings.general') }
-  ]
-  if (archive) options.push({ value: 'archived', label: t('ConversationSettings.archived') })
-  if (isolation !== undefined || codexIsolation !== undefined) options.push({ value: 'isolation', label: t('ConversationSettings.isolation') })
-  const shown = options.some((option) => option.value === tab) ? tab : 'general'
   return (
     <>
-      {options.length > 1 && (
-        <div className="settings-section-tabs">
-          <span id={tabLabel} hidden>{t('sidebar.conversations')}</span>
-          <Segmented labelId={tabLabel} value={shown} onChange={setTab} options={options} />
-        </div>
-      )}
-      {shown === 'general' && <ConversationGeneralSettings />}
-      {shown === 'archived' && <ArchivedConversationSettings />}
-      {shown === 'isolation' && (
-        <>
-          <p className="settings-note muted">{t('ConversationSettings.isolationDescription')}</p>
-          {AGENT_KINDS.filter((agent) => isolation === undefined ? agent === 'codex' : agentDescriptor(agent).capabilities.isolatedHistory).map((agent) => {
-            const description = isolatedHistoryDescriptions[agent]
-            return <SettingsRow
-              key={agent}
-              label={agentLabel(agent)}
-              description={description?.()}
-              control={(labelId) => (
-                <Toggle
-                  labelId={labelId}
-                  checked={isolation?.[agent] ?? (agent === 'codex' && (codexIsolation ?? false))}
-                  onChange={(enabled) => void setChatSettings(isolation === undefined ? { isolatedHistory: enabled } : { isolatedHistoryByAgent: { [agent]: enabled } })}
-                />
-              )}
+      <p className="settings-note muted">{t('ConversationSettings.isolationDescription')}</p>
+      {AGENT_KINDS.filter((agent) => isolation === undefined ? agent === 'codex' : agentDescriptor(agent).capabilities.isolatedHistory).map((agent) => {
+        const description = isolatedHistoryDescriptions[agent]
+        return <SettingsRow
+          key={agent}
+          label={agentLabel(agent)}
+          description={description?.()}
+          control={(labelId) => (
+            <Toggle
+              labelId={labelId}
+              checked={isolation?.[agent] ?? (agent === 'codex' && (codexIsolation ?? false))}
+              onChange={(enabled) => void setChatSettings(isolation === undefined ? { isolatedHistory: enabled } : { isolatedHistoryByAgent: { [agent]: enabled } })}
             />
-          })}
-        </>
-      )}
+          )}
+        />
+      })}
     </>
   )
 }
@@ -688,6 +657,7 @@ function ProjectIconStyleRow() {
 // What a project's config holds, in a few words; asked of core when the row shows and after a save.
 function ProjectRow({ projectPath, onForget }: { projectPath: string; onForget: () => void }) {
   const editable = useProjectConfigEditSupported()
+  const codingRules = useCodingRulesSupported()
   const rpc = useCore((s) => s.rpc)
   const [summary, setSummary] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
@@ -715,6 +685,7 @@ function ProjectRow({ projectPath, onForget }: { projectPath: string; onForget: 
       <ProjectColorPicker path={projectPath} />
       <span className="settings-project-actions">
         <button type="button" className="tool-button" aria-label={t('ConversationActions.rename')} data-tooltip={t('ConversationActions.rename')} onClick={() => setRenaming(true)}><PenLineIcon /></button>
+        {codingRules && !editable && <button type="button" className="tool-button" aria-label={t('CodingRules.title')} data-tooltip={t('CodingRules.title')} onClick={() => openProjectCodingRules(projectPath)}><RulesIcon /></button>}
         {editable && <button type="button" className="tool-button" aria-label={t('ProjectConfigDialog.projectConfiguration')} data-tooltip={t('ProjectConfigDialog.projectConfiguration')} onClick={() => setEditing(true)}><NutIcon /></button>}
         <button type="button" className="tool-button" aria-label={t('ChatQuoteCards.remove')} data-tooltip={t('ChatQuoteCards.remove')} data-tooltip-side="top-end" onClick={onForget}><CloseCircleIcon /></button>
       </span>
@@ -815,16 +786,20 @@ function AboutSettings() {
   )
 }
 
-type Section = {
+type SettingsPanel = {
   id: string
-  group: string
   title: string
-  description: string
-  keywords: readonly string[]
-  Icon: () => ReactElement
+  description?: string
+  keywords?: readonly string[]
   Body: (props: { selectedId: string; onSelect: (id: string) => void }) => ReactElement
-  // Its body is titled cards of its own (SettingsGroup), not rows for the page to put in one.
   grouped?: true
+}
+
+type Section = SettingsPanel & {
+  group: string
+  Icon: () => ReactElement
+  tabs?: readonly SettingsPanel[]
+  action?: SettingsPanel
 }
 
 // Off for most, and its settings bring the stage, the lines and their styles: loaded when opened.
@@ -1003,35 +978,38 @@ function generalSection(loginItem: boolean, closeBehavior: boolean, storage: boo
   }
 }
 
-// Keep the permissions id for links from scheduled runs and the setup guide.
-const RUN_PERMISSIONS_SECTION: Section = localized(() => ({
-  id: 'permissions',
-  group: t('AgentProfiles.title'),
-  title: t('SettingsPage.runAndPermissions'),
-  description: t('SettingsPage.runAndPermissionsDescription'),
+const RUN_PANEL: SettingsPanel = localized(() => ({
+  id: 'run',
+  title: t('ChatCodeRun.run'),
+  description: t('SettingsPage.runDescription'),
   keywords: [
-    t('ChatCodeRun.run'), t('SettingsPage.runDescription'), t('SettingsPage.maximumConcurrentAgents'), t('SettingsPage.perAgentLimits'), t('SettingsPage.keepComputerAwake'),
-    '并发', 'concurrency', 'awake', t('ChatPlan.execute'), t('GitInspector.task'), t('SettingsPage.planning'), ...AGENT_KINDS,
-    t('SettingsPage.permissions'), t('SettingsPage.permissionsDescription'), 'permission', t('SettingsPage.defaultPermissionMode'), t('SettingsPage.defaultPermissionKeepExisting'), t('SettingsPage.scheduledRunPermissions'), t('SettingsPage.unattended'),
-    t('OverviewView.schedules'), t('SettingsPage.access'), 'chrome', t('SettingsPage.letClaudeCodeUseYourChrome')
+    t('SettingsPage.maximumConcurrentAgents'), t('SettingsPage.perAgentLimits'), t('SettingsPage.keepComputerAwake'),
+    '并发', 'concurrency', 'awake', t('ChatPlan.execute'), t('GitInspector.task'), t('SettingsPage.planning'), ...AGENT_KINDS
   ],
-  Icon: PulseIcon,
-  Body: RunPermissionSettings,
-  grouped: true
+  Body: RunSettings
 }))
 
-// Which of Antumi's own tools agents are handed; it follows 运行与权限.
-const ANTUMI_TOOLS_SECTION: Section = localized(() => ({
+// Keep the permissions id for links from scheduled runs and the setup guide.
+const PERMISSIONS_PANEL: SettingsPanel = localized(() => ({
+  id: 'permissions',
+  title: t('SettingsPage.permissions'),
+  description: t('SettingsPage.permissionsDescription'),
+  keywords: [
+    'permission', t('SettingsPage.defaultPermissionMode'), t('SettingsPage.defaultPermissionKeepExisting'), t('SettingsPage.scheduledRunPermissions'),
+    t('SettingsPage.unattended'), t('OverviewView.schedules'), t('SettingsPage.access'), 'chrome', t('SettingsPage.letClaudeCodeUseYourChrome')
+  ],
+  Body: PermissionSettings
+}))
+
+const ANTUMI_TOOLS_PANEL: SettingsPanel = localized(() => ({
   id: 'antumi-tools',
-  group: t('AgentProfiles.title'),
-  title: t('AntumiToolSettings.title'),
+  title: t('AntumiToolSettings.builtInTools'),
   description: t('AntumiToolSettings.description'),
   keywords: [
-    'antumi', 'mcp', 'tool', 'tools', t('SettingsPage.tools'), t('chatTools.toDos'), 'todo', t('SettingsPage.records'), t('SettingsPage.history'),
+    t('AntumiToolSettings.title'), 'mcp', 'tool', 'tools', t('SettingsPage.tools'), t('chatTools.toDos'), 'todo', t('SettingsPage.records'), t('SettingsPage.history'),
     t('AntumiToolSettings.todos'), t('AntumiToolSettings.history'), t('AntumiToolSettings.terminal'), 'terminal', t('AntumiToolSettings.pullRequests'), 'pull request', 'PR',
     t('AntumiToolSettings.browser'), 'browser', t('AntumiToolSettings.management'), t('AntumiToolSettings.profiles'), t('AntumiToolSettings.squads'), t('AntumiToolSettings.schedules'), t('AntumiToolSettings.routines'), t('AntumiToolSettings.skills'), t('AntumiToolSettings.chatCommands'), t('OverviewView.schedules'), 'antigravity', 'token', 'context'
   ],
-  Icon: SlidersIcon,
   Body: AntumiToolSettings
 }))
 
@@ -1043,41 +1021,41 @@ const CONVERSATION_SECTION: Section = localized(() => ({
   description: t('SettingsPage.conversationDescription'),
   keywords: [
     t('SettingsPage.chat'), t('BrowserPanel.conversation'), t('SettingsPage.suggestNextStepsAfterEachTurn'),
-    t('ConversationSettings.isolation'), t('ConversationList.title'), t('SettingsPage.naming'),
+    t('ConversationList.title'), t('SettingsPage.naming'),
     t('ConversationActions.rename'), t('SettingsPage.firstTurn'), t('SettingsPage.everyTurn'),
     t('ConversationActions.archive'), t('SettingsPage.autoArchive'), t('SettingsPage.inactive'),
     t('SettingsPage.cleanup'), t('ChatContextMenu.translate'), t('SettingsPage.language'),
     t('SettingsPage.chinese'), t('SettingsPage.english'), 'english', t('SettingsPage.japanese'),
     t('SettingsPage.korean'), t('SettingsPage.autoTranslate'), t('SettingsPage.original'),
     t('SettingsPage.translation'), t('AgentModelPicker.model'), t('SettingsPage.quick'),
-    t('ConversationBranches.commitMessage'), t('DiscussionView.summary'), 'haiku',
-    t('ConversationSettings.archived'), t('ArchivedConversationSettings.title'), t('ChatCommandSettings.delete')
+    t('ConversationBranches.commitMessage'), t('DiscussionView.summary'), 'haiku'
   ],
   Icon: ChatIcon,
-  Body: ConversationSettings
+  Body: ConversationGeneralSettings
 }))
 
 // On a core that keeps them: the user's own slash commands; it follows 会话.
-const CHAT_COMMANDS_SECTION: Section = localized(() => ({
+const CHAT_COMMANDS_PANEL: SettingsPanel = localized(() => ({
   id: 'chat-commands',
-  group: t('SettingsPage.workspace'),
   title: t('SettingsPage.chatCommands'),
   description: t('SettingsPage.savedPromptsAvailableWithInTheComposerEdit'),
   keywords: [t('chatTools.command'), t('SettingsPage.slash'), '/', t('ChatCommandSettings.prompt'), t('RoutinesSection.templates'), t('ChatCommandSettings.pin'), 'prompt', t('SettingsPage.chat'), t('BrowserPanel.conversation'), t('SettingsPage.shortcut')],
-  Icon: TerminalIcon,
   Body: ChatCommandSettings,
   grouped: true
 }))
 
+function ProjectCodingRulesSettings() {
+  const projectPath = useCore((state) => state.settingsCodingRulesProject)
+  return <CodingRulesSettings key={projectPath} initialProjectPath={projectPath} />
+}
+
 // On a core with unified cross-agent coding rules: global & project rules, conflict precedence, and live preview.
-const CODING_RULES_SECTION: Section = localized(() => ({
+const CODING_RULES_PANEL: SettingsPanel = localized(() => ({
   id: 'coding-rules',
-  group: t('SettingsPage.workspace'),
   title: t('CodingRules.title'),
   description: t('CodingRules.description'),
   keywords: [t('CodingRules.title'), 'rules', 'coding rules', 'AGENTS.md', 'CLAUDE.md', '规范', '编码规范', '规则', '全局规则', '项目规则', ...AGENT_KINDS],
-  Icon: RulesIcon,
-  Body: CodingRulesSettings,
+  Body: ProjectCodingRulesSettings,
   grouped: true
 }))
 
@@ -1132,14 +1110,12 @@ const ACCOUNTS_SECTION: Section = localized(() => ({
   grouped: true
 }))
 
-// On a core that reads them: sessions the agents ran in a terminal, taken in as conversations; it follows 聊天命令.
-const SESSION_IMPORT_SECTION: Section = localized(() => ({
+// Sessions the agents ran in a terminal, taken in as conversations.
+const SESSION_IMPORT_PANEL: SettingsPanel = localized(() => ({
   id: 'session-import',
-  group: t('SettingsPage.workspace'),
   title: t('SettingsPage.sessionImport'),
   description: t('SettingsPage.sessionImportDescription'),
   keywords: [t('SettingsPage.sessionImport'), t('SettingsPage.import'), t('BrowserPanel.conversation'), t('SettingsPage.terminal'), 'import', 'session', 'resume', 'terminal', 'cli', ...AGENT_KINDS],
-  Icon: DownloadIcon,
   Body: SessionImportSettings
 }))
 
@@ -1155,14 +1131,12 @@ const MODEL_PROVIDERS_SECTION: Section = localized(() => ({
   grouped: true
 }))
 
-// On a core with local CLI proxy management: global and per-CLI proxy rules; it follows 服务商.
-const AGENT_PROXY_SECTION: Section = localized(() => ({
+// The proxy used by external Agent CLIs.
+const AGENT_PROXY_PANEL: SettingsPanel = localized(() => ({
   id: 'agent-proxy',
-  group: t('AgentProfiles.title'),
   title: t('AgentProxy.title'),
   description: t('AgentProxy.description'),
   keywords: [t('AgentProxy.title'), 'proxy', '代理', 'http', 'https', 'socks5', 'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY', 'TUN', t('AgentProxy.modeSystem'), t('AgentProxy.modeManual'), t('AgentProxy.modeNone'), ...AGENT_KINDS],
-  Icon: ProxyIcon,
   Body: AgentProxySettings,
   grouped: true
 }))
@@ -1259,8 +1233,26 @@ function matchesTerms(terms: readonly string[], needle: string): boolean {
   return terms.some((term) => messageSearchText(term).toLowerCase().includes(needle))
 }
 
-function matches(section: Section, needle: string): boolean {
-  return matchesTerms([section.title, section.description, ...section.keywords], needle)
+function matches(panel: SettingsPanel, needle: string): boolean {
+  return matchesTerms([panel.title, panel.description ?? '', ...(panel.keywords ?? [])], needle)
+}
+
+function sectionPanels(section: Section): readonly SettingsPanel[] {
+  const tabs = section.tabs ?? [section]
+  return section.action ? [...tabs, section.action] : tabs
+}
+
+function matchesTitle(title: string, needle: string): boolean {
+  const currentTitle = title.toLowerCase()
+  if (currentTitle === needle) return true
+  const translated = messageSearchText(title).toLowerCase()
+  return translated === `${currentTitle} ${needle}` || translated === `${needle} ${currentTitle}`
+}
+
+function searchPanel(section: Section, needle: string): SettingsPanel | undefined {
+  if (!needle) return undefined
+  const panels = sectionPanels(section)
+  return panels.find((panel) => matchesTitle(panel.title, needle)) ?? panels.find((panel) => matches(panel, needle))
 }
 
 export function SettingsPage() {
@@ -1277,6 +1269,8 @@ export function SettingsPage() {
   const skills = useSkillsSupported()
   const mcp = useMcpServersSupported()
   const sessionImport = useSessionImportSupported()
+  const archive = useConversationArchiveSupported()
+  const isolation = useHistoryIsolationShown()
   const modelProviders = useModelProvidersSupported()
   const accounts = useAccountsSupported()
   const agentProxy = useAgentProxySupported()
@@ -1289,44 +1283,97 @@ export function SettingsPage() {
   const backendLocation = useBackendLocationShown()
   const loginItem = canManageLoginItem()
   const closeBehavior = useCloseBehaviorSupported()
-  const sections = useMemo(() => {
+  const sections = useMemo<Section[]>(() => {
     // 更新 leads the final utility pages; 调试 sits last, after every section a user visits by choice.
     const update = SECTIONS.filter((section) => section.id === 'about')
     const support = SECTIONS.filter((section) => section.id === 'support')
     const own = SECTIONS.filter((section) => section.id !== 'about' && section.id !== 'support')
       .flatMap((section) => {
         if (section.id === 'keyboard-shortcuts') return [section, generalSection(loginItem, closeBehavior, storage)]
-        if (section.id === 'agents') return [
-          section, ...(accounts ? [ACCOUNTS_SECTION] : []), ...(modelProviders ? [MODEL_PROVIDERS_SECTION] : []), ...(agentProxy ? [AGENT_PROXY_SECTION] : []), ...(run || permissions ? [RUN_PERMISSIONS_SECTION] : []), ...(antumiTools ? [ANTUMI_TOOLS_SECTION] : []),
-          ...(backendLocation ? [BACKEND_LOCATION_SECTION] : []), CONVERSATION_SECTION, VOICE_SECTION, ...(chatCommands ? [CHAT_COMMANDS_SECTION] : []), ...(codingRules ? [CODING_RULES_SECTION] : []), ...(sessionImport ? [SESSION_IMPORT_SECTION] : [])
-        ]
+        if (section.id === 'projects' && codingRules) return [{
+          ...section,
+          tabs: [{ ...section, title: t('SettingsPage.projectList') }, CODING_RULES_PANEL]
+        }]
+        if (section.id === 'agents') {
+          const agents = agentProxy ? {
+            ...section,
+            tabs: [{ ...section, title: t('SettingsPage.installation') }, AGENT_PROXY_PANEL]
+          } : section
+          const runTabs = [
+            ...(run ? [RUN_PANEL] : []),
+            ...(permissions ? [PERMISSIONS_PANEL] : []),
+            ...(antumiTools ? [ANTUMI_TOOLS_PANEL] : [])
+          ]
+          const firstRunTab = runTabs[0]
+          const conversationTabs: SettingsPanel[] = [
+            { ...CONVERSATION_SECTION, title: t('ConversationSettings.general') }
+          ]
+          if (archive) conversationTabs.push({
+            id: 'archived-conversations',
+            title: t('ConversationSettings.archived'),
+            keywords: [t('ArchivedConversationSettings.title'), t('ConversationActions.archive'), t('ChatCommandSettings.delete')],
+            Body: ArchivedConversationSettings
+          })
+          if (isolation) conversationTabs.push({
+            id: 'conversation-isolation',
+            title: t('ConversationSettings.isolation'),
+            description: t('ConversationSettings.isolationDescription'),
+            Body: ConversationIsolationSettings
+          })
+          if (chatCommands) conversationTabs.push(CHAT_COMMANDS_PANEL)
+          return [
+            agents, ...(accounts ? [ACCOUNTS_SECTION] : []), ...(modelProviders ? [MODEL_PROVIDERS_SECTION] : []),
+            ...(firstRunTab ? [{
+              ...firstRunTab,
+              id: 'run-permissions',
+              group: t('AgentProfiles.title'),
+              title: t('SettingsPage.runAndPermissions'),
+              description: t('SettingsPage.runAndPermissionsDescription'),
+              Icon: PulseIcon,
+              tabs: runTabs
+            }] : []),
+            ...(backendLocation ? [BACKEND_LOCATION_SECTION] : []),
+            { ...CONVERSATION_SECTION, tabs: conversationTabs, action: sessionImport ? SESSION_IMPORT_PANEL : undefined },
+            VOICE_SECTION
+          ]
+        }
         return [section]
       })
     return [...own, ...(plugins ? [PLUGINS_SECTION] : []), ...sourceSections(sources ?? []), ...(knowledge ? [KNOWLEDGE_SECTION] : []), ...(browser ? [BROWSER_SECTION] : []), ...(phones ? [MOBILE_SECTION] : []), ...(skills ? [SKILLS_SECTION] : []), ...(mcp ? [MCP_SECTION] : []), ...update, ...support, ...(wireLog ? [DEBUG_SECTION] : [])]
-  }, [sources, browser, phones, storage, knowledge, skills, mcp, sessionImport, accounts, modelProviders, agentProxy, chatCommands, codingRules, wireLog, plugins, run, permissions, antumiTools, backendLocation, loginItem, closeBehavior, locale])
+  }, [sources, browser, phones, storage, knowledge, skills, mcp, sessionImport, archive, isolation, accounts, modelProviders, agentProxy, chatCommands, codingRules, wireLog, plugins, run, permissions, antumiTools, backendLocation, loginItem, closeBehavior, locale])
   const requestedId = useCore((state) => state.settingsSection)
   let activeId = requestedId ?? SECTIONS[0]?.id ?? ''
+  if ((requestedId === 'run' && !run) || (requestedId === 'permissions' && !permissions)) activeId = 'run-permissions'
   if (requestedId === 'danmaku') activeId = 'notifications'
-  if (requestedId === 'run') activeId = 'permissions'
   if (requestedId === 'startup' || requestedId === 'window-tray' || requestedId === 'storage') activeId = 'general'
   const [query, setQuery] = useState('')
   useEffect(() => { setQuery('') }, [requestedId])
   const needle = query.trim().toLowerCase()
   const danmakuMatches = needle !== '' && matchesTerms(DANMAKU_SEARCH_TERMS, needle)
-  const visible = needle ? sections.filter((section) => matches(section, needle) || (section.id === 'notifications' && danmakuMatches)) : sections
-  // While searching, stay on the chosen section if it still matches, else show the first match.
-  const active = visible.find((section) => section.id === activeId) ?? visible[0]
+  const visible = needle ? sections.filter((section) => matches(section, needle)
+    || searchPanel(section, needle) || (section.id === 'notifications' && danmakuMatches)) : sections
+  const exact = needle ? visible.find((section) => [section, ...sectionPanels(section)]
+    .some((item) => matchesTitle(item.title, needle))) : undefined
+  const active = exact ?? visible.find((section) => section.id === activeId
+    || sectionPanels(section).some((panel) => panel.id === activeId)) ?? visible[0]
   const groups = [...new Set(visible.map((section) => section.group))]
+  const panel = active && (searchPanel(active, needle)
+    ?? sectionPanels(active).find((item) => item.id === activeId)
+    ?? active.tabs?.[0]
+    ?? active)
   const danmakuSelected = active?.id === 'notifications' && (
     (!canNotify() && !canShowRequestPopup()) || (needle ? danmakuMatches : requestedId === 'danmaku')
   )
-  const selectedId = danmakuSelected ? 'danmaku' : active?.id
+  const selectedId = danmakuSelected ? 'danmaku' : panel?.id
   useEffect(() => { content.current?.scrollTo({ top: 0 }) }, [selectedId])
   const select = (id: string) => {
-    useCore.setState({ settingsSection: id })
+    useCore.setState({ settingsSection: id, settingsCodingRulesProject: null })
     setQuery('')
   }
-  const body = active && selectedId ? <active.Body selectedId={selectedId} onSelect={select} /> : null
+  const tabsLabel = useId()
+  const action = active?.action
+  const actionOpen = action !== undefined && action.id === selectedId
+  const body = panel && selectedId ? <panel.Body key={panel.id} selectedId={selectedId} onSelect={select} /> : null
 
   return (
     <div className="settings">
@@ -1358,7 +1405,7 @@ export function SettingsPage() {
                     type="button"
                     className="settings-nav-item"
                     aria-current={section.id === active?.id ? 'page' : undefined}
-                    onClick={() => select(section.id === 'notifications' && danmakuMatches ? 'danmaku' : section.id)}
+                    onClick={() => select(section.id === 'notifications' && danmakuMatches ? 'danmaku' : searchPanel(section, needle)?.id ?? section.id)}
                   >
                     <section.Icon />
                     {section.title}
@@ -1373,14 +1420,27 @@ export function SettingsPage() {
 
       <main className="settings-content" ref={content}>
         <div className="titlebar-drag" aria-hidden="true" />
-        <div className="settings-inner" data-section={active?.id}>
+        <div className="settings-inner" data-section={panel?.id}>
           {active ? (
             <section aria-labelledby={`settings-${active.id}`}>
               <header className="settings-section-header">
-                <h2 id={`settings-${active.id}`}>{active.title}</h2>
-                <p>{danmakuSelected ? t('Danmaku.description') : active.description}</p>
+                <div className="settings-heading">
+                  <h2 id={`settings-${active.id}`}>{actionOpen ? panel?.title : active.title}</h2>
+                  {action && (
+                    <button type="button" className="button" onClick={() => select(actionOpen ? active.id : action.id)}>
+                      {actionOpen ? t('SettingsPage.backToConversations') : action.title}
+                    </button>
+                  )}
+                </div>
+                <p>{danmakuSelected ? t('Danmaku.description') : panel?.description ?? active.description}</p>
               </header>
-              {active.grouped ? body : (
+              {!actionOpen && active.tabs && active.tabs.length > 1 && selectedId && (
+                <div className="settings-panel-tabs">
+                  <span id={tabsLabel} hidden>{active.title}</span>
+                  <Segmented labelId={tabsLabel} value={selectedId} options={active.tabs.map(({ id, title }) => ({ value: id, label: title }))} onChange={select} />
+                </div>
+              )}
+              {panel?.grouped ? body : (
                 <div className="settings-card">
                   {body}
                 </div>

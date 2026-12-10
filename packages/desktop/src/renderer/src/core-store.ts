@@ -223,6 +223,7 @@ export type CoreState = {
   settingsOpen: boolean
   // Which settings section to show when settings open; null keeps the first.
   settingsSection: string | null
+  settingsCodingRulesProject: string | null
   // The source inbox takes the right-hand pane instead of a task.
   inboxOpen: boolean
   // The inbox tab last shown, as an inboxKey; the tabs appear once two sources are signed in.
@@ -381,6 +382,7 @@ export const useCore = create<CoreState>()(() => ({
   startingTasks: [],
   settingsOpen: false,
   settingsSection: null,
+  settingsCodingRulesProject: null,
   inboxOpen: false,
   inboxTab: null,
   gitPanelOpen: false,
@@ -575,6 +577,10 @@ export function showTaskRules(): void {
 
 export function openCodingRulesSettings(): void {
   setSettingsOpen(true, 'coding-rules')
+}
+
+export function openProjectCodingRules(projectPath: string): void {
+  setSettingsOpen(true, 'coding-rules', projectPath)
 }
 
 export function showSourceUpdates(target: SourceUpdateTarget): void {
@@ -1393,8 +1399,8 @@ export function setNewTaskOpen(open: boolean, draft: NewTaskDraft | null = null)
   useCore.setState({ newTaskOpen: open, newTaskDraft: open ? draft : null })
 }
 
-export function setSettingsOpen(open: boolean, section: string | null = null): void {
-  useCore.setState({ settingsOpen: open, settingsSection: section, ...(open ? { overviewOpen: false } : {}) })
+export function setSettingsOpen(open: boolean, section: string | null = null, codingRulesProject: string | null = null): void {
+  useCore.setState({ settingsOpen: open, settingsSection: section, settingsCodingRulesProject: codingRulesProject, ...(open ? { overviewOpen: false } : {}) })
 }
 
 export function openGit(workspace?: string): void {

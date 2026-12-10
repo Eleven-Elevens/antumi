@@ -116,7 +116,7 @@ Antumi 会根据当前运行时返回的 ACP `configOptions` 动态展示可用�
 
 ## 工具预算
 
-Antigravity 给所有 MCP 服务器的工具定义共用一份预算（约 2 万 token），超了会静默丢掉最大的几个工具，Agent 也不会说。Antumi 自己的工具表因此保持精简，管理类工具默认关闭；还接了别的 MCP 服务器、工具不够用时，可以在 设置 → Antumi 工具 关掉用不上的组（终端、Pull Request、内置浏览器等），从下次启动起生效。见 [ARCHITECTURE.md](ARCHITECTURE.md)「Antumi 工具的开关与体积」。
+Antigravity 给所有 MCP 服务器的工具定义共用一份预算（约 2 万 token），超了会静默丢掉最大的几个工具，Agent 也不会说。Antumi 自己的工具表因此保持精简，管理类工具默认关闭；还接了别的 MCP 服务器、工具不够用时，可以在 设置 → 运行与权限 → 内置工具 关掉用不上的组（终端、Pull Request、内置浏览器等），从下次启动起生效。见 [ARCHITECTURE.md](ARCHITECTURE.md)「Antumi 工具的开关与体积」。
 
 ## 已知边界
 
