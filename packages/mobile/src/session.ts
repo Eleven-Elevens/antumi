@@ -1650,6 +1650,13 @@ export async function deleteConversation(id: string): Promise<boolean> {
   return (await call('conversations.delete', { id })) !== null
 }
 
+// A free conversation, as the computer's list pins it: the row moves to the pinned section.
+export async function setConversationPinned(id: string, pinned: boolean): Promise<boolean> {
+  const changed = await call('conversations.setPinned', { id, pinned })
+  if (changed) useSession.setState((state) => ({ conversations: { ...state.conversations, [id]: changed } }))
+  return changed !== null
+}
+
 export async function continueChat(id: string): Promise<void> {
   await call('conversations.continue', { id })
 }
