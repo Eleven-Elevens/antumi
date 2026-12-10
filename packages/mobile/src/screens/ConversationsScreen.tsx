@@ -11,18 +11,19 @@ import { ConversationSwipe, type SwipeAction } from '../components/conversation-
 import { ProjectFilter } from '../components/project-filter'
 import { Sheet } from '../components/sheet'
 import { UpdateBanner } from '../components/update-banner'
-import { TabScreen, useTabShown } from '../components/tab-screen'
+import { TabScreen } from '../components/tab-screen'
 import { ActionToast, Button, EmptyState, IconButton, ListGroup, tap } from '../components/ui'
 import { NEEDS_YOU_HEIGHT, NeedsYouBar, useWaitingConversations } from '../components/waiting'
 import { locale, t } from '../i18n'
 import { push } from '../navigation'
 import { useProjectFilter } from '../project-filter'
-import { archiveConversation, deleteConversation, computerOf, refresh, searchConversations, setConversationPinned, unarchiveConversation, useSession } from '../session'
+import { archiveConversation, canOperate, deleteConversation, computerOf, refresh, searchConversations, setConversationPinned, unarchiveConversation, useSession } from '../session'
 import { radius, space, type, useTheme } from '../theme'
 import { groupedUnderRoutine } from '../routines'
 
-// Recent conversations shown at a time; scrolling to the bottom shows as many more.
-const RECENT = 50
+// Recent conversations shown at a time; scrolling to the bottom shows as many more. Kept short so
+// a tab first shown lays out a screenful, not fifty rows at once.
+const RECENT = 20
 // Running conversations shown before the rest fold behind a row.
 const RUNNING = 3
 
@@ -41,7 +42,6 @@ export function ConversationsScreen() {
   const supported = useSession((s) => s.welcome?.features.includes('mobile-conversation-actions') ?? false)
   const pinSupported = useSession((s) => s.welcome?.features.includes('mobile-conversation-pin') ?? false)
   const waitingCount = useWaitingConversations().length
-  const shown = useTabShown('conversations')
   const [searchOpen, setSearchOpen] = useState(false)
   const [query, setQuery] = useState('')
   const needle = query.trim()
@@ -65,8 +65,11 @@ export function ConversationsScreen() {
   const [archived, setArchived] = useState<{ id: string; title: string } | null>(null)
   const selected = selectedId ? conversations[selectedId] : undefined
   const manageable = online && access === 'operate' && supported
-  const actionsFor = (conversation: Conversation) => manageable && canManageConversation(conversation)
-    ? () => { tap(); setSelectedId(conversation.id) } : undefined
+  const operate = canOperate()
+  const openActions = useCallback((conversation: Conversation) => {
+    tap()
+    setSelectedId(conversation.id)
+  }, [])
   const archive = async (conversation: Conversation) => {
     if (!canArchiveConversation(conversation)) {
       Alert.alert(t('archiveWhenIdle'))
@@ -140,7 +143,8 @@ export function ConversationsScreen() {
   const barShown = waitingCount > 0 && (scrolled || sections.waiting.length < waitingCount)
   const row = (conversation: Conversation) => (
     <ConversationSwipe key={conversation.id} actions={swipeFor(conversation)}>
-      <ConversationRow conversation={conversation} snippet={snippets?.get(conversation.id)} onLongPress={actionsFor(conversation)} ticking={shown} />
+      <ConversationRow conversation={conversation} snippet={snippets?.get(conversation.id)}
+        onActions={manageable && canManageConversation(conversation) ? openActions : undefined} operate={operate} />
     </ConversationSwipe>
   )
   const nothing = matching.length === 0 && online && (!searching || (search && !search.failed))
