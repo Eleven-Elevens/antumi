@@ -16,7 +16,7 @@ import { keepInitialMessage, sendInitialMessage } from '../initial-messages'
 import { PRIMARY_KEY_LABEL } from '../shortcut-keys'
 import { currentInstalledAgents, otherInstalledAgent, useInstalledAgents } from '../installed-agents'
 import { askConfirm, askConfirmWithOption, askConfirmWithOptions } from '../confirm-dialog'
-import { cleanAway, worktreesToOffer } from '../conversation-worktrees'
+import { cleanAway, worktreesToOffer, worktreesToOfferByOwner } from '../conversation-worktrees'
 import { refreshWorktrees } from '../worktree-store'
 import { usePreferences } from '../preferences'
 import { pinAgent } from '../pinned-agents'
@@ -200,16 +200,20 @@ export async function archiveConversation(id: string, archived: boolean) {
     return null
   }
   const delegates = impact?.delegates ?? []
-  const worktrees = archived ? await worktreesToOffer([id], delegates) : []
+  const offered = archived ? await worktreesToOfferByOwner([id], delegates) : { own: [], delegated: [] }
+  const worktrees = [...offered.own, ...offered.delegated]
   const terminals = archived ? liveTerminals([id, ...delegates]) : []
   let clean = false
   let stop = false
   if (worktrees.length > 0 || terminals.length > 0) {
     const options = [
-      ...(worktrees.length > 0 ? [{ label: cleanWorktreesLabel(worktrees.length), checked: true }] : []),
+      ...(worktrees.length > 0 ? [{ label: offered.own.length > 0 ? cleanWorktreesLabel(worktrees.length) : t('ConversationActions.alsoCleanWorktrees', { count: worktrees.length }), checked: true }] : []),
       ...(terminals.length > 0 ? [{ label: t('ConversationActions.alsoStopItsTerminals', { count: terminals.length }), checked: true }] : [])
     ]
-    const message = worktrees.length > 0 ? t('ConversationActions.archiveThisConversationWithItsWorktree') : t('ConversationActions.archiveThisConversationWithTerminals')
+    // Only its own worktrees are laid out again when it is taken out; its members' are not.
+    const message = offered.own.length > 0 ? t('ConversationActions.archiveThisConversationWithItsWorktree')
+      : worktrees.length > 0 ? t('ConversationActions.archiveThisConversationWithDelegateWorktrees')
+        : t('ConversationActions.archiveThisConversationWithTerminals')
     const ticked = await askConfirmWithOptions({ message, confirm: t('ConversationActions.archive'), options })
     if (!ticked) return null
     clean = worktrees.length > 0 && ticked[0] === true

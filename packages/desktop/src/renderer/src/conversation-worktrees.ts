@@ -23,10 +23,17 @@ export function cleanableOnceAway(list: readonly ManagedWorktree[], conversation
 // Only theirs, as looking at every worktree takes seconds; an older core lists every one anyway.
 // delegates: the members going with them, whose worktrees core lists under the member's id.
 export async function worktreesToOffer(conversationIds: readonly string[], delegates: readonly string[] = []): Promise<string[]> {
+  const { own, delegated } = await worktreesToOfferByOwner(conversationIds, delegates)
+  return [...own, ...delegated]
+}
+
+// The same, telling theirs from their members': only theirs are laid out again when taken out.
+export async function worktreesToOfferByOwner(conversationIds: readonly string[], delegates: readonly string[] = []): Promise<{ own: string[]; delegated: string[] }> {
   const rpc = useCore.getState().rpc
-  if (!rpc || !archivedWorktreesSupported()) return []
+  if (!rpc || !archivedWorktreesSupported()) return { own: [], delegated: [] }
   const list = await rpc.call('worktrees.list', { conversationIds: [...conversationIds, ...delegates] }).catch(() => null)
-  return list ? [...conversationIds.flatMap((id) => cleanableOnceAway(list, id)), ...delegates.flatMap((id) => cleanableOnceAway(list, id, true))] : []
+  if (!list) return { own: [], delegated: [] }
+  return { own: conversationIds.flatMap((id) => cleanableOnceAway(list, id)), delegated: delegates.flatMap((id) => cleanableOnceAway(list, id, true)) }
 }
 
 // Cleans them, saying which stayed and why; true when every one went.

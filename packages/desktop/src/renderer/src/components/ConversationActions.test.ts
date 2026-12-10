@@ -388,6 +388,24 @@ describe('archive a conversation', () => {
     expect(sent.slice(2).map(({ params }) => params)).toEqual([{ conversationId: source.id, id: live.id }, { conversationId: 'member', id: member.id }])
   })
 
+  it('does not promise to lay a member\'s worktree out again when only members have one', async () => {
+    const { rpc, sent } = connect(['conversation-archive', 'conversation-retire-impact', 'archived-worktrees'])
+    useCore.setState({ terminals: [] })
+    const archiving = archiveConversation(source.id, true)
+    await vi.waitFor(() => expect(sent[0]).toMatchObject({ method: 'conversations.retireImpact' }))
+    rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, result: { delegates: ['member'], runningDelegates: 0, dispatched: 0, terminals: 0 } }))
+    await vi.waitFor(() => expect(sent[1]).toMatchObject({ method: 'worktrees.list', params: { conversationIds: [source.id, 'member'] } }))
+    rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[1]?.id, result: [{
+      path: '/antumi/worktrees/m/app', repo: '/code/app', branch: 'antumi/m', taskId: null, planning: false, changes: 0, unmerged: null, alone: false,
+      inUse: false, locked: false, touchedAt: 0, size: null, conversationId: 'member', agentCall: { id: 'x', parentId: source.id, open: false }
+    }] }))
+    await vi.waitFor(() => expect(useConfirmDialog.getState().asking).not.toBeNull())
+    expect(useConfirmDialog.getState().asking?.message).toBe('归档这条会话？它委派成员的 worktree 已经用不上了，清理后分支和提交都保留，取出归档时不会重新建好。')
+    expect(useConfirmDialog.getState().asking?.options).toEqual([{ label: '同时清理 1 个 worktree（分支和提交都保留）', checked: true }])
+    useConfirmDialog.getState().asking?.answer(false)
+    expect(await archiving).toBeNull()
+  })
+
   it('says delegations are still running before asking anything, as core would refuse it', async () => {
     const { rpc, sent } = connect(['conversation-archive', 'conversation-retire-impact'])
     useCore.setState({ terminals: [live] })

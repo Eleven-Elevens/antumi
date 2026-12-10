@@ -14924,6 +14924,7 @@ export const MESSAGES = {
   "ConversationActions.archiveThisConversationWithItsWorktree": {"zh": "归档这条会话？归档后它的 worktree 就用不上了，之后取出归档会从分支重新建好。", "en": "Archive this conversation? Its worktree is no longer needed once it is archived; unarchiving lays it out again from its branch."},
   "ConversationActions.deleteThisConversationWithItsWorktree": {"zh": "删除这条会话及其聊天记录？项目目录会保留，不会改动其中的文件。", "en": "Delete this conversation and its chat history? Project directories and their files will be kept."},
   "ConversationActions.alsoCleanItsWorktree": {"zh": "同时清理它的 worktree（分支和提交都保留）", "en": "Also clean up its worktree (its branch and commits stay)"},
+  "ConversationActions.archiveThisConversationWithDelegateWorktrees": {"zh": "归档这条会话？它委派成员的 worktree 已经用不上了，清理后分支和提交都保留，取出归档时不会重新建好。", "en": "Archive this conversation? Its delegated members' worktrees are no longer needed; cleaning keeps their branches and commits, and they are not laid out again when it is unarchived."},
   "ConversationActions.archiveThisConversationWithTerminals": {"zh": "归档这条会话？它启动的后台终端还在运行，不停止会一直运行下去。", "en": "Archive this conversation? The background terminals it started are still running and keep running unless stopped."},
   "ConversationActions.alsoStopItsTerminals": {"zh": "同时停止它的 {count} 个后台终端", "en": "Also stop its {count} background {count, plural, one {terminal} other {terminals}}"},
   "ConversationActions.delegatesStillRunning": {"zh": "其中 {count} 个还在运行，会被停止。", "en": "{count} of them {count, plural, one {is} other {are}} still running and will be stopped."},
