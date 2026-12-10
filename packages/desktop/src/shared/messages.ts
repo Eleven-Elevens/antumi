@@ -12599,6 +12599,10 @@ export const MESSAGES = {
     "zh": "委派还在进行，结束后才能清理",
     "en": "The delegation is still under way; clean it once it ends"
   },
+  "labels.delegationRunning": {
+    "zh": "还有委派在进行，等它结束或先取消再归档",
+    "en": "A delegation is still under way; wait for it to end or cancel it before archiving"
+  },
   "labels.delegationDirty": {
     "zh": "项目有未提交的改动，先提交再派 worktree 委派",
     "en": "The project has uncommitted changes; commit before delegating in a worktree"

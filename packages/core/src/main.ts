@@ -812,6 +812,7 @@ squads.setProfiles((id) => profiles.get(id))
 discussions.setProfiles({ saved: (id) => profiles.saved(id), heldMode: (profile) => profiles.heldMode(profile) })
 conversations.setProfiles((id) => profiles.saved(id))
 conversations.setCallCleanup((id) => profiles.cancelForParent(id))
+conversations.setDelegationOpen((id) => profiles.busy(id))
 service.setDelegationBusy((id) => profiles.busy(id) || Boolean(squadCalls?.summary(id).open))
 conversations.setDelegationStatus((id) => {
   const agents = profiles.summary(id)

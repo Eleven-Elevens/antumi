@@ -825,6 +825,19 @@ describe('ConversationService', () => {
     expect(store.get(child.id)?.archivedAt).toBeNull()
   })
 
+  it('will not put a caller away while a delegation it made is open, so its result is not lost', async () => {
+    const parent = await service.create('claude', [root], false, { deferStart: true })
+    const child = await delegateOf(parent.id)
+    let open = true
+    service.setDelegationOpen((id) => id === parent.id && open)
+    await expect(service.setArchived(parent.id, true)).rejects.toMatchObject({ reason: 'delegation-running' })
+    expect(store.get(parent.id)?.archivedAt).toBeNull()
+    expect(store.get(child.id)?.archivedAt).toBeNull()
+    open = false
+    await service.setArchived(parent.id, true)
+    expect(store.get(child.id)?.archivedAt).toEqual(expect.any(Number))
+  })
+
   it('deletes delegated members with their caller', async () => {
     const parent = await service.create('claude', [root], false, { deferStart: true })
     const child = await delegateOf(parent.id)

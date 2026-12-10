@@ -248,6 +248,9 @@ export class ConversationService {
   refreshDelegation(id: string): void { const conversation = this.store.get(id); if (conversation) this.changed(conversation) }
   private delegationAvailable: ((id: string) => boolean) | null = null
   setDelegationAvailable(available: (id: string) => boolean): void { this.delegationAvailable = available }
+  // Whether delegations it made are still open: archiving would cancel them and drop their results.
+  private delegationOpen: ((id: string) => boolean) | null = null
+  setDelegationOpen(open: (id: string) => boolean): void { this.delegationOpen = open }
   private callCleanup: ((id: string) => Promise<void>) | null = null
   setCallCleanup(cleanup: (id: string) => Promise<void>): void { this.callCleanup = cleanup }
   // Refuses a start or a message the conversation may not take now. byUser: the user's own doing,
@@ -1289,6 +1292,7 @@ export class ConversationService {
     if (archived) {
       if (this.launching.has(id)) throw new Rejection('conversation-running')
       if (current.sessionId && !this.chats.idle(id)) throw new Rejection('chat-busy', 'the agent is still working')
+      if (this.delegationOpen?.(id)) throw new Rejection('delegation-running', '还有委派在进行，等它结束或先取消再归档')
       this.retiring.add(id)
       try {
         await this.callCleanup?.(id)
