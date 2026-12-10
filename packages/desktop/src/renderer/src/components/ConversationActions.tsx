@@ -4,7 +4,7 @@ import { agentDescriptor, canReuseConversation, ChatPermissionMode, conversation
 import { loadAgentProfiles, openBeside, openConversationDraft, perform, readsByInstruction, reusableAgentAccount, reusableAgentProfile, selectConversation, selectTask, showError, showView, stopTerminals, useConversationArchiveSupported, useConversationPinSupported, useCore } from '../core-store'
 import { performStart } from '../start-report'
 import { proposeHandoff } from '../chat-handoff'
-import { agentLabel } from '../labels'
+import { agentLabel, reasonText } from '../labels'
 import { offerDraft } from '../chat-drafts'
 import { saidText } from '../chat-state'
 import { confirmQuota } from './AgentQuota'
@@ -193,7 +193,13 @@ export function pinConversation(id: string, pinned: boolean) {
 // does one whose agent left commands running, which may be a server the user still wants.
 export async function archiveConversation(id: string, archived: boolean) {
   // Its members are put away with it: their worktrees and commands are offered too.
-  const delegates = archived ? (await retireImpact([id]))?.delegates ?? [] : []
+  const impact = archived ? await retireImpact([id]) : null
+  // Core refuses it while delegations run; say so before asking anything.
+  if (impact && impact.runningDelegates > 0) {
+    showError(reasonText('delegation-running', ''))
+    return null
+  }
+  const delegates = impact?.delegates ?? []
   const worktrees = archived ? await worktreesToOffer([id], delegates) : []
   const terminals = archived ? liveTerminals([id, ...delegates]) : []
   let clean = false

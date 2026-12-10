@@ -387,6 +387,18 @@ describe('archive a conversation', () => {
     await archiving
     expect(sent.slice(2).map(({ params }) => params)).toEqual([{ conversationId: source.id, id: live.id }, { conversationId: 'member', id: member.id }])
   })
+
+  it('says delegations are still running before asking anything, as core would refuse it', async () => {
+    const { rpc, sent } = connect(['conversation-archive', 'conversation-retire-impact'])
+    useCore.setState({ terminals: [live] })
+    const archiving = archiveConversation(source.id, true)
+    await vi.waitFor(() => expect(sent[0]).toMatchObject({ method: 'conversations.retireImpact' }))
+    rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, result: { delegates: ['member'], runningDelegates: 1, dispatched: 0, terminals: 1 } }))
+    expect(await archiving).toBeNull()
+    expect(useConfirmDialog.getState().asking).toBeNull()
+    expect(useCore.getState().error).toBe('还有委派在进行，等它结束或先取消再归档')
+    expect(sent).toHaveLength(1)
+  })
 })
 
 describe('delete a conversation', () => {
