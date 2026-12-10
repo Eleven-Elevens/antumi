@@ -5865,6 +5865,10 @@ export const MESSAGES = {
     "zh": "主题",
     "en": "Topic"
   },
+  "DiscussionDraft.topicTooLong": {"zh": "主题最多 {max} 字符，请缩短后再开始。", "en": "The topic can be up to {max} characters. Shorten it to continue."},
+  "DiscussionDraft.topicTooLongWithAttachments": {"zh": "主题最多 {max} 字符。可将全文转为附件，再填写讨论问题。", "en": "The topic can be up to {max} characters. Attach the full text, then enter the question for discussion."},
+  "DiscussionDraft.attachTopic": {"zh": "全文转为附件", "en": "Attach full text"},
+  "DiscussionDraft.topicAttachmentName": {"zh": "讨论材料.txt", "en": "Discussion material.txt"},
   "DiscussionDraft.whatShouldBeDiscussedDescribeTheQuestionAnd": {
     "zh": "要讨论什么？写清楚问题和背景，例如：本仓库的 chat-host 要不要拆成两层？各自的利弊是什么？",
     "en": "What should be discussed? Describe the question and context, e.g. should this repository's chat-host be split into two layers? What are the tradeoffs?"
