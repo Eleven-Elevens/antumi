@@ -7,7 +7,8 @@ import { conversationDraftKey, openConversationDraft, useCore } from '../core-st
 import { composerDraft, EMPTY_DRAFT, saveComposerDraft } from '../composer-drafts'
 import { useInitialMessages } from '../initial-messages'
 import { resetDismissedPetFailures, useDismissedPetFailures } from '../pet-dismissed-failures'
-import { continueConversation, ConversationContextMenu, copyConversationId, newConversationFrom, sendToNewConversation } from './ConversationActions'
+import { useConfirmDialog } from '../confirm-dialog'
+import { archiveConversation, continueConversation, ConversationContextMenu, copyConversationId, newConversationFrom, sendToNewConversation } from './ConversationActions'
 import { ConversationDraft } from './ConversationDraft'
 import { ConversationView } from './ConversationView'
 
@@ -349,4 +350,26 @@ describe('send to a new conversation', () => {
     expect(writeText).toHaveBeenCalledWith(source.id)
   })
 
+})
+
+describe('archive a conversation', () => {
+  const terminal = (id: string, conversationId: string, exited: boolean) => ({
+    id, sessionId: `session-${id}`, cwd: '/worktree/app', title: 'pnpm dev', createdAt: 1, conversationId, command: 'pnpm dev', exited, exitCode: null
+  })
+  const live = terminal('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', source.id, false)
+
+  afterEach(() => useConfirmDialog.getState().asking?.answer(false))
+
+  it.each([true, false])('offers to stop its running terminals, stopping them when ticked (%s)', async (tick) => {
+    const { rpc, sent } = connect(['conversation-archive'])
+    useCore.setState({ terminals: [live, terminal('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', source.id, true), terminal('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'other', false)] })
+    const archiving = archiveConversation(source.id, true)
+    await vi.waitFor(() => expect(useConfirmDialog.getState().asking).not.toBeNull())
+    expect(useConfirmDialog.getState().asking?.options).toEqual([{ label: '同时停止它的 1 个后台终端', checked: true }])
+    useConfirmDialog.getState().asking?.answer(true, [tick])
+    await vi.waitFor(() => expect(sent[0]).toMatchObject({ method: 'conversations.setArchived', params: { id: source.id, archived: true } }))
+    rpc.receive(JSON.stringify({ jsonrpc: '2.0', id: sent[0]?.id, result: { ...source, archivedAt: 2 } }))
+    await archiving
+    expect(sent.slice(1).map(({ method, params }) => ({ method, params }))).toEqual(tick ? [{ method: 'terminals.stop', params: { conversationId: source.id, id: live.id } }] : [])
+  })
 })

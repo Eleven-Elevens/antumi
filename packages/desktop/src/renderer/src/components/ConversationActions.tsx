@@ -1,7 +1,7 @@
 import { editAgentProfile, openAgentProfile } from './AgentProfiles'
 import { t } from '../i18n'
-import { agentDescriptor, canReuseConversation, ChatPermissionMode, conversationCrashed, isLocked, shortTaskId, type AgentKind, type ChatReference, type ChatImage, type ChatItem, type Conversation } from '@antumi/protocol'
-import { loadAgentProfiles, openBeside, openConversationDraft, perform, readsByInstruction, reusableAgentAccount, reusableAgentProfile, selectConversation, selectTask, showError, showView, useConversationArchiveSupported, useConversationPinSupported, useCore } from '../core-store'
+import { agentDescriptor, canReuseConversation, ChatPermissionMode, conversationCrashed, isLocked, shortTaskId, type AgentKind, type ChatReference, type ChatImage, type ChatItem, type Conversation, type Terminal } from '@antumi/protocol'
+import { loadAgentProfiles, openBeside, openConversationDraft, perform, readsByInstruction, reusableAgentAccount, reusableAgentProfile, selectConversation, selectTask, showError, showView, stopTerminals, useConversationArchiveSupported, useConversationPinSupported, useCore } from '../core-store'
 import { performStart } from '../start-report'
 import { proposeHandoff } from '../chat-handoff'
 import { agentLabel } from '../labels'
@@ -15,7 +15,7 @@ import { EMPTY_DRAFT, saveComposerDraft } from '../composer-drafts'
 import { keepInitialMessage, sendInitialMessage } from '../initial-messages'
 import { PRIMARY_KEY_LABEL } from '../shortcut-keys'
 import { currentInstalledAgents, otherInstalledAgent, useInstalledAgents } from '../installed-agents'
-import { askConfirm, askConfirmWithOption } from '../confirm-dialog'
+import { askConfirm, askConfirmWithOption, askConfirmWithOptions } from '../confirm-dialog'
 import { cleanAway, worktreesToOffer } from '../conversation-worktrees'
 import { refreshWorktrees } from '../worktree-store'
 import { usePreferences } from '../preferences'
@@ -189,20 +189,36 @@ export function pinConversation(id: string, pinned: boolean) {
 }
 
 // Archiving one with a worktree of its own asks first, offering to clean that worktree as well:
-// archived, the work is done, and taking it out lays the worktree out again from its branch.
+// archived, the work is done, and taking it out lays the worktree out again from its branch. So
+// does one whose agent left commands running, which may be a server the user still wants.
 export async function archiveConversation(id: string, archived: boolean) {
   const worktrees = archived ? await worktreesToOffer(id) : []
+  const terminals = archived ? liveTerminals([id]) : []
   let clean = false
-  if (worktrees.length > 0) {
-    const answer = await askConfirmWithOption({ message: t('ConversationActions.archiveThisConversationWithItsWorktree'), confirm: t('ConversationActions.archive'), option: { label: t('ConversationActions.alsoCleanItsWorktree'), checked: true } })
-    if (!answer) return null
-    clean = answer.option
+  let stop = false
+  if (worktrees.length > 0 || terminals.length > 0) {
+    const options = [
+      ...(worktrees.length > 0 ? [{ label: t('ConversationActions.alsoCleanItsWorktree'), checked: true }] : []),
+      ...(terminals.length > 0 ? [{ label: t('ConversationActions.alsoStopItsTerminals', { count: terminals.length }), checked: true }] : [])
+    ]
+    const message = worktrees.length > 0 ? t('ConversationActions.archiveThisConversationWithItsWorktree') : t('ConversationActions.archiveThisConversationWithTerminals')
+    const ticked = await askConfirmWithOptions({ message, confirm: t('ConversationActions.archive'), options })
+    if (!ticked) return null
+    clean = worktrees.length > 0 && ticked[0] === true
+    stop = terminals.length > 0 && ticked[options.length - 1] === true
   }
   const result = await perform((rpc) => rpc.call('conversations.setArchived', { id, archived }))
+  if (result && stop) stopTerminals(terminals)
   if (result && clean) await cleanAway(worktrees)
   // Taking it out may have laid its worktrees out again.
   else if (result && !archived) refreshWorktrees(0)
   return result
+}
+
+// The commands the conversations' agents started that are still running.
+function liveTerminals(ids: readonly string[]): Terminal[] {
+  const owners = new Set(ids)
+  return useCore.getState().terminals.filter((terminal) => terminal.conversationId != null && owners.has(terminal.conversationId) && !terminal.exited)
 }
 
 // What deleting them also deletes: the conversations they delegated to go with them.
