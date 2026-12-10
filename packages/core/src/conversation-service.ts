@@ -311,7 +311,7 @@ export class ConversationService {
   private readonly catalogs = new Map<AgentKind, CatalogCacheEntry>()
   // Command reads by environment, each kept a while so typing / again starts no agent.
   private readonly commandReads = new Map<string, { at: number; read: Promise<ChatCommand[] | null> }>()
-  private readonly catalogProblems = new Map<AgentKind, { reason: string; message: string }>()
+  private readonly catalogProblems = new Map<AgentKind, { reason: string; message: string; detail?: string }>()
   private readonly observedEfforts = new Map<AgentKind, Map<string, readonly string[]>>()
   private readonly loadedEfforts = new Set<AgentKind>()
   // By agent and provider: the revision last asked about, and its answer being read.
@@ -2875,7 +2875,7 @@ export class ConversationService {
       return result
     }, (error: unknown) => {
       if (this.catalogs.get(agent) === entry) {
-        if (error instanceof Rejection) this.catalogProblems.set(agent, { reason: error.reason, message: error.message })
+        if (error instanceof Rejection) this.catalogProblems.set(agent, { reason: error.reason, message: error.message, ...(error.detail ? { detail: error.detail } : {}) })
         else this.catalogProblems.delete(agent)
       }
       return null
@@ -2992,7 +2992,7 @@ export class ConversationService {
   }
 
   // What the last probe that failed said, so a picker with no models can say why.
-  chatCatalogProblem(agent: AgentKind): { reason: string; message: string } | null {
+  chatCatalogProblem(agent: AgentKind): { reason: string; message: string; detail?: string } | null {
     return this.catalogProblems.get(agent) ?? null
   }
 
