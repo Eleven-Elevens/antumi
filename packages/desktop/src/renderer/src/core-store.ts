@@ -722,6 +722,13 @@ export function closeTerminal(id: string): void {
   void perform((rpc) => rpc.call('terminals.close', { id }))
 }
 
+// Stopped, not closed: each tab keeps what it printed. Not waited on, as a command may take a while to end.
+export function stopTerminals(terminals: readonly Terminal[]): void {
+  for (const { id, conversationId } of terminals) {
+    if (conversationId) void perform((rpc) => rpc.call('terminals.stop', { conversationId, id }))
+  }
+}
+
 export function selectTerminal(id: string): void {
   useCore.setState({ activeTerminalId: id })
 }

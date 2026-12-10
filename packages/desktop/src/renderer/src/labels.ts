@@ -171,6 +171,7 @@ const REASON_TEXT: Record<string, string> = localized(() => ({
   'task-active': t('labels.taskIsNotCompletedOrCancelled'),
   'conversation-open': t('labels.conversationInUseArchiveOrDeleteBeforeCleaning'),
   'delegation-open': t('labels.delegationOpen'),
+  'delegation-running': t('labels.delegationRunning'),
   'delegation-dirty': t('labels.delegationDirty'),
   'delegation-worktree-unavailable': t('labels.delegationWorktreeUnavailable'),
   'worktree-root-unsupported': t('labels.worktreeRootUnsupported'),

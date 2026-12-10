@@ -1237,6 +1237,18 @@ export function createRpcHandlers(
       return stopped
     },
     'conversations.delete': async ({ id }) => { if (service.taskForInvestigation(id)) throw new Rejection('task-conversation', '请从关联任务管理这条会话'); profiles?.guardUser(id, true); await profiles?.cancelForParent(id); squads?.guardUser(id, true); await conversations.delete(id); return OK },
+    'conversations.retireImpact': ({ ids }) => {
+      const delegates = conversations.delegatesOf(ids)
+      const callers = [...ids, ...delegates]
+      const owners = new Set(callers)
+      const sum = (count: (id: string) => number) => callers.reduce((total, id) => total + count(id), 0)
+      return {
+        delegates,
+        runningDelegates: sum((id) => profiles?.summary(id)?.open ?? 0),
+        dispatched: sum((id) => (taskCalls?.summary(id).open ?? 0) + (squadCalls?.summary(id).open ?? 0)),
+        terminals: terminals.list().filter((terminal) => terminal.conversationId != null && owners.has(terminal.conversationId) && !terminal.exited).length
+      }
+    },
     'conversations.messages': ({ id }) => conversations.messages(id),
     'conversations.stages': ({ id }) => conversations.stages(id),
     'conversations.branches': ({ id }) => conversations.branches(id),
