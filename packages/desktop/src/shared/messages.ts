@@ -10642,6 +10642,14 @@ export const MESSAGES = {
     "zh": "请检查团队配置",
     "en": "Check team configuration"
   },
+  "Squads.chooseEditableMember": {
+    "zh": "团队至少需要一名可修改的成员。请展开一名团队成员，将其能力设为「可修改」，再保存。",
+    "en": "The team needs at least one member who can edit. Expand a team member, set their capability to allow edits, and save again."
+  },
+  "Squads.saveFailed": {
+    "zh": "团队保存失败",
+    "en": "Could not save team"
+  },
   "Squads.squadName": {
     "zh": "团队名称{value1}",
     "en": "Team name{value1}"
