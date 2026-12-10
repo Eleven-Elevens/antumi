@@ -698,6 +698,17 @@ export class ConversationService {
     return helper ? this.withChat(helper) : null
   }
 
+  // The members these delegated to, at any depth: what goes with them when they are deleted.
+  delegatesOf(ids: readonly string[]): string[] {
+    const seen = new Set(ids)
+    const found: string[] = []
+    for (let next = [...seen]; next.length > 0;) {
+      next = next.flatMap((id) => this.store.children(id).map((child) => child.id)).filter((id) => !seen.has(id))
+      for (const id of next) { seen.add(id); found.push(id) }
+    }
+    return found
+  }
+
   // Every conversation, including helpers and group members: who else works in a folder.
   listAll(): Conversation[] {
     return this.store.list().map((conversation) => this.withChat(conversation))

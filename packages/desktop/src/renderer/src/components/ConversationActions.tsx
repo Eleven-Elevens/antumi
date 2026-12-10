@@ -1,6 +1,6 @@
 import { editAgentProfile, openAgentProfile } from './AgentProfiles'
 import { t } from '../i18n'
-import { agentDescriptor, canReuseConversation, ChatPermissionMode, conversationCrashed, isLocked, shortTaskId, type AgentKind, type ChatReference, type ChatImage, type ChatItem, type Conversation, type Terminal } from '@antumi/protocol'
+import { agentDescriptor, canReuseConversation, ChatPermissionMode, conversationCrashed, isLocked, shortTaskId, type AgentKind, type ChatReference, type ChatImage, type ChatItem, type Conversation, type RpcResult, type Terminal } from '@antumi/protocol'
 import { loadAgentProfiles, openBeside, openConversationDraft, perform, readsByInstruction, reusableAgentAccount, reusableAgentProfile, selectConversation, selectTask, showError, showView, stopTerminals, useConversationArchiveSupported, useConversationPinSupported, useCore } from '../core-store'
 import { performStart } from '../start-report'
 import { proposeHandoff } from '../chat-handoff'
@@ -192,13 +192,15 @@ export function pinConversation(id: string, pinned: boolean) {
 // archived, the work is done, and taking it out lays the worktree out again from its branch. So
 // does one whose agent left commands running, which may be a server the user still wants.
 export async function archiveConversation(id: string, archived: boolean) {
-  const worktrees = archived ? await worktreesToOffer(id) : []
-  const terminals = archived ? liveTerminals([id]) : []
+  // Its members are put away with it: their worktrees and commands are offered too.
+  const delegates = archived ? (await retireImpact([id]))?.delegates ?? [] : []
+  const worktrees = archived ? await worktreesToOffer([id], delegates) : []
+  const terminals = archived ? liveTerminals([id, ...delegates]) : []
   let clean = false
   let stop = false
   if (worktrees.length > 0 || terminals.length > 0) {
     const options = [
-      ...(worktrees.length > 0 ? [{ label: t('ConversationActions.alsoCleanItsWorktree'), checked: true }] : []),
+      ...(worktrees.length > 0 ? [{ label: cleanWorktreesLabel(worktrees.length), checked: true }] : []),
       ...(terminals.length > 0 ? [{ label: t('ConversationActions.alsoStopItsTerminals', { count: terminals.length }), checked: true }] : [])
     ]
     const message = worktrees.length > 0 ? t('ConversationActions.archiveThisConversationWithItsWorktree') : t('ConversationActions.archiveThisConversationWithTerminals')
@@ -221,7 +223,32 @@ function liveTerminals(ids: readonly string[]): Terminal[] {
   return useCore.getState().terminals.filter((terminal) => terminal.conversationId != null && owners.has(terminal.conversationId) && !terminal.exited)
 }
 
-// What deleting them also deletes: the conversations they delegated to go with them.
+function cleanWorktreesLabel(count: number): string {
+  return count > 1 ? t('ConversationActions.alsoCleanWorktrees', { count }) : t('ConversationActions.alsoCleanItsWorktree')
+}
+
+// What else archiving or deleting them touches, as core counts it; null from a core too old to say.
+async function retireImpact(ids: readonly string[]): Promise<RpcResult<'conversations.retireImpact'> | null> {
+  const rpc = useCore.getState().rpc
+  if (!rpc?.features.includes('conversation-retire-impact')) return null
+  return rpc.call('conversations.retireImpact', { ids: [...ids] }).catch(() => null)
+}
+
+// What deleting them also does, a sentence a line, and the members that go with them.
+async function deleteImpact(ids: readonly string[]): Promise<{ note: string; delegates: string[] }> {
+  const impact = await retireImpact(ids)
+  if (!impact) return { note: await delegatesNote(ids), delegates: [] }
+  const { delegates, runningDelegates, dispatched, terminals } = impact
+  const sentences = [
+    ...(delegates.length > 0 ? [t('ConversationActions.alsoDeletesItsDelegates', { count: delegates.length })] : []),
+    ...(delegates.length > 0 && runningDelegates > 0 ? [t('ConversationActions.delegatesStillRunning', { count: runningDelegates })] : []),
+    ...(terminals > 0 ? [t('ConversationActions.stopsItsTerminals', { count: terminals })] : []),
+    ...(dispatched > 0 ? [t('ConversationActions.dispatchedKeepRunning', { count: dispatched })] : [])
+  ]
+  return { note: sentences.length > 0 ? `\n\n${sentences.join('\n')}` : '', delegates }
+}
+
+// A core without retireImpact: the conversations they delegated to go with them.
 async function delegatesNote(ids: readonly string[]): Promise<string> {
   const rpc = useCore.getState().rpc
   if (!rpc?.features.includes('agent-profiles')) return ''
@@ -234,9 +261,9 @@ async function delegatesNote(ids: readonly string[]): Promise<string> {
 // Several at once, asked once; resolves how many went. One core refuses stops the rest, and says why.
 export async function deleteConversations(ids: readonly string[]): Promise<number> {
   if (ids.length === 0) return 0
-  const worktrees = await worktreesToOffer(...ids)
-  const delegates = await delegatesNote(ids)
-  const message = t('ConversationActions.deleteConversations', { count: ids.length }) + delegates
+  const { note, delegates } = await deleteImpact(ids)
+  const worktrees = await worktreesToOffer(ids, delegates)
+  const message = t('ConversationActions.deleteConversations', { count: ids.length }) + note
   let clean = false
   if (worktrees.length > 0) {
     const answer = await askConfirmWithOption({ message, confirm: t('ChatCommandSettings.delete'), danger: true, option: { label: t('ConversationActions.alsoCleanTheirWorktrees', { count: worktrees.length }), checked: true } })
@@ -255,14 +282,14 @@ export async function deleteConversations(ids: readonly string[]): Promise<numbe
 }
 
 export async function deleteConversation(conversation: Conversation): Promise<boolean> {
-  const worktrees = await worktreesToOffer(conversation.id)
-  const delegates = await delegatesNote([conversation.id])
+  const { note, delegates } = await deleteImpact([conversation.id])
+  const worktrees = await worktreesToOffer([conversation.id], delegates)
   let clean = false
   if (worktrees.length > 0) {
-    const answer = await askConfirmWithOption({ message: t('ConversationActions.deleteThisConversationWithItsWorktree') + delegates, confirm: t('ChatCommandSettings.delete'), danger: true, option: { label: t('ConversationActions.alsoCleanItsWorktree'), checked: true } })
+    const answer = await askConfirmWithOption({ message: t('ConversationActions.deleteThisConversationWithItsWorktree') + note, confirm: t('ChatCommandSettings.delete'), danger: true, option: { label: cleanWorktreesLabel(worktrees.length), checked: true } })
     if (!answer) return false
     clean = answer.option
-  } else if (!await askConfirm({ message: t('ConversationActions.deleteThisConversationAndItsChatHistoryProject') + delegates, confirm: t('ChatCommandSettings.delete'), danger: true })) {
+  } else if (!await askConfirm({ message: t('ConversationActions.deleteThisConversationAndItsChatHistoryProject') + note, confirm: t('ChatCommandSettings.delete'), danger: true })) {
     return false
   }
   const deleted = (await perform((rpc) => rpc.call('conversations.delete', { id: conversation.id }))) !== null
