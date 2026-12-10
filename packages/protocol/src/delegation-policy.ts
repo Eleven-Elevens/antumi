@@ -59,6 +59,11 @@ export function handedOutMode({ user = null, picked = null, caller, allowsBypass
   return WIDEST_FIRST.slice(Math.min(from, WIDEST_FIRST.length - 1)).find((each) => offered.includes(each)) ?? 'ask'
 }
 
+// Whether a member works in less than its caller does now, so asks the user more than it would.
+export function narrowerThanCaller(mode: string, caller: string | null | undefined): boolean {
+  return breadth(mode) > breadth(caller ?? 'ask')
+}
+
 // Where the mode handedOutMode gives a member comes from; under a fenced caller its agent's
 // read-only mode stands in for all of them.
 export function handedOutModeSource({ user = null, picked = null, fenced }: { user?: DelegationMode | null; picked?: DelegationMode | null; fenced: boolean }): AgentCallModeSource {

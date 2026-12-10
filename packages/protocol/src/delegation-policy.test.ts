@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ALLOW_EVERYTHING } from './agent-permissions'
 import { AgentProfile, type AgentPermissions } from './agent-profile'
 import type { Conversation } from './conversation'
-import { agentCallModeSource, callerFenced, callerMode, canDelegate, checkCallerMode, handedOutMode, handedOutModeSource } from './delegation-policy'
+import { agentCallModeSource, callerFenced, callerMode, canDelegate, checkCallerMode, handedOutMode, handedOutModeSource, narrowerThanCaller } from './delegation-policy'
 
 describe('canDelegate', () => {
   const conversation = (fields: Partial<Conversation>): Conversation => ({
@@ -88,6 +88,14 @@ describe('where a member\'s mode comes from', () => {
     expect(handedOutModeSource({ picked: 'ask', fenced: false })).toBe('picked')
     expect(handedOutModeSource({ user: 'bypass', picked: 'ask', fenced: false })).toBe('agent')
     expect(handedOutModeSource({ user: 'bypass', fenced: true })).toBe('fenced')
+  })
+
+  it('tells a member working in less than its caller', () => {
+    expect(narrowerThanCaller('acceptEdits', 'bypass')).toBe(true)
+    expect(narrowerThanCaller('bypass', 'bypass')).toBe(false)
+    expect(narrowerThanCaller('ask', null)).toBe(false)
+    // A caller that plans or reads has nothing wider to give.
+    expect(narrowerThanCaller('ask', 'plan')).toBe(false)
   })
 
   it('reads a call an older core made without it', () => {

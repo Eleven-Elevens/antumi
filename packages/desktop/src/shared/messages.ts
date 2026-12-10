@@ -1145,6 +1145,12 @@ export const MESSAGES = {
   "AgentProfiles.worktreeOnOtherBranch": {"zh": "成员切到了分支 {branch}", "en": "The member switched to branch {branch}"},
   "AgentProfiles.worktreeUnread": {"zh": "读不到 worktree 的状态", "en": "Could not read the worktree"},
   "AgentProfiles.worktreeRemoved": {"zh": "worktree 已清理，分支还在", "en": "Worktree cleaned; the branch remains"},
+  "AgentProfiles.callModeFromAgent": {"zh": "智能体设置", "en": "Agent setting"},
+  "AgentProfiles.callModeFromPicked": {"zh": "主 Agent 指定", "en": "Set by the main agent"},
+  "AgentProfiles.callModeFromCaller": {"zh": "跟主会话", "en": "Follows the main conversation"},
+  "AgentProfiles.callModeFromFence": {"zh": "主会话只读", "en": "Main conversation reads only"},
+  "AgentProfiles.callModeUnknown": {"zh": "未知", "en": "unknown"},
+  "AgentProfiles.callModeNarrower": {"zh": "比主会话现在的权限模式窄，会多问几次", "en": "Narrower than the main conversation's mode now, so it asks more"},
   "AgentProfiles.copyBranch": {"zh": "复制分支名", "en": "Copy branch name"},
   "AgentProfiles.branchCopied": {"zh": "已复制分支名", "en": "Branch name copied"},
   "AgentProfiles.callable": {"zh": "允许调用的智能体", "en": "Agents it can call"},
@@ -4117,6 +4123,26 @@ export const MESSAGES = {
   "ChatRequestCards.noRuleCanBeSavedForThisRequest": {
     "zh": "这次没有能记住的规则，同类调用之后还会问；想少问几次，可以在输入框下方换个权限模式。",
     "en": "No rule can be saved for this request. Similar calls will ask again. Change the permission mode below the composer to reduce prompts."
+  },
+  "ChatRequestCards.memberModeFollowsCaller": {
+    "zh": "这次没有能记住的规则，同类调用之后还会问。成员跟着主会话的权限模式（现为{mode}），在主会话换模式就会带上它，Codex 这类 Agent 从下一轮起生效。",
+    "en": "No rule can be saved for this request. Similar calls will ask again. This member follows the main conversation's permission mode (now {mode}): change it there, and agents like Codex take it from their next turn."
+  },
+  "ChatRequestCards.memberModePicked": {
+    "zh": "这次没有能记住的规则，同类调用之后还会问。成员的权限模式（{mode}）是主 Agent 委派时指定的，要换请取消后重新委派。",
+    "en": "No rule can be saved for this request. Similar calls will ask again. The main agent set this member's permission mode ({mode}) when delegating; to change it, cancel and delegate again."
+  },
+  "ChatRequestCards.memberModeFromAgent": {
+    "zh": "这次没有能记住的规则，同类调用之后还会问。成员的权限模式（{mode}）来自智能体的设置，可在智能体的配置里改。",
+    "en": "No rule can be saved for this request. Similar calls will ask again. This member's permission mode ({mode}) comes from the agent's settings; change it in the agent's configuration."
+  },
+  "ChatRequestCards.memberModeFenced": {
+    "zh": "这次没有能记住的规则，同类调用之后还会问。主会话只读，成员按只读的权限模式（{mode}）运行。",
+    "en": "No rule can be saved for this request. Similar calls will ask again. The main conversation only reads, so this member runs in a read-only mode ({mode})."
+  },
+  "ChatRequestCards.memberModeFixed": {
+    "zh": "这次没有能记住的规则，同类调用之后还会问。成员的权限模式（{mode}）在委派时定下，不能在这里换。",
+    "en": "No rule can be saved for this request. Similar calls will ask again. This member's permission mode ({mode}) was set when it was delegated and cannot be changed here."
   },
   "ChatRequestCards.numberKeysToSelectEnterToSubmit": {
     "zh": "数字键选择 · Enter 提交",
