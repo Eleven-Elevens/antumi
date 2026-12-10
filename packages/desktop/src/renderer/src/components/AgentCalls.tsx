@@ -127,7 +127,8 @@ function AgentCallRecord({ call, conversation, expanded, deliveryPending, focuse
     try { await navigator.clipboard.writeText(branch); setCopied(true); setTimeout(() => setCopied(false), 2000) } catch { showError(t('fileActions.copyFailedTryAgain')) }
   }
   const model = expanded ? callModelText(call) : ''
-  const mode = expanded ? callModeText(call, conversation) : null
+  const member = useCore((state) => state.conversations[call.conversationId])
+  const mode = expanded ? callModeText(call, conversation, member) : null
   const worktree = expanded ? worktreeStatusText(call) : null
   const scope = expanded ? scopeDirs(call, conversation.projectPaths) : null
   const preview = instruction.split('\n').find((line) => line.trim())?.trim()

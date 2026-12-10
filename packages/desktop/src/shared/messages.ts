@@ -1149,6 +1149,7 @@ export const MESSAGES = {
   "AgentProfiles.callModeFromPicked": {"zh": "主 Agent 指定", "en": "Set by the main agent"},
   "AgentProfiles.callModeFromCaller": {"zh": "跟主会话", "en": "Follows the main conversation"},
   "AgentProfiles.callModeFromFence": {"zh": "主会话只读", "en": "Main conversation reads only"},
+  "AgentProfiles.callModeNextStart": {"zh": "（下次启动起为{mode}）", "en": " (from its next start: {mode})"},
   "AgentProfiles.callModeUnknown": {"zh": "未知", "en": "unknown"},
   "AgentProfiles.callModeNarrower": {"zh": "比主会话现在的权限模式窄，会多问几次", "en": "Narrower than the main conversation's mode now, so it asks more"},
   "AgentProfiles.copyBranch": {"zh": "复制分支名", "en": "Copy branch name"},

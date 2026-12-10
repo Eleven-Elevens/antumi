@@ -23,6 +23,13 @@ describe('a member\'s mode in the delegation record', () => {
     expect(callModeText(call({ modeSource: 'picked' }), caller('bypass'))).toMatchObject({ text: expect.stringContaining('主 Agent 指定'), narrower: true })
     expect(callModeText(call({ modeSource: 'picked', state: 'completed' }), caller('bypass')).narrower).toBe(false)
   })
+  it('says the mode a member runs in where it has not taken the call\'s yet, and when it will', () => {
+    const member = Conversation.parse({ ...caller('acceptEdits'), id: uuid(4) })
+    const refused = callModeText(call({ modeSource: 'caller', permissionMode: 'bypass' }), caller('bypass'), member)
+    expect(refused.text).toMatch(/·.*下次启动起为/)
+    expect(refused.narrower).toBe(true)
+    expect(callModeText(call({ modeSource: 'caller', permissionMode: 'acceptEdits' }), caller('acceptEdits'), member).text).not.toContain('下次启动')
+  })
   it('says only the mode for a call from an older core', () => {
     expect(callModeText(call(), caller('acceptEdits')).text).not.toContain('·')
   })

@@ -12,13 +12,17 @@ function sourceText(source: AgentCallModeSource): string {
   }
 }
 
-// The mode a member was handed and where it came from; an older core's call says only the mode.
-// narrower: an open member works in less than its caller does now, so asks the user more.
-export function callModeText(call: AgentCall, caller: Conversation): { text: string; narrower: boolean } {
-  const mode = modeLabel(call.profile.agent, call.permissionMode)
+// The mode a member works in and where it came from; an older core's call says only the mode.
+// member: its own conversation, whose mode is the one it runs in where a switch to the call's was
+// refused (bypass without leave), which then waits for its next start. narrower: an open member
+// works in less than its caller does now, so asks the user more.
+export function callModeText(call: AgentCall, caller: Conversation, member?: Conversation): { text: string; narrower: boolean } {
+  const running = agentCallOpen(call) ? member?.chatOptions?.permissionMode ?? call.permissionMode : call.permissionMode
+  const mode = modeLabel(call.profile.agent, running)
+  const shown = call.modeSource ? `${mode} · ${sourceText(call.modeSource)}` : mode
   return {
-    text: call.modeSource ? `${mode} · ${sourceText(call.modeSource)}` : mode,
-    narrower: agentCallOpen(call) && narrowerThanCaller(call.permissionMode, caller.chatOptions?.permissionMode)
+    text: running === call.permissionMode ? shown : `${shown}${t('AgentProfiles.callModeNextStart', { mode: modeLabel(call.profile.agent, call.permissionMode) })}`,
+    narrower: agentCallOpen(call) && narrowerThanCaller(running, caller.chatOptions?.permissionMode)
   }
 }
 
