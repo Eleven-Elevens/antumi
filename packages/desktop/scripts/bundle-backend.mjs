@@ -116,5 +116,8 @@ if (platform === 'linux') {
   createRequire(import.meta.url)(binding)
 }
 
+// ACP bridges for the agents that need one; core resolves them beside core.mjs.
+cpSync(path.join(repo, 'packages/core/bridges'), path.join(out, 'bridges'), { recursive: true })
+
 const commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim()
 console.log(`[bundle-backend] daemon, core and mcp bundled for ${platform} at ${commit}`)
