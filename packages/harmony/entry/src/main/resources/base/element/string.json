@@ -2657,6 +2657,62 @@
       "value": "自动批准文件修改与常规工具，受限操作仍遵循 Kiro 权限规则（Autopilot）"
     },
     {
+      "name": "mode_doubao_ask",
+      "value": "询问"
+    },
+    {
+      "name": "mode_doubao_auto",
+      "value": "自动"
+    },
+    {
+      "name": "mode_doubao_bypass",
+      "value": "全部放行"
+    },
+    {
+      "name": "mode_desc_doubao_ask",
+      "value": "按豆包的默认规则请求批准"
+    },
+    {
+      "name": "mode_desc_doubao_auto",
+      "value": "由豆包自动判断工具请求"
+    },
+    {
+      "name": "mode_desc_doubao_bypass",
+      "value": "运行工具时跳过审批"
+    },
+    {
+      "name": "mode_raccoon_ask",
+      "value": "无审批"
+    },
+    {
+      "name": "mode_desc_raccoon_ask",
+      "value": "小浣熊的 box-agent 不支持交互审批，工具会直接执行；只在信任的项目里使用"
+    },
+    {
+      "name": "mode_deepai_ask",
+      "value": "询问"
+    },
+    {
+      "name": "mode_deepai_auto",
+      "value": "自动"
+    },
+    {
+      "name": "mode_deepai_bypass",
+      "value": "全部放行"
+    },
+    {
+      "name": "mode_desc_deepai_ask",
+      "value": "按 DeepAI 的默认规则请求批准"
+    },
+    {
+      "name": "mode_desc_deepai_auto",
+      "value": "由 DeepAI 自动判断工具请求"
+    },
+    {
+      "name": "mode_desc_deepai_bypass",
+      "value": "运行工具时跳过审批"
+    },
+    {
       "name": "what_to_do",
       "value": "要做什么…"
     },
