@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { AGENT_KINDS, AgentKind } from './agent'
 import { agentReadiness } from './agent-readiness'
+import { ConnectorInfo, ConnectorProblem } from './adapter-manifest'
 import type { ModelProvider } from './model-provider'
 
 // What Antumi needs on the machine to run a task: git for the worktrees, and at least one agent CLI.
@@ -72,6 +73,10 @@ export const Environment = z.object({
   // Older cores only report checks for the two agents they can run.
   detectedAgents: z.array(DetectedAgent).optional(),
   cliInstallations: z.array(AgentCliInstallation.or(UnknownCliInstallation)).transform((installations) => installations.filter((installation) => installation !== null)).optional(),
+  // Installed connector manifests (docs/ADAPTERS.md), in folder-name order; connectorProblems
+  // lists folders that did not load. Older cores omit both.
+  connectors: z.array(ConnectorInfo).optional(),
+  connectorProblems: z.array(ConnectorProblem).optional(),
   // The directories looked in, in order: the PATH core starts agents with.
   searchPath: z.array(z.string()),
   checkedAt: z.number()

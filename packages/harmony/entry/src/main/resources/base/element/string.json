@@ -981,6 +981,18 @@
       "value": "默认"
     },
     {
+      "name": "mode_connector_ask",
+      "value": "询问"
+    },
+    {
+      "name": "mode_connector_auto",
+      "value": "自动"
+    },
+    {
+      "name": "mode_connector_bypass",
+      "value": "全部放行"
+    },
+    {
       "name": "mode_codearts_ask",
       "value": "Build"
     },
@@ -2926,6 +2938,18 @@
     },
     {
       "name": "mode_desc_doubao_bypass",
+      "value": "运行工具时跳过审批"
+    },
+    {
+      "name": "mode_desc_connector_ask",
+      "value": "运行工具前先询问"
+    },
+    {
+      "name": "mode_desc_connector_auto",
+      "value": "按接入自己的判断运行工具"
+    },
+    {
+      "name": "mode_desc_connector_bypass",
       "value": "运行工具时跳过审批"
     },
     {

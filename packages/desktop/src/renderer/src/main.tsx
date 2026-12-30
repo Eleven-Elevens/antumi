@@ -28,6 +28,7 @@ import { followComposerDrafts } from './composer-drafts'
 import { followInitialMessages } from './initial-messages'
 import { CloseConfirmDialog } from './components/CloseConfirmDialog'
 import { AddPullRequestDialog } from './components/AddPullRequestDialog'
+import { AddConnectorDialog } from './components/AddConnectorDialog'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { ContactAuthorDialog } from './components/ContactAuthor'
 import { WindowErrorBoundary } from './components/WindowErrorBoundary'
@@ -169,6 +170,7 @@ void languageReady().then(() => createRoot(root).render(
             <>
               {settingsPreview ? <div className="app"><SettingsPage /></div> : playground ? <PetPlayground /> : popup ? <RequestPopup /> : panelKind ? <PanelWindow kind={panelKind} /> : overviewWindow ? <OverviewOwnWindow /> : <App />}
               <AddPullRequestDialog />
+              <AddConnectorDialog />
               <ConfirmDialog />
               <CloseConfirmDialog />
               <ServerFolderDialog />

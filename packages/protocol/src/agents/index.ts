@@ -26,19 +26,24 @@ import { doubao } from './doubao'
 import { raccoon } from './raccoon'
 import { openclaw } from './openclaw'
 import { penguin } from './penguin'
+import { connector, connectorDescriptor } from './connector'
 
 export type { AgentDescriptor, AgentModeText } from './agent-descriptor'
 export { datedModel, modelPrice } from './model-prices'
 export { CODEX_CHAT_COMMANDS } from './codex'
+export { activeConnectorManifest, setConnectorManifests } from './connector'
 
 // One entry per agent kind: one left out fails to compile.
-export const AGENT_DESCRIPTORS = { claude, codex, cursor, opencode, pi, dsh, antigravity, zcode, kimi, gemini, codebuddy, codearts, trae, omp, hermes, workbuddy, mcode, qoder, qodercn, kiro, doubao, raccoon, openclaw, penguin } satisfies Record<AgentKind, AgentDescriptor>
+export const AGENT_DESCRIPTORS = { claude, codex, cursor, opencode, pi, dsh, antigravity, zcode, kimi, gemini, codebuddy, codearts, trae, omp, hermes, workbuddy, mcode, qoder, qodercn, kiro, doubao, raccoon, openclaw, penguin, connector } satisfies Record<AgentKind, AgentDescriptor>
 
 export const AGENT_READS = Object.values(AGENT_DESCRIPTORS).flatMap((agent) => agent.clientRead ? [agent.clientRead] : [])
 
 export function agentDescriptor(kind: AgentKind, locale: UiLocale = 'zh-CN'): AgentDescriptor {
   const descriptor = AGENT_DESCRIPTORS[kind]
-  return locale === 'en' ? { ...descriptor, ...descriptor.translations?.en } : descriptor
+  const localized = locale === 'en' ? { ...descriptor, ...descriptor.translations?.en } : descriptor
+  // A kind whose descriptor follows installed instances (the connector's manifests) takes their
+  // declarations over the generic shell while one is active.
+  return localized.dynamicBackends ? connectorDescriptor(localized, locale) : localized
 }
 
 // Images one message to the agent may carry. features: those of the core that takes it, as one

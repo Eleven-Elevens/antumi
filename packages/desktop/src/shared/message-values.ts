@@ -3220,6 +3220,24 @@ export interface MessageValues {
   "InstalledAgentsSettings.backendHint": NoValues
   "InstalledAgentsSettings.backendUpgradeHint": { preferred: unknown; place: string; host: unknown }
   "InstalledAgentsSettings.backendUpgradeHintRow": { preferred: unknown; place: string; host: unknown }
+  "InstalledAgentsSettings.installedConnectors": NoValues
+  "InstalledAgentsSettings.connectorProblems": NoValues
+  "InstalledAgentsSettings.addConnector": NoValues
+  "InstalledAgentsSettings.addConnectorHint": NoValues
+  "InstalledAgentsSettings.addConnectorLabel": NoValues
+  "InstalledAgentsSettings.addConnectorLabelPlaceholder": NoValues
+  "InstalledAgentsSettings.addConnectorId": NoValues
+  "InstalledAgentsSettings.addConnectorIdInvalid": NoValues
+  "InstalledAgentsSettings.addConnectorCommand": NoValues
+  "InstalledAgentsSettings.addConnectorIcon": NoValues
+  "InstalledAgentsSettings.addConnectorIconPick": NoValues
+  "InstalledAgentsSettings.addConnectorIconChange": NoValues
+  "InstalledAgentsSettings.addConnectorIconClear": NoValues
+  "InstalledAgentsSettings.addConnectorIconHint": NoValues
+  "InstalledAgentsSettings.addConnectorIconInvalid": NoValues
+  "InstalledAgentsSettings.addConnectorAction": NoValues
+  "InstalledAgentsSettings.addConnectorFromFolder": NoValues
+  "InstalledAgentsSettings.addConnectorFolderTitle": NoValues
   "InstalledAgentsSettings.defaultModel": NoValues
   "InstalledAgentsSettings.defaultModelFollow": NoValues
   "InstalledAgentsSettings.defaultModelFollowHint": NoValues

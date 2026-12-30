@@ -37,7 +37,7 @@ import { ChatSurfaceContext, conversationSurface, useChatSurface, type ChatSurfa
 import { archiveConversation, forkConversation } from './ConversationActions'
 import { conversationFailureKeys, crashFailureKey, dismissConversationFailure, dismissPetFailures, useDismissedPetFailures } from '../pet-dismissed-failures'
 import { editMessage, useMessageEdit } from '../message-edits'
-import { agentLabel, chatDayAndTime, dayAndTime, messageTime } from '../labels'
+import { agentConnector, agentDisplayLabel, agentLabel, chatDayAndTime, dayAndTime, messageTime } from '../labels'
 import { usePreferences } from '../preferences'
 import { ChatDock } from './ChatDock'
 import { ChatMessageList } from './ChatMessageList'
@@ -153,9 +153,11 @@ function StageDivider({ conversationId, stage, task }: { conversationId: string;
   const snapshot = stageRules ? stageRules.byStage(stage.id) : null
   const where = stage.planOnly ? t('ConversationChat.readOnlyPlanning') : task ? t('ConversationChat.runningInWorktree') : ''
   const attempt = attempts && attempts.length > 0 ? t('ConversationChat.attempt', { value1: 1 + attempts.filter((each) => each.at <= stage.startedAt).length }) : ''
+  const environment = useCore((s) => s.environment)
+  const connector = agentConnector(stage.agent, environment, stage.backend)
   return (
     <>
-      <div className="chat-stage">{agentLabel(stage.agent)} · {chatDayAndTime(stage.startedAt)}{where}{attempt}</div>
+      <div className="chat-stage">{agentDisplayLabel(stage.agent, connector)} · {chatDayAndTime(stage.startedAt)}{where}{attempt}</div>
       {snapshot && stageRules && <ChatStageRulesRow snapshot={snapshot} onOpenInspector={stageRules.openInspector} />}
     </>
   )
@@ -376,14 +378,16 @@ function UserMessage({ conversationId, item, pending = false }: { conversationId
   const handoff = parseHandoffMessage(item.text)
   // A helper's handoff is the main conversation's context, given with its first message.
   const withMainContext = useCore((state) => Boolean(handoff && state.conversations[conversationId]?.helperOf))
+  const environment = useCore((state) => state.environment)
   const scheduled = scheduledRunIn(item.text)
   const { quotes, body } = parseQuotes(saidText(item.text))
   // A handoff the user added nothing to: a line saying so, where the agent's head still goes under.
   if (handoff && !body && quotes.length === 0 && item.images.length === 0) {
+    const answeredBy = byStage.get(item.stageId) ?? current
     return (
       <>
         {reference}
-        <div className="chat-user-handoff">{tr('ConversationChat.handedOffToWithNoAdditionalInstructions', { value1: agentLabel((byStage.get(item.stageId) ?? current).agent) })}</div>
+        <div className="chat-user-handoff">{tr('ConversationChat.handedOffToWithNoAdditionalInstructions', { value1: agentDisplayLabel(answeredBy.agent, agentConnector(answeredBy.agent, environment, answeredBy.backend)) })}</div>
         {!pending && <UserMessageFooter conversationId={conversationId} item={item} />}
       </>
     )
@@ -665,14 +669,16 @@ const ChatAgent = createContext<ChatAgents>({ current: { agent: 'claude', model:
 // on the user holds it still, in the colour of the request.
 function TurnHead({ at, stageId, live }: { at: number; stageId: string; live: 'running' | 'awaiting' | null }) {
   const { current, byStage, latest } = useContext(ChatAgent)
-  const { agent, model, effort, provider, account, profile } = (stageId !== latest && byStage.get(stageId)) || current
+  const { agent, model, effort, provider, account, profile, backend } = (stageId !== latest && byStage.get(stageId)) || current
   const saved = useSavedProfile(profile?.id)
   const place = useHostPlace()
+  const environment = useCore((s) => s.environment)
+  const connector = agentConnector(agent, environment, backend)
   const accountLabel = useCore((s) => shownAccountName(s.accounts, agent, account, place))
   return (
     <div className="chat-turn-head">
-      <span className="chat-turn-head-icon" data-live={live ?? undefined} aria-hidden="true">{saved && profile ? <AgentAvatar id={profile.id} /> : <AgentIcon agent={agent} />}</span>
-      <span className="chat-turn-head-name">{saved && profile ? profile.name : agentLabel(agent)}</span>
+      <span className="chat-turn-head-icon" data-live={live ?? undefined} aria-hidden="true">{saved && profile ? <AgentAvatar id={profile.id} /> : <AgentIcon agent={agent} icon={connector?.icon} />}</span>
+      <span className="chat-turn-head-name">{saved && profile ? profile.name : agentDisplayLabel(agent, connector)}</span>
       {model && <span className="chat-turn-head-model" title={t('ConversationChat.model', { model: model })}>{model}</span>}
       {model && effort && <span className="chat-turn-head-effort" title={t('ConversationChat.reasoningEffort', { value1: effortLabel(effort) })}>{effortLabel(effort)}</span>}
       {provider && <span className="chat-turn-head-provider" title={t('RouteBadge.onProvider', { value1: provider })}>{provider}</span>}
@@ -1393,10 +1399,10 @@ export function ConversationChat({ conversation, surface, onHandoff, variant = '
   const effort = state?.effort ?? conversation.chatOptions?.effort ?? null
   const states = useKept(useMemo<readonly ChatItem[]>(() => items.filter((item) => item.kind === 'state'), [items]), keepList)
   const agentInfo = useMemo(() => ({
-    current: { agent: conversation.agent, model: modelId ? (state?.models.find((each) => each.id === modelId)?.label ?? modelId) : null, effort, provider: conversation.route?.reason === 'served' ? conversation.route.name : null, account: stages.at(-1)?.agent === conversation.agent ? stages.at(-1)?.account ?? null : null, profile: conversation.profile ?? null },
+    current: { agent: conversation.agent, model: modelId ? (state?.models.find((each) => each.id === modelId)?.label ?? modelId) : null, effort, provider: conversation.route?.reason === 'served' ? conversation.route.name : null, account: stages.at(-1)?.agent === conversation.agent ? stages.at(-1)?.account ?? null : null, profile: conversation.profile ?? null, backend: conversation.backend ?? null },
     byStage: stageAgents(stages, states),
     latest: stages.at(-1)?.id ?? null
-  }), [conversation.agent, conversation.route, modelId, state?.models, effort, stages, states, getLanguage()])
+  }), [conversation.agent, conversation.backend, conversation.route, modelId, state?.models, effort, stages, states, getLanguage()])
   const turnStartedAt = conversation.chat?.turnStartedAt
   const since = turnStartedAt === undefined ? items.findLast((item) => item.kind === 'user')?.at ?? null : turnStartedAt
   // How much the running turn has written, thinking included, counted from the text on screen, which the

@@ -36,6 +36,9 @@ export type AgentDescriptor = {
   backendModes?: Readonly<Record<string, readonly ChatPermissionMode[]>>
   // How Settings → Agents names each of backendModes' backends.
   backendNames?: Readonly<Record<string, string>>
+  // Its backends are installed instances (connector manifests) rather than a fixed list: the
+  // choices come from the environment's connectors (agent-backend.ts).
+  dynamicBackends?: true
   // What it ran on before it had a choice: a stage that recorded none, and an install from then.
   legacyBackend?: string
   // A chat stage lists reasoning levels only for the model it runs, not the whole catalog, so a

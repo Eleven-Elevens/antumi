@@ -84,8 +84,10 @@ exports[`draws agents as before 1`] = `
 <div class="agent-list">
 <div class="agent-list-head">
 <span class="agent-list-title">External agents on this computer</span>
+<div class="agent-list-actions">
 <button type="button" class="button ghost agent-list-refresh" title="Scan again after installing or signing in">
 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">Scan again</button>
+</div>
 </div>
 <details class="environment-search-path">
 <summary>Antumi searches these directories for commands (0)</summary>
@@ -582,6 +584,14 @@ exports[`draws conversation as before 1`] = `
 <span class="quick-model">
 <svg class="agent-mark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
 <span class="quick-model-agent">PenguinHarness</span>
+<button type="button" class="chat-picker" data-kind="route" aria-haspopup="menu" aria-expanded="false" aria-label="Provider, model, reasoning effort and speed: Automatic (…)">
+<span class="chat-picker-value">Automatic (…)</span>
+<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+</button>
+</span>
+<span class="quick-model">
+<svg class="agent-mark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+<span class="quick-model-agent">Custom agent</span>
 <button type="button" class="chat-picker" data-kind="route" aria-haspopup="menu" aria-expanded="false" aria-label="Provider, model, reasoning effort and speed: Automatic (…)">
 <span class="chat-picker-value">Automatic (…)</span>
 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

@@ -53,12 +53,13 @@ import {
   type TodoGroup,
   type ModelProvider,
   type WebScanRequest,
-  AGENT_KINDS, agentReadiness, isLocked
+  AGENT_KINDS, agentReadiness, isLocked, setConnectorManifests
 } from '@antumi/protocol'
 import { connectMobile, MobileConnectError, type MobileConnection, type MobileWelcome, type NoiseKeyPair } from '@antumi/protocol/mobile'
 import { fromBase64, toBase64 } from './base64'
 import { attachDiscussions, clearDiscussions, conversationRoute, refreshDiscussions, showCachedDiscussions, useDiscussions } from './discussions'
 import { clock, t } from './i18n'
+import { setConnectors } from './labels'
 import { requestModelCatalog } from './model-catalog'
 import { androidNotices, backgroundService, computerNotices, networkChanges, networkNow, scheduleLink, type NetworkSnapshot } from './android-connection'
 import { LiveListUpdates, routeNotification, samePairing, type ConversationNoticeTarget, type NotificationTarget } from './conversation-notifications'
@@ -2176,6 +2177,10 @@ export async function readyAgents() {
   ])
   if (!environment || connection !== link) return null
   if (needDefaults && !defaults && useSession.getState().disabledAgents === undefined) return null
+  // The manifests the computer reported name and draw the connector kind (labels.ts), and lend
+  // their capabilities, start modes and mode words to the connector descriptor.
+  setConnectors(environment.connectors ?? [])
+  setConnectorManifests(environment.connectors ?? [], environment.checks.find((check) => check.tool === 'connector')?.runtime?.active ?? null)
   if (defaults && revision === chatDefaultsRevision && useSession.getState().disabledAgents === undefined) {
     useSession.setState({ disabledAgents: defaults.disabledAgents ?? [] })
   }

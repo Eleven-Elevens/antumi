@@ -11,6 +11,8 @@ import { agentWork } from './agent-work'
 import type { AgentMemoryService } from './agent-memory-service'
 import { AgentMemoryReviews } from './agent-memory-review'
 import type { AgentCliMaintenance } from './agent-cli-maintenance'
+import { connectorInfo } from './agents/connector/connector-info'
+import { createConnector, installConnectorFolder } from './agents/connector/connector-install'
 import { suggestForProject } from './project-config-suggest'
 import { hostName } from './host-identity'
 import { EMPTY_BASELINE, type SmallModelStore } from './small-model-store'
@@ -1297,6 +1299,16 @@ export function createRpcHandlers(
     'system.upgradeAgentCli': ({ agent }) => maintenance().upgrade(agent),
     'system.cancelAgentCliUpgrade': ({ agent }) => maintenance().cancel(agent),
     'system.environment': ({ refresh }) => refresh ? environment.recheck() : environment.check(),
+    'connectors.install': async ({ path }) => {
+      const installed = await installConnectorFolder(path)
+      await environment.check(true)
+      return connectorInfo(installed)
+    },
+    'connectors.create': async (params) => {
+      const created = await createConnector(params)
+      await environment.check(true)
+      return connectorInfo(created)
+    },
     'system.installAgentCli': ({ agent }) => cliInstaller.install(agent),
     'tasks.list': ({ status }, connection) => service.list(status).filter((task) => readsTask(connection, task)),
     'tasks.get': ({ id }, connection) => {

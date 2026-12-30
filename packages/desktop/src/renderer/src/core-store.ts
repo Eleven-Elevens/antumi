@@ -1,7 +1,7 @@
 import type { AgentProfile, AutoInvestigationInfo, WorkbuddyPlugin } from '@antumi/protocol'
 import { mergeCliStatuses } from './agent-cli-state'
 import { getLanguage, t } from './i18n'
-import { chatImageLimit, accountsSupported, activeAccount, agentDescriptor, forChannels, isHelper, sourceRunStop, usageAccount, type AccountCheckin, type AccountCheckinClaim, type AccountCredits, type AccountKey, type AgentAccount, type AgentAccounts } from '@antumi/protocol'
+import { chatImageLimit, accountsSupported, activeAccount, agentDescriptor, forChannels, isHelper, setConnectorManifests, sourceRunStop, usageAccount, type AccountCheckin, type AccountCheckinClaim, type AccountCredits, type AccountKey, type AgentAccount, type AgentAccounts } from '@antumi/protocol'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { HostKey } from '../../shared/backend-location'
 import { shallow } from 'zustand/shallow'
@@ -1796,6 +1796,13 @@ export async function loadAgentProfiles(host: HostKey | null, rpc: RpcConnection
 
 const environmentReads = new WeakMap<RpcConnection, Promise<Environment>>()
 
+// The connector descriptor follows the installed manifests' declarations; the environment is
+// where the window learns them (docs/ADAPTERS.md).
+function applyConnectorManifests(environment: Environment | null): void {
+  const connector = environment?.checks.find((check) => check.tool === 'connector')
+  setConnectorManifests(environment?.connectors ?? [], connector?.runtime?.active ?? null)
+}
+
 async function loadEnvironment(host: HostKey, rpc: RpcConnection, refresh = false): Promise<void> {
   const before = coreOf(host).getState().environment
   const request = startupDeadline(rpc.call('system.environment', refresh ? { refresh: true } : {}), 'agent detection timed out',
@@ -1809,7 +1816,10 @@ async function loadEnvironment(host: HostKey, rpc: RpcConnection, refresh = fals
   coreOf(host).setState({ environmentLoadFailed: false })
   try {
     const environment = await request
-    if (isCurrent()) coreOf(host).setState({ environment, environmentLoadFailed: false })
+    if (isCurrent()) {
+      applyConnectorManifests(environment)
+      coreOf(host).setState({ environment, environmentLoadFailed: false })
+    }
   } catch (error) {
     if (!isCurrent()) return
     if (!before) coreOf(host).setState({ environmentLoadFailed: true })
@@ -2180,7 +2190,10 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
           else pendingChatSettings.settings = settings
         })
         if (full) rpc.on('system.agentCliChanged', ({ status }) => coreOf(host).setState((s) => ({ agentCli: mergeCliStatuses(s.agentCli, [status]) })))
-        if (full) rpc.on('system.environmentChanged', ({ environment }) => coreOf(host).setState({ environment, environmentLoadFailed: false }))
+        if (full) rpc.on('system.environmentChanged', ({ environment }) => {
+          applyConnectorManifests(environment)
+          coreOf(host).setState({ environment, environmentLoadFailed: false })
+        })
         if (full) rpc.on('browser.tabsChanged', ({ conversationId, tabs }) => receiveBrowserTabs(host, conversationId, tabs))
         if (full) rpc.on('usage.changed', ({ usage }) =>
           coreOf(host).setState((s) => withUsage([...s.accountUsage.filter((entry) => entry.agent !== usage.agent || usageAccount(entry) !== usageAccount(usage)), usage], s.accounts))
