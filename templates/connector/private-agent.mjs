@@ -2,8 +2,9 @@
 // It speaks newline-delimited JSON: {"type":"prompt","text":...} -> {"type":"chunk",...} + {"type":"done"}.
 // Replace this with the real agent you are connecting (or point bridge.mjs's argv at it).
 let buffer = ''
+process.stdin.setEncoding('utf8')
 process.stdin.on('data', (chunk) => {
-  buffer += chunk.toString('utf8')
+  buffer += chunk
   let at
   while ((at = buffer.indexOf('\n')) >= 0) {
     const line = buffer.slice(0, at)

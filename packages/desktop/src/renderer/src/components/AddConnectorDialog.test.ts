@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
-import { AddConnectorDialog, openAddConnector } from './AddConnectorDialog'
+import { AddConnectorDialog, openAddConnector, splitCommand } from './AddConnectorDialog'
 import { setLocale } from '../i18n'
 import { renderToStaticMarkup, TEST_HOST } from '../test-host'
 
@@ -33,5 +33,11 @@ describe('AddConnectorDialog', () => {
     expect(html).toContain('选择图片…')
     expect(html).toContain('PNG 或 SVG')
     expect(html).toContain('从文件夹导入…')
+  })
+
+  it('splits a command at spaces outside quotes, and does nothing else a shell would', () => {
+    expect(splitCommand('npx -y @scope/agent-acp')).toEqual(['npx', '-y', '@scope/agent-acp'])
+    expect(splitCommand(`"/My Tools/agent" acp --name='a b' $HOME;ls`)).toEqual(['/My Tools/agent', 'acp', '--name=a b', '$HOME;ls'])
+    expect(splitCommand('  ')).toEqual([])
   })
 })

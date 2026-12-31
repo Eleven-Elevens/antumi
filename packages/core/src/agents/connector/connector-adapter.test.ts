@@ -11,13 +11,8 @@ const manifest = (id: string, extra: Record<string, unknown> = {}) => JSON.strin
   protocol: ADAPTER_PROTOCOL,
   id,
   label: `Label ${id}`,
-  // An existing command: the check looks for the manifest's cli on the path.
-  cli: process.execPath,
   command: { argv: [id, 'acp'] },
-  modes: { ask: { label: 'Ask' }, auto: { label: 'Auto' } },
-  startModes: ['ask'],
-  defaultStartMode: 'ask',
-  environment: { role: 'Runs it.', install: 'install it', signIn: 'sign in' },
+  detect: { commands: [process.execPath] },
   ...extra
 })
 
@@ -30,6 +25,8 @@ describe('the connector adapter', () => {
   })
   afterEach(async () => {
     connector.chooseBackend?.(AUTO_BACKEND)
+    await rm(adaptersDir(), { recursive: true, force: true })
+    await connector.detect!('', process.platform)
     vi.unstubAllEnvs()
     await rm(root, { recursive: true, force: true })
   })
@@ -51,35 +48,37 @@ describe('the connector adapter', () => {
     expect(await connector.resolveBackend?.()).toBe('alpha')
   })
 
-  it('narrows its modes to the manifest, and reports the manifests as its runtime', async () => {
-    await install('alpha', 'alpha')
-    await install('beta', 'beta', { modes: { ask: { label: 'Ask' } }, startModes: ['ask'], defaultStartMode: 'ask' })
-    expect(connector.permissionModesFor?.('alpha')).toEqual(['ask', 'auto'])
-    expect(connector.permissionModesFor?.('beta')).toEqual(['ask'])
-    expect(connector.permissionModesFor?.('gone')).toEqual(['ask'])
-    expect(await connector.detect!('', process.platform)).toMatchObject({ status: 'ok', runtime: { active: 'alpha', available: ['alpha', 'beta'] } })
-    connector.chooseBackend?.('beta')
-    expect(await connector.detect!('', process.platform)).toMatchObject({ runtime: { active: 'beta', available: ['alpha', 'beta'] } })
+  it('offers each one the modes it maps, whichever new conversations run on', async () => {
+    await install('alpha', 'alpha', { modeValues: { auto: 'auto', readOnly: 'plan' } })
+    await install('beta', 'beta')
+    await connector.detect!('', process.platform)
+    for (const choice of ['alpha', 'beta']) {
+      connector.chooseBackend?.(choice)
+      expect(connector.permissionModesFor?.('alpha')).toEqual(['ask', 'auto', 'readOnly'])
+      expect(connector.permissionModesFor?.('beta')).toEqual(['ask'])
+      expect(connector.permissionModesFor?.('gone')).toEqual(['ask'])
+      expect(await connector.detect!('', process.platform)).toMatchObject({ status: 'ok', path: process.execPath, runtime: { active: choice, available: ['alpha', 'beta'] } })
+    }
   })
 
-  it('reads a manifest missing until its agent command (cli or detect.commands) is on the path', async () => {
-    const pathEnv = process.env.PATH ?? ''
-    await install('absent', 'absent', { cli: 'no-such-agent-command-here' })
-    expect(await connector.detect!(pathEnv, process.platform)).toMatchObject({ status: 'missing', runtime: { active: 'absent', available: ['absent'] } })
-    await install('found', 'found', { cli: 'no-such-agent-command-here', detect: { commands: ['node'] } })
-    const found = await connector.detect!(pathEnv, process.platform)
-    expect(found).toMatchObject({ status: 'ok', runtime: { active: 'absent', available: ['absent', 'found'] } })
-    expect(found.path).toMatch(/node(?:\.exe)?$/)
+  it('is not ready while the one chosen is missing, and under auto takes one that is there', async () => {
+    const none = { detect: { commands: ['no-such-agent-command-here'] } }
+    await install('absent', 'absent', none)
+    expect(await connector.detect!('', process.platform)).toMatchObject({ status: 'missing', runtime: { active: 'absent', available: [] } })
+    await install('found', 'found')
+    expect(await connector.detect!('', process.platform)).toMatchObject({ status: 'ok', runtime: { active: 'found', available: ['found'] } })
+    expect(await connector.resolveBackend?.()).toBe('found')
+    connector.chooseBackend?.('absent')
+    expect(await connector.detect!('', process.platform)).toMatchObject({ status: 'unknown', problem: 'probe-failed', path: null, runtime: { active: 'absent' } })
   })
 
-  it('checks a path-shaped cli inside the manifest folder, the way argv entries resolve', async () => {
-    await install('local', 'local', { cli: './agent-bin' })
-    const dir = path.join(adaptersDir(), 'local')
-    await writeFile(path.join(dir, 'agent-bin'), '#!/bin/sh\n')
-    if (process.platform !== 'win32') await chmod(path.join(dir, 'agent-bin'), 0o755)
-    const found = await connector.detect!('', process.platform)
-    expect(found).toMatchObject({ status: 'ok' })
-    expect(found.path).toBe(path.join(dir, 'agent-bin'))
+  it('looks for the command it starts where the manifest names nothing else, its own file included', async () => {
+    await install('local', 'local', { detect: undefined, command: { argv: ['./agent-bin'] } })
+    const file = path.join(adaptersDir(), 'local', 'agent-bin')
+    expect(await connector.detect!('', process.platform)).toMatchObject({ status: 'missing' })
+    await writeFile(file, '#!/bin/sh\n')
+    if (process.platform !== 'win32') await chmod(file, 0o755)
+    expect(await connector.detect!('', process.platform)).toMatchObject({ status: 'ok', path: file })
   })
 
   it('starts the manifest its backend names, and refuses one that is gone at launch', async () => {

@@ -1,21 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { ADAPTER_PROTOCOL } from '@antumi/protocol'
-import { createConnector, installConnectorFolder } from './connector-install'
+import { createConnector, installConnectorFolder, removeConnector } from './connector-install'
 import { adaptersDir, loadConnectorManifests } from './manifest-loader'
 
 const manifest = (id: string) => JSON.stringify({
   protocol: ADAPTER_PROTOCOL,
   id,
   label: `Label ${id}`,
-  cli: id,
-  command: { argv: ['node', './bridge.mjs'] },
-  modes: { ask: { label: 'Ask' } },
-  startModes: ['ask'],
-  defaultStartMode: 'ask',
-  environment: { role: 'Runs it.', install: 'install it', signIn: 'sign in' }
+  command: { argv: ['node', './bridge.mjs'] }
 })
 
 describe('installing a connector folder', () => {
@@ -68,16 +63,22 @@ describe('installing a connector folder', () => {
       protocol: ADAPTER_PROTOCOL,
       id: 'direct',
       label: '直接接入',
-      cli: 'my-agent',
-      setup: 'first-use',
-      command: { argv: ['my-agent', 'acp'] },
-      modes: { ask: { label: '询问' } }
+      command: { argv: ['my-agent', 'acp'] }
     })
     expect(await readFile(path.join(created.dir, 'manifest.json'), 'utf8')).toContain('"direct"')
     const loaded = loadConnectorManifests()
     expect(loaded.problems).toEqual([])
     expect(loaded.manifests.map((each) => each.manifest.id)).toEqual(['direct'])
     await expect(createConnector({ id: 'direct', label: '再添一次', argv: ['my-agent', 'acp'] })).rejects.toMatchObject({ reason: 'connector-exists' })
+  })
+
+  it('removes only the folder of the connector asked, wherever it is', async () => {
+    await createConnector({ id: 'keep', label: 'Keep', argv: ['keep'] })
+    const { dir } = await createConnector({ id: 'gone', label: 'Gone', argv: ['gone'] })
+    await rename(dir, path.join(adaptersDir(), 'renamed'))
+    await removeConnector('gone')
+    await removeConnector('gone')
+    expect(await readdir(adaptersDir())).toEqual(['keep'])
   })
 
   it('writes a chosen icon beside the manifest and refuses a bad one', async () => {

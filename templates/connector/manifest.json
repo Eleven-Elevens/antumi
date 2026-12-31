@@ -2,37 +2,10 @@
   "protocol": "antumi-adapter/1",
   "id": "example-connector",
   "label": "示例接入",
-  "shortLabel": "示例",
-  "cli": "node",
-  "setup": "first-use",
   "command": {
     "argv": ["node", "./bridge.mjs", "node", "./private-agent.mjs"]
   },
-  "modes": {
-    "ask": { "label": "询问", "description": "运行工具前先询问" }
-  },
-  "startModes": ["ask"],
-  "defaultStartMode": "ask",
-  "capabilities": {
-    "readOnly": true,
-    "bypass": true,
-    "autoMode": true,
-    "userMcp": true
-  },
-  "environment": {
-    "role": "运行示例接入：一个按 Antumi 接入协议（docs/ADAPTERS.md）描述的第三方智能体。",
-    "install": "把本文件夹复制到 ~/.antumi/adapters/example-connector/",
-    "signIn": "按示例智能体自己的说明登录"
-  },
   "translations": {
-    "en": {
-      "label": "Example connector",
-      "shortLabel": "Example",
-      "environment": {
-        "role": "Runs the example connector: a third-party agent described by Antumi's adapter protocol (docs/ADAPTERS.md).",
-        "install": "Copy this folder to ~/.antumi/adapters/example-connector/",
-        "signIn": "Sign in as the example agent says"
-      }
-    }
+    "en": { "label": "Example connector" }
   }
 }

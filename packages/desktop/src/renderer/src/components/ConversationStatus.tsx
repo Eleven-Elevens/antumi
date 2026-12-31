@@ -2,7 +2,7 @@ import { localized, t } from '../i18n'
 import { sourceLabel, type Conversation } from '@antumi/protocol'
 import { useCore } from '../core-store'
 import { conversationGlyph, conversationState } from '../conversation-state'
-import { agentConnector, agentDisplayLabel } from '../labels'
+import { agentDisplayLabel, useConnector } from '../connectors'
 import { AgentAvatar } from './AgentAvatar'
 import { AgentIcon } from './icons'
 import { SourceMark } from './SourceMark'
@@ -35,8 +35,7 @@ export function ConversationMark({ conversation, waiting = false }: { conversati
   const glyph = own === 'idle' && waiting ? 'waiting' : own
   const { profile, source } = conversation
   const saved = useCore((s) => Boolean(profile && s.agentProfiles[profile.id]))
-  const environment = useCore((s) => s.environment)
-  const connector = agentConnector(conversation.agent, environment, conversation.backend)
+  const connector = useConnector(conversation.agent, conversation.backend)
   const identity = [source ? sourceLabel(source) : null, profile?.name ?? agentDisplayLabel(conversation.agent, connector)].filter(Boolean).join(' · ')
   return (
     <span className="agent-status-mark" data-glyph={glyph} role="img" aria-label={`${identity} · ${label}`} title={source ? `${identity} · ${detail ?? label}` : detail ?? label}>

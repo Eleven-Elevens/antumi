@@ -1,8 +1,8 @@
 import { t } from '../i18n'
-import { quotaVerdict, agentDescriptor, type AgentKind } from '@antumi/protocol'
+import { quotaVerdict, type AgentKind } from '@antumi/protocol'
 import { useCore } from '../core-store'
 import { useInstalledAgents } from '../installed-agents'
-import { agentDisplayLabel, agentLabel, shownConnector } from '../labels'
+import { activeConnector, agentDisplayLabel } from '../connectors'
 import { usePreferences } from '../preferences'
 import { useNow } from '../usage-format'
 import { quotaText, useRecommendation } from './AgentQuota'
@@ -27,16 +27,12 @@ export function AgentPicker({
 }) {
   const installed = useInstalledAgents()
   const environment = useCore((s) => s.environment)
-  const settings = useCore((s) => s.chatSettings)
   const usage = useCore((s) => s.usage)
   const display = usePreferences((s) => s.usageDisplay)
   const now = useNow(60_000)
   // The task's own agent stays in the list when it is not here, so what the task says is visible.
   const kinds = agent && !installed.includes(agent) ? [...installed, agent] : installed
   const recommended = useRecommendation(installed)?.agent
-  // A connector shows the manifest it runs as (chosen, or the only one installed).
-  const connectorOf = (kind: AgentKind) => agentDescriptor(kind).dynamicBackends ? shownConnector(environment, settings) : null
-  const chosenConnector = agent ? connectorOf(agent) : null
   return (
     <ChatPicker
       label="Agent"
@@ -44,7 +40,7 @@ export function AgentPicker({
       placeholder={t('AgentPicker.chooseAgent')}
       options={[
         ...kinds.map((kind) => {
-          const connector = connectorOf(kind)
+          const connector = activeConnector(kind, environment)
           return {
             value: kind,
             label: agentDisplayLabel(kind, connector),
@@ -60,7 +56,7 @@ export function AgentPicker({
       placement="below"
       align="end"
       disabled={locked}
-      title={locked ? t('AgentPicker.agentCannotChangeNow', { value1: agent ? agentDisplayLabel(agent, chosenConnector) : t('AgentPicker.notSelected') }) : undefined}
+      title={locked ? t('AgentPicker.agentCannotChangeNow', { value1: agent ? agentDisplayLabel(agent, activeConnector(agent, environment)) : t('AgentPicker.notSelected') }) : undefined}
       onChange={(value) => onChange(kinds.find((kind) => kind === value) ?? null)}
     />
   )

@@ -37,7 +37,8 @@ import { ChatSurfaceContext, conversationSurface, useChatSurface, type ChatSurfa
 import { archiveConversation, forkConversation } from './ConversationActions'
 import { conversationFailureKeys, crashFailureKey, dismissConversationFailure, dismissPetFailures, useDismissedPetFailures } from '../pet-dismissed-failures'
 import { editMessage, useMessageEdit } from '../message-edits'
-import { agentConnector, agentDisplayLabel, agentLabel, chatDayAndTime, dayAndTime, messageTime } from '../labels'
+import { agentDisplayLabel, useConnector } from '../connectors'
+import { agentLabel, chatDayAndTime, dayAndTime, messageTime } from '../labels'
 import { usePreferences } from '../preferences'
 import { ChatDock } from './ChatDock'
 import { ChatMessageList } from './ChatMessageList'
@@ -74,7 +75,7 @@ import { ChatPreviewCard, ChatPreviewRun } from './ChatPreviewCard'
 import { SelectionComment } from './SelectionComment'
 import { effortLabel } from './ChatOptionsBar'
 import { useChatTypeface } from '../chat-typeface'
-import { freshKeys, useJustFinished } from '../chat-motion'
+import { freshKeys } from '../chat-motion'
 import { acknowledgeInitialMessage, discardFailedInitialMessage, forgetInitialMessage, releaseInitialMessage, sendInitialMessage, useInitialMessages, type InitialMessage } from '../initial-messages'
 import { acknowledgeChatDeliveries, discardChatDelivery, forgetChatDelivery, NO_DELIVERIES, useChatDeliveries, withChatDeliveries, type ChatDelivery } from '../chat-deliveries'
 import { sendChatDelivery, synchronizeChatDelivery } from '../chat-delivery-send'
@@ -153,8 +154,7 @@ function StageDivider({ conversationId, stage, task }: { conversationId: string;
   const snapshot = stageRules ? stageRules.byStage(stage.id) : null
   const where = stage.planOnly ? t('ConversationChat.readOnlyPlanning') : task ? t('ConversationChat.runningInWorktree') : ''
   const attempt = attempts && attempts.length > 0 ? t('ConversationChat.attempt', { value1: 1 + attempts.filter((each) => each.at <= stage.startedAt).length }) : ''
-  const environment = useCore((s) => s.environment)
-  const connector = agentConnector(stage.agent, environment, stage.backend)
+  const connector = useConnector(stage.agent, stage.backend)
   return (
     <>
       <div className="chat-stage">{agentDisplayLabel(stage.agent, connector)} · {chatDayAndTime(stage.startedAt)}{where}{attempt}</div>
@@ -376,18 +376,18 @@ function UserMessage({ conversationId, item, pending = false }: { conversationId
   const investigation = useContext(InvestigationPrompt)
   const reference = investigation?.messageKey === itemKey(item) ? <InvestigationReference source={investigation.source} title={investigation.title} /> : null
   const handoff = parseHandoffMessage(item.text)
+  const answeredBy = byStage.get(item.stageId) ?? current
+  const answeredConnector = useConnector(answeredBy.agent, answeredBy.backend)
   // A helper's handoff is the main conversation's context, given with its first message.
   const withMainContext = useCore((state) => Boolean(handoff && state.conversations[conversationId]?.helperOf))
-  const environment = useCore((state) => state.environment)
   const scheduled = scheduledRunIn(item.text)
   const { quotes, body } = parseQuotes(saidText(item.text))
   // A handoff the user added nothing to: a line saying so, where the agent's head still goes under.
   if (handoff && !body && quotes.length === 0 && item.images.length === 0) {
-    const answeredBy = byStage.get(item.stageId) ?? current
     return (
       <>
         {reference}
-        <div className="chat-user-handoff">{tr('ConversationChat.handedOffToWithNoAdditionalInstructions', { value1: agentDisplayLabel(answeredBy.agent, agentConnector(answeredBy.agent, environment, answeredBy.backend)) })}</div>
+        <div className="chat-user-handoff">{tr('ConversationChat.handedOffToWithNoAdditionalInstructions', { value1: agentDisplayLabel(answeredBy.agent, answeredConnector) })}</div>
         {!pending && <UserMessageFooter conversationId={conversationId} item={item} />}
       </>
     )
@@ -667,13 +667,12 @@ const ChatAgent = createContext<ChatAgents>({ current: { agent: 'claude', model:
 // Opens the agent's turn under the user's message: its icon and name, the model it runs and how
 // hard it reasons, and when the message it answers came in. While that turn runs, a ring turns around the icon; one waiting
 // on the user holds it still, in the colour of the request.
-function TurnHead({ at, stageId, live }: { at: number; stageId: string; live: 'running' | 'awaiting' | null }) {
+const TurnHead = memo(function TurnHead({ at, stageId, live }: { at: number; stageId: string; live: 'running' | 'awaiting' | null }) {
   const { current, byStage, latest } = useContext(ChatAgent)
   const { agent, model, effort, provider, account, profile, backend } = (stageId !== latest && byStage.get(stageId)) || current
   const saved = useSavedProfile(profile?.id)
   const place = useHostPlace()
-  const environment = useCore((s) => s.environment)
-  const connector = agentConnector(agent, environment, backend)
+  const connector = useConnector(agent, backend)
   const accountLabel = useCore((s) => shownAccountName(s.accounts, agent, account, place))
   return (
     <div className="chat-turn-head">
@@ -686,7 +685,7 @@ function TurnHead({ at, stageId, live }: { at: number; stageId: string; live: 'r
       <MessageTime at={at} />
     </div>
   )
-}
+})
 
 // The user's message a block is, if it is one: the head goes under it.
 function userItem(block: ChatBlock): Extract<ChatItem, { kind: 'user' }> | null {
@@ -737,7 +736,10 @@ const TurnFold = memo(function TurnFold({ foldKey, conversationId, turn, blocks,
         </button>
         {open && (
           <div className="chat-fold-body">
-            {blocks.map((block, index) => <ActivityBlock key={block.key} conversationId={conversationId} block={block} next={blocks[index + 1]} task={task} replies={replies} />)}
+            {blocks.map((block, index) => {
+              const next = blocks[index + 1]
+              return <ActivityBlock key={block.key} conversationId={conversationId} block={block} connected={Boolean(activityOf(block) && next && activityOf(next))} task={task} replies={replies} />
+            })}
           </div>
         )}
       </div>
@@ -861,9 +863,8 @@ function TurnChanges({ conversationId, fold, files, turn, reply, collapsible }: 
   )
 }
 
-const ActivityBlock = memo(function ActivityBlock({ next, ...props }: Parameters<typeof Block>[0] & { next: ChatBlock | undefined }) {
-  const activity = activityOf(props.block)
-  return <ChatActivityStep activity={activity} connected={Boolean(activity && next && activityOf(next))}><Block {...props} /></ChatActivityStep>
+const ActivityBlock = memo(function ActivityBlock({ connected, ...props }: Parameters<typeof Block>[0] & { connected: boolean }) {
+  return <ChatActivityStep activity={activityOf(props.block)} connected={connected}><Block {...props} /></ChatActivityStep>
 })
 
 // `fresh` is a block that arrived while the chat was open: it enters with a motion.
@@ -1493,7 +1494,8 @@ export function ConversationChat({ conversation, surface, onHandoff, variant = '
             const head = sentAt !== null && (next ? userAt(next) === null : live !== null)
             const stageId = activityStageId(block)
             const former = stageId ? formerScopes.get(stageId) : undefined
-            const activity = <ActivityBlock conversationId={id} block={block} next={next} task={Boolean(conversation.taskId)} replies={replies} fresh={entering} />
+            const connected = Boolean(activityOf(block) && next && activityOf(next))
+            const activity = <ActivityBlock conversationId={id} block={block} connected={connected} task={Boolean(conversation.taskId)} replies={replies} fresh={entering} />
             return (
               <Fragment key={block.key}>
                 {block.key === repairOpening && repairActions}

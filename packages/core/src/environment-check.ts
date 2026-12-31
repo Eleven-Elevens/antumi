@@ -9,7 +9,7 @@ import { adapterOf } from './agents'
 import { findOnPath } from './find-on-path'
 export { findOnPath } from './find-on-path'
 import { connectorInfo } from './agents/connector/connector-info'
-import { loadConnectorManifests } from './agents/connector/manifest-loader'
+import { findConnectorCommand, loadConnectorManifests } from './agents/connector/manifest-loader'
 import { launchFile, nodeLaunchHost } from '@antumi/protocol/node'
 import { AGENT_KINDS, agentDescriptor, ENVIRONMENT_TOOLS, isAgentKind, type ConnectorInfo, type ConnectorProblem, type DetectedAgent, type Environment, type EnvironmentCheck, type EnvironmentTool } from '@antumi/protocol'
 
@@ -146,11 +146,10 @@ async function probeAgentCli(file: string, platform: NodeJS.Platform): Promise<N
   }
 }
 
-// What clients show of the installed connectors (docs/ADAPTERS.md), with the folders that did not
-// load as problems. Only present fields are sent.
-async function connectorsInfo(): Promise<{ connectors?: ConnectorInfo[]; connectorProblems?: ConnectorProblem[] }> {
+// The agents the user connected (docs/ADAPTERS.md), and the folders that did not load as one.
+async function connectorsInfo(pathEnv: string, platform: NodeJS.Platform): Promise<{ connectors?: ConnectorInfo[]; connectorProblems?: ConnectorProblem[] }> {
   const loaded = loadConnectorManifests()
-  const connectors = await Promise.all(loaded.manifests.map((each) => connectorInfo(each)))
+  const connectors = await Promise.all(loaded.manifests.map(async (each) => connectorInfo(each, await findConnectorCommand(each, pathEnv, platform) !== null)))
   return {
     ...(connectors.length ? { connectors } : {}),
     ...(loaded.problems.length ? { connectorProblems: loaded.problems } : {})
@@ -223,11 +222,13 @@ export class EnvironmentService {
           ...[process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter((dir): dir is string => Boolean(dir))
         ] : platform === 'linux' ? ['/usr/share', '/opt', '/usr/bin', '/usr/local/bin', join(homedir(), '.local/share'), join(homedir(), '.local/bin'), join(homedir(), 'Applications')] : []
     )
-    const [checks, otherAgents, connectors] = await Promise.all([
+    const [looked, otherAgents, connectors] = await Promise.all([
       Promise.all(ENVIRONMENT_TOOLS.map((tool) => this.checkTool(tool))),
       discoverOtherAgents(pathEnv, platform, applicationDirs),
-      connectorsInfo()
+      connectorsInfo(pathEnv, platform)
     ])
+    // Someone who connected no agent of their own never meets that kind.
+    const checks = connectors.connectors ? looked : looked.filter((check) => check.tool === 'git' || !agentDescriptor(check.tool).dynamicBackends)
     const detectedAgents: DetectedAgent[] = [
       ...checks.flatMap((check) => {
         if (check.tool === 'git' || !check.path) return []

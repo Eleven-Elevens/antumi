@@ -1,6 +1,6 @@
 import { HERE, type HostPlace } from './host-place'
 import { getLanguage, getLocale, localized, t } from './i18n'
-import { MAX_MEMORY_CHARS, MAX_PENDING_MEMORIES, agentDescriptor, type AgentKind, type ChannelProfileBlocker, type ChatSettings, type ConnectorInfo, type Environment, type MemoryOrigin, type PullRequestBlocker, type PullRequestEligibility, type PullRequestFailure, type PullRequestHostKind, type PullRequestProblem, type SourceFailure, type SourceProblem, type TaskStatus } from '@antumi/protocol'
+import { MAX_MEMORY_CHARS, MAX_PENDING_MEMORIES, agentDescriptor, type AgentKind, type ChannelProfileBlocker, type MemoryOrigin, type PullRequestBlocker, type PullRequestEligibility, type PullRequestFailure, type PullRequestHostKind, type PullRequestProblem, type SourceFailure, type SourceProblem, type TaskStatus } from '@antumi/protocol'
 import { labelValue, parenthesized } from './text-punctuation'
 
 export const STATUS_LABEL: Record<TaskStatus, string> = localized(() => ({
@@ -27,39 +27,6 @@ export function agentLabel(kind: AgentKind): string {
 export function agentShortLabel(kind: AgentKind): string {
   const descriptor = agentDescriptor(kind, getLocale())
   return descriptor.shortLabel ?? descriptor.label
-}
-
-// The name an agent goes by where a connector manifest stands for it: the manifest's own label,
-// else the descriptor's (every other agent, and a connector with no manifest to name it).
-export function agentDisplayLabel(kind: AgentKind, connector?: ConnectorInfo | null): string {
-  return connector ? connectorLabel(connector) : agentDescriptor(kind, getLocale()).label
-}
-
-// The words a connector manifest gives for the interface's language; the Chinese ones are what the
-// manifest always has.
-export function connectorLabel(info: ConnectorInfo): string {
-  return getLocale() === 'en' ? info.labelEn ?? info.label : info.label
-}
-
-export function connectorShortLabel(info: ConnectorInfo): string {
-  return getLocale() === 'en' ? info.shortLabelEn ?? info.shortLabel ?? info.labelEn ?? info.label : info.shortLabel ?? info.label
-}
-
-// The connector manifest a conversation or stage shows as: the one its backend names, when the
-// agent is the connector kind and that manifest is installed. Null: the kind's own words and mark.
-export function agentConnector(kind: AgentKind, environment: Environment | null | undefined, backend?: string | null): ConnectorInfo | null {
-  if (!agentDescriptor(kind).dynamicBackends || !backend) return null
-  return environment?.connectors?.find((each) => each.id === backend) ?? null
-}
-
-// The connector manifest a connector shows as where no backend is recorded yet (a draft, a picker):
-// the one chosen for new conversations when installed, else the only one there is.
-export function shownConnector(environment: Environment | null | undefined, settings?: Pick<ChatSettings, 'agentBackends'> | null): ConnectorInfo | null {
-  const connectors = environment?.connectors ?? []
-  if (connectors.length === 0) return null
-  const chosen = settings?.agentBackends?.connector
-  const picked = chosen ? connectors.find((each) => each.id === chosen) : undefined
-  return picked ?? (connectors.length === 1 ? connectors[0]! : null)
 }
 
 // Who wrote an entry of an agent's memory: the agent, the user, or the conversation that called it.
@@ -177,6 +144,8 @@ const REASON_TEXT: Record<string, string> = localized(() => ({
   'dsh-runtime-missing': t('labels.dshRuntimeMissing'),
   'squad-read-only-unsupported': t('squad.readOnlyUnsupported'),
   'agent-read-only-unsupported': t('labels.agentReadOnlyUnsupported'),
+  'connector-not-installed': t('labels.connectorNotInstalled'),
+  'connector-exists': t('labels.connectorExists'),
   'squad-leader-read-only': t('squad.leaderReadOnly'),
   'squad-developer-required': t('squad.developerRequired'),
   'squad-member-duplicate': t('squad.memberDuplicate'),
@@ -498,6 +467,7 @@ const REASON_TEXT: Record<string, string> = localized(() => ({
 const REASON_WITH_DETAIL: Record<string, string> = localized(() => ({
   'markdown-url-failed': t('AgentMarkdown.urlFailed'),
   'device-failed': t('DevicePanel.failed'),
+  'connector-invalid': t('labels.connectorInvalid'),
   'channel-project-not-recent': t('labels.channelProjectNotRecent'),
   'channel-wecom-duplicate': t('labels.channelWecomDuplicate'),
   'channel-not-connected': t('labels.channelNotConnected'),

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import type { HostKey } from '../../../shared/backend-location'
-import { perform, refreshEnvironment } from '../core-store'
+import { perform } from '../core-store'
 import { pickFolder } from '../desktop-bridge'
 import { t } from '../i18n'
 import { CloseIcon } from './icons'
@@ -15,8 +15,7 @@ const useAdding = create<Adding>()(() => ({ host: null }))
 export const openAddConnector = (host: HostKey): void => useAdding.setState({ host })
 const close = (): void => useAdding.setState({ host: null })
 
-// Adds an agent directly, by its name and ACP command, or imports a connector folder that carries
-// its own manifest.json. Core writes the adapters directory and refreshes the environment.
+// An agent by its name and ACP command, or a folder with a manifest.json of its own.
 export function AddConnectorDialog() {
   const host = useAdding((state) => state.host)
   return host ? <Dialog key={host} host={host} /> : null
@@ -37,9 +36,9 @@ async function readIcon(file: File): Promise<{ format: 'png' | 'svg'; data: stri
   return { format, data: btoa(binary), name: file.name }
 }
 
-// Splits a command line into argv on whitespace, honouring single and double quotes so a path with
-// spaces keeps together. Never goes through a shell: the tokens are spawned as they are.
-function splitCommand(text: string): string[] {
+// Splits what the user typed as a shell would at spaces and quotes, and does nothing else of what a
+// shell does: the parts are started as they are.
+export function splitCommand(text: string): string[] {
   const argv: string[] = []
   let token = ''
   let quote: string | null = null
@@ -93,19 +92,14 @@ function Dialog({ host }: { host: HostKey }) {
     }
     setBusy(true)
     setProblem(null)
-    try {
-      const created = await perform(host, (rpc) => rpc.call('connectors.create', {
-        id: trimmedId,
-        label: label.trim(),
-        argv,
-        ...(icon ? { icon: { format: icon.format, data: icon.data } } : {})
-      }))
-      if (created) close()
-      else setBusy(false)
-    } catch (error) {
-      setProblem(error instanceof Error ? error.message : String(error))
-      setBusy(false)
-    }
+    const created = await perform(host, (rpc) => rpc.call('connectors.create', {
+      id: trimmedId,
+      label: label.trim(),
+      argv,
+      ...(icon ? { icon: { format: icon.format, data: icon.data } } : {})
+    }), setProblem)
+    if (created) close()
+    else setBusy(false)
   }
 
   const fromFolder = async () => {
@@ -115,8 +109,7 @@ function Dialog({ host }: { host: HostKey }) {
     try {
       const picked = await pickFolder(host, undefined, t('InstalledAgentsSettings.addConnectorFolderTitle')).catch(() => null)
       if (!picked) return
-      const installed = await perform(host, (rpc) => rpc.call('connectors.install', { path: picked }))
-      if (installed) await refreshEnvironment(host)
+      if (await perform(host, (rpc) => rpc.call('connectors.install', { path: picked }), setProblem)) close()
     } finally {
       setBusy(false)
     }

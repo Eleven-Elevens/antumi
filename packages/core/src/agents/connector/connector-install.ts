@@ -1,99 +1,71 @@
 import { cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { ADAPTER_PROTOCOL, parseAdapterManifest, type LoadedAdapterManifest } from '@antumi/protocol'
+import { ADAPTER_PROTOCOL, parseAdapterManifest, type AdapterManifest, type LoadedAdapterManifest } from '@antumi/protocol'
 import { Rejection } from '../../rejection'
+import { CONNECTOR_ICON_MAX_BYTES } from './connector-info'
 import { adaptersDir, loadConnectorManifests } from './manifest-loader'
 
-const exists = (target: string): Promise<boolean> => stat(target).then(
-  () => true,
-  (error: NodeJS.ErrnoException) => {
-    if (error.code === 'ENOENT') return false
-    throw error
-  }
-)
+const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
+const missing = (error: unknown): boolean => error instanceof Error && 'code' in error && error.code === 'ENOENT'
 
-// Copies the connector folder the user picked (manifest.json beside its icon and bridge) into the
-// home's adapters directory, under the manifest's own id. A folder that cannot be read as a
-// connector, or an id already installed, is refused with a readable reason; nothing existing is
-// overwritten. The folder is copied whole: a bridge script ships beside its manifest.
+const exists = (target: string): Promise<boolean> => stat(target).then(() => true, (error: unknown) => {
+  if (missing(error)) return false
+  throw error
+})
+
+// The folder a new connector goes in. Nothing already there is written over.
+async function freeFolder(id: string): Promise<string> {
+  const installed = loadConnectorManifests().manifests.find((each) => each.manifest.id === id)
+  const target = path.join(adaptersDir(), id)
+  if (installed || await exists(target)) throw new Rejection('connector-exists', `已有标识为「${id}」的接入：${installed?.dir ?? target}`)
+  return target
+}
+
+// Copied whole, as a bridge ships beside its manifest.
 export async function installConnectorFolder(source: string): Promise<LoadedAdapterManifest> {
   const dir = path.resolve(source)
-  const manifestPath = path.join(dir, 'manifest.json')
-  let text: string
-  try {
-    text = await readFile(manifestPath, 'utf8')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new Rejection('connector-invalid', `这个文件夹里没有 manifest.json：${dir}`)
-    throw new Rejection('connector-invalid', `读不了 ${manifestPath}：${error instanceof Error ? error.message : String(error)}`)
-  }
-  const parsed = parseAdapterManifest(text, dir)
+  const text = await readFile(path.join(dir, 'manifest.json'), 'utf8').catch((error: unknown) => {
+    throw new Rejection('connector-invalid', missing(error) ? `这个文件夹里没有 manifest.json：${dir}` : messageOf(error))
+  })
+  const parsed = parseAdapterManifest(text)
   if (!parsed.ok) throw new Rejection('connector-invalid', parsed.error)
-  const manifest = parsed.manifest
-  const installed = loadConnectorManifests().manifests.find((each) => each.manifest.id === manifest.id)
-  if (installed) throw new Rejection('connector-exists', `已存在 id 为「${manifest.id}」的接入：${installed.dir}`)
-  const target = path.join(adaptersDir(), manifest.id)
-  if (await exists(target)) throw new Rejection('connector-exists', `目标文件夹已存在：${target}`)
+  const target = await freeFolder(parsed.manifest.id)
   await mkdir(adaptersDir(), { recursive: true, mode: 0o700 })
   try {
     await cp(dir, target, { recursive: true, errorOnExist: true, force: false })
   } catch (error) {
     await rm(target, { recursive: true, force: true }).catch(() => {})
-    throw new Rejection('connector-invalid', `复制接入文件夹失败：${error instanceof Error ? error.message : String(error)}`)
+    throw new Rejection('connector-invalid', messageOf(error))
   }
-  return { manifest, dir: target }
+  return { manifest: parsed.manifest, dir: target }
 }
 
-const CONNECTOR_ICON_MAX_BYTES = 256 * 1024
-
-// The icon's bytes, checked against what its format says: a PNG starts with its signature, an SVG
-// names its root element. Kept beside the manifest as icon.png / icon.svg.
 function connectorIconFile(icon: { format: 'png' | 'svg'; data: string }): { name: string; bytes: Buffer } {
   const bytes = Buffer.from(icon.data, 'base64')
-  if (bytes.length === 0 || bytes.length > CONNECTOR_ICON_MAX_BYTES) throw new Rejection('connector-invalid', '图标文件要在 256 KiB 以内')
-  if (icon.format === 'png') {
-    const signature = [0x89, 0x50, 0x4e, 0x47]
-    if (!signature.every((byte, index) => bytes[index] === byte)) throw new Rejection('connector-invalid', '图标不是有效的 PNG 文件')
-    return { name: 'icon.png', bytes }
-  }
-  if (!/<svg[\s>]/i.test(bytes.toString('utf8'))) throw new Rejection('connector-invalid', '图标不是有效的 SVG 文件')
-  return { name: 'icon.svg', bytes }
+  const valid = icon.format === 'png' ? bytes.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47])) : /<svg[\s>]/i.test(bytes.toString('utf8'))
+  if (!valid || bytes.length > CONNECTOR_ICON_MAX_BYTES) throw new Rejection('connector-invalid', '图标要是 256 KiB 以内的 PNG 或 SVG')
+  return { name: `icon.${icon.format}`, bytes }
 }
 
-// Adds a connector directly from an agent's name and ACP command: writes a minimal manifest into
-// the home's adapters directory and checks it with the same rules as an imported folder. argv is
-// an array, never a shell command. A chosen icon goes beside the manifest as icon.png / icon.svg.
-export async function createConnector({ id, label, argv, icon }: { id: string; label: string; argv: readonly string[]; icon?: { format: 'png' | 'svg'; data: string } }): Promise<LoadedAdapterManifest> {
-  const target = path.join(adaptersDir(), id)
-  if (loadConnectorManifests().manifests.some((each) => each.manifest.id === id) || await exists(target)) {
-    throw new Rejection('connector-exists', `已存在 id 为「${id}」的接入`)
-  }
+export async function createConnector({ id, label, argv, icon }: { id: string; label: string; argv: string[]; icon?: { format: 'png' | 'svg'; data: string } }): Promise<LoadedAdapterManifest> {
   const iconFile = icon ? connectorIconFile(icon) : null
-  const manifest = {
-    protocol: ADAPTER_PROTOCOL,
-    id,
-    label,
-    cli: argv[0]!,
-    setup: 'first-use',
-    command: { argv: [...argv] },
-    modes: { ask: { label: '询问', description: '运行工具前先询问' } },
-    startModes: ['ask'],
-    defaultStartMode: 'ask',
-    ...(iconFile ? { icon: iconFile.name } : {}),
-    environment: {
-      role: `通过 ${argv.join(' ')} 运行「${label}」（标准 ACP）。`,
-      install: `安装「${label}」并确保 ${argv[0]} 在 PATH 中`,
-      signIn: `按「${label}」自己的说明登录`
-    }
-  }
-  const parsed = parseAdapterManifest(JSON.stringify(manifest), target)
+  const target = await freeFolder(id)
+  const written = JSON.stringify({ protocol: ADAPTER_PROTOCOL, id, label, command: { argv }, ...(iconFile ? { icon: iconFile.name } : {}) } satisfies Partial<Record<keyof AdapterManifest, unknown>>, null, 2)
+  const parsed = parseAdapterManifest(written)
   if (!parsed.ok) throw new Rejection('connector-invalid', parsed.error)
   await mkdir(target, { recursive: true, mode: 0o700 })
   try {
     if (iconFile) await writeFile(path.join(target, iconFile.name), iconFile.bytes, { flag: 'wx' })
-    await writeFile(path.join(target, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n', { encoding: 'utf8', flag: 'wx' })
+    await writeFile(path.join(target, 'manifest.json'), `${written}\n`, { encoding: 'utf8', flag: 'wx' })
   } catch (error) {
     await rm(target, { recursive: true, force: true }).catch(() => {})
-    throw new Rejection('connector-invalid', `写入接入文件夹失败：${error instanceof Error ? error.message : String(error)}`)
+    throw new Rejection('connector-invalid', messageOf(error))
   }
   return { manifest: parsed.manifest, dir: target }
+}
+
+// Its folder goes, bridge and all: the user is asked first, and told so. One already gone is done.
+export async function removeConnector(id: string): Promise<void> {
+  const installed = loadConnectorManifests().manifests.find((each) => each.manifest.id === id)
+  if (installed) await rm(installed.dir, { recursive: true, force: true })
 }

@@ -6,7 +6,7 @@ import { conversationState, timeAgo } from '../conversation-state'
 import { DISCUSSION_FORMATS } from '../discussion-formats'
 import { discussionProgress, MEMBER_STATUS_LABEL } from '../discussions'
 import { getLanguage, t } from '../i18n'
-import { agentConnector, agentDisplayLabel } from '../labels'
+import { agentDisplayLabel, useConnector } from '../connectors'
 import { conversationActivity } from '../work-activity'
 import { AgentIcon } from './icons'
 import { ProfileAvatar } from './AgentAvatar'
@@ -113,8 +113,7 @@ export function ConversationPeek({ conversation, row }: { conversation: Conversa
   const state = activity?.detail ?? conversationState(conversation).label
   const worktree = !conversation.managedWorkspace && conversation.projectPaths.length > 0 && conversation.workspacePath !== conversation.projectPaths[0]
   const model = conversation.chatOptions?.model
-  const environment = useCore((s) => s.environment)
-  const connector = agentConnector(conversation.agent, environment, conversation.backend)
+  const connector = useConnector(conversation.agent, conversation.backend)
   return (
     <PeekPanel row={row} label={t('ConversationPeek.details')}>
       <div className="conversation-peek-title">{conversation.title}</div>

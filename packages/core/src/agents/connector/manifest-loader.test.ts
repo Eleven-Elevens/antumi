@@ -9,10 +9,7 @@ const minimal = (id: string, extra: Record<string, unknown> = {}) => JSON.string
   protocol: ADAPTER_PROTOCOL,
   id,
   label: id,
-  cli: id,
   command: { argv: [id, 'acp'] },
-  modes: { ask: { label: 'Ask' } },
-  environment: { role: 'Runs it.', install: 'install it', signIn: 'sign in' },
   ...extra
 })
 
@@ -38,7 +35,7 @@ describe('loading connector manifests', () => {
     expect(loaded.problems).toEqual([])
     expect(loaded.manifests).toHaveLength(1)
     expect(loaded.manifests[0]!.manifest.id).toBe('beta')
-    expect(loaded.manifests[0]!.manifest.capabilities.userMcp).toBe(true)
+    expect(loaded.manifests[0]!.manifest.modeValues).toEqual({})
     expect(loaded.manifests[0]!.dir).toBe(path.join(dir, 'beta'))
   })
 
@@ -103,6 +100,17 @@ describe('resolving what a connector starts', () => {
     expect(resolveConnectorArgv({ argv: ['./wrap.mjs'] }, '/home/x/adapters/doubao')).toEqual({ command: path.resolve('/home/x/adapters/doubao', './wrap.mjs'), args: [] })
     const absolute = path.resolve('/opt/tools/agent')
     expect(resolveConnectorArgv({ argv: [absolute, 'acp'] }, '/home/x')).toEqual({ command: absolute, args: ['acp'] })
+  })
+
+  it('leaves alone an argument that only holds a slash, as a package, a model or a URL does', () => {
+    for (const argv of [['npx', '-y', '@scope/agent-acp'], ['agent', 'acp', '--model', 'openai/gpt'], ['agent', '--url=https://a.b/c'], ['agent', '/flag']]) {
+      expect(resolveConnectorArgv({ argv }, '/home/x/adapters/one')).toEqual({ command: argv[0], args: argv.slice(1) })
+    }
+  })
+
+  it('takes ~/ as the home folder, and a command that is a relative path as the connector\'s own', () => {
+    expect(resolveConnectorArgv({ argv: ['~/bin/agent', '~/config.json'] }, '/x')).toEqual({ command: path.join(os.homedir(), 'bin/agent'), args: [path.join(os.homedir(), 'config.json')] })
+    expect(resolveConnectorArgv({ argv: ['bin/agent'] }, path.resolve('/x')).command).toBe(path.resolve('/x', 'bin/agent'))
   })
 
   it('keeps the icon inside the connector folder', () => {

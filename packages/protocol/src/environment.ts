@@ -73,8 +73,8 @@ export const Environment = z.object({
   // Older cores only report checks for the two agents they can run.
   detectedAgents: z.array(DetectedAgent).optional(),
   cliInstallations: z.array(AgentCliInstallation.or(UnknownCliInstallation)).transform((installations) => installations.filter((installation) => installation !== null)).optional(),
-  // Installed connector manifests (docs/ADAPTERS.md), in folder-name order; connectorProblems
-  // lists folders that did not load. Older cores omit both.
+  // The agents the user connected (docs/ADAPTERS.md), and the folders that did not load as one. Left
+  // out where there are none, as is the connector check, and by older cores.
   connectors: z.array(ConnectorInfo).optional(),
   connectorProblems: z.array(ConnectorProblem).optional(),
   // The directories looked in, in order: the PATH core starts agents with.

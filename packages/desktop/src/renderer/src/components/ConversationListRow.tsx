@@ -13,7 +13,8 @@ import { useHostPreferences } from '../host-preferences'
 import type { RowMark } from '../host-marks'
 import { HostScope, useHostKey } from '../host-scope'
 import { getLanguage, t } from '../i18n'
-import { agentConnector, agentDisplayLabel, STATUS_LABEL } from '../labels'
+import { agentDisplayLabel, useConnector } from '../connectors'
+import { STATUS_LABEL } from '../labels'
 import { usePreferences, type Preferences } from '../preferences'
 import type { PullRequestLine } from '../pull-requests'
 import type { ProjectDragSource } from '../sidebar-order'
@@ -169,8 +170,7 @@ function standing(conversation: Conversation, pull: PullRequestLine | undefined)
 function ConversationMeta({ conversation, pull, heading = 'none', origin = null }: { conversation: Conversation; pull?: PullRequestLine; heading?: GroupBy; origin?: string | null }) {
   const host = useHostKey()
   useHostPreferences((p) => p.projectNames)
-  const environment = useCore((s) => s.environment)
-  const connector = agentConnector(conversation.agent, environment, conversation.backend)
+  const connector = useConnector(conversation.agent, conversation.backend)
   const agent = agentDisplayLabel(conversation.agent, connector)
   const activity = conversationActivity(conversation, conversation.agent)
   const state = activity?.detail ?? standing(conversation, pull)
@@ -217,8 +217,7 @@ function TaskMark({ task, conversation, team, waiting = false }: { task: Task; c
 function TaskMeta({ task, conversation, team, pull, heading = 'none', origin = null }: { task: Task; conversation: Conversation; team?: TeamStatus; pull?: PullRequestLine; heading?: GroupBy; origin?: string | null }) {
   const host = useHostKey()
   useHostPreferences((p) => p.projectNames)
-  const environment = useCore((s) => s.environment)
-  const connector = agentConnector(conversation.agent, environment, conversation.backend)
+  const connector = useConnector(conversation.agent, conversation.backend)
   const agent = agentDisplayLabel(conversation.agent, connector)
   const activity = conversationActivity(conversation, conversation.agent)
   const state = activity?.detail ?? standing(conversation, pull)

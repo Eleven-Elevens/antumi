@@ -92,6 +92,7 @@ export interface MessageValues {
   "ContactAuthor.copyFailed": NoValues
   "ContactAuthor.crashed": NoValues
   "ContactAuthor.reload": NoValues
+  "ContactAuthor.close": NoValues
   "StartReport.copy": NoValues
   "StartReport.hint": NoValues
   "AgentPermissions.modeUnset": NoValues
@@ -499,6 +500,9 @@ export interface MessageValues {
   "labels.channelWecomDuplicate": NoValues
   "labels.channelManaged": NoValues
   "labels.profileHasChannels": NoValues
+  "labels.connectorNotInstalled": NoValues
+  "labels.connectorExists": NoValues
+  "labels.connectorInvalid": NoValues
   "labels.agentReadOnlyUnsupported": NoValues
   "labels.agentNoLockdown": NoValues
   "labels.channelsUnavailable": NoValues
@@ -717,6 +721,7 @@ export interface MessageValues {
   "AgentChannels.runOpenHint": { how: unknown }
   "AgentChannels.runRequired": NoValues
   "AgentChannels.confirmOpen": { platform: unknown; how: unknown }
+  "AgentChannels.confirmOpenGroups": { platform: unknown; how: unknown }
   "AgentChannels.openConfirm": NoValues
   "AgentChannels.openTimeout": NoValues
   "AgentChannels.openTimeoutFollow": NoValues
@@ -850,6 +855,9 @@ export interface MessageValues {
   "AgentChannels.followUpsScope": { scope: unknown }
   "AgentChannels.followUpsChip": NoValues
   "AgentChannels.allowDirect": NoValues
+  "AgentChannels.allowGroupMembers": NoValues
+  "AgentChannels.allowGroupMembersHint": NoValues
+  "AgentChannels.groupMembersChip": NoValues
   "AgentChannels.step5": NoValues
   "AgentChannels.dailyPerUser": NoValues
   "AgentChannels.dailyTotal": NoValues
@@ -3220,8 +3228,12 @@ export interface MessageValues {
   "InstalledAgentsSettings.backendHint": NoValues
   "InstalledAgentsSettings.backendUpgradeHint": { preferred: unknown; place: string; host: unknown }
   "InstalledAgentsSettings.backendUpgradeHintRow": { preferred: unknown; place: string; host: unknown }
-  "InstalledAgentsSettings.installedConnectors": NoValues
-  "InstalledAgentsSettings.connectorProblems": NoValues
+  "InstalledAgentsSettings.connectedByYou": NoValues
+  "InstalledAgentsSettings.connectorProblem": NoValues
+  "InstalledAgentsSettings.connectorCommandMissing": { install: unknown }
+  "InstalledAgentsSettings.removeConnector": NoValues
+  "InstalledAgentsSettings.removeConnectorNamed": { label: unknown }
+  "InstalledAgentsSettings.removeConnectorConfirm": { label: unknown; folder: unknown }
   "InstalledAgentsSettings.addConnector": NoValues
   "InstalledAgentsSettings.addConnectorHint": NoValues
   "InstalledAgentsSettings.addConnectorLabel": NoValues

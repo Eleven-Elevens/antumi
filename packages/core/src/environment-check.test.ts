@@ -278,8 +278,7 @@ describe('environment check', () => {
         { tool: 'doubao', status: 'missing', version: null, path: null, signedIn: null },
         { tool: 'raccoon', status: 'missing', version: null, path: null, signedIn: null },
         { tool: 'openclaw', status: 'missing', version: null, path: null, signedIn: null },
-        { tool: 'penguin', status: 'missing', version: null, path: null, signedIn: null },
-        { tool: 'connector', status: 'missing', version: null, path: null, signedIn: null }
+        { tool: 'penguin', status: 'missing', version: null, path: null, signedIn: null }
       ],
       detectedAgents: [{ id: 'claude', name: 'Claude Code', locations: [{ source: 'cli', path: path.join(bin, 'claude') }] }],
       // Antumi downloads Antigravity's server itself, so offers it with no application found.
@@ -460,27 +459,25 @@ describe('environment check', () => {
       protocol: 'antumi-adapter/1',
       id: 'alpha',
       label: '阿尔法',
-      cli: process.execPath,
-      command: { argv: ['alpha', 'acp'] },
-      modes: { ask: { label: '询问' } },
-      environment: { role: '运行阿尔法。', install: '安装', signIn: '登录' },
+      command: { argv: [process.execPath, 'acp'], env: { API_KEY: 'secret' } },
+      environment: { install: '安装' },
       icon: 'icon.svg',
-      translations: { en: { label: 'Alpha', shortLabel: 'Al' } }
+      translations: { en: { label: 'Alpha' } }
     }))
     const svg = '<svg xmlns="http://www.w3.org/2000/svg"/>'
     writeFileSync(path.join(adapters, 'alpha', 'icon.svg'), svg)
     mkdirSync(path.join(adapters, 'broken'), { recursive: true })
     const service = new EnvironmentService({ pathEnv: bin, platform: process.platform, applicationDirs: [root], signedIn: {} })
     const environment = await service.check()
-    expect(environment.connectors).toHaveLength(1)
-    expect(environment.connectors?.[0]).toMatchObject({
+    // Never what it starts with, which may hold a key: this goes to every client.
+    expect(environment.connectors).toEqual([{
       id: 'alpha',
       label: '阿尔法',
       labelEn: 'Alpha',
-      shortLabelEn: 'Al',
       icon: `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`,
-      manifest: { id: 'alpha', capabilities: { userMcp: true, bypass: false } }
-    })
+      found: true,
+      install: '安装'
+    }])
     expect(environment.connectorProblems).toHaveLength(1)
     expect(environment.connectorProblems?.[0]?.error).toContain('manifest.json')
     expect(environment.checks.find((check) => check.tool === 'connector')).toMatchObject({ status: 'ok', runtime: { active: 'alpha', available: ['alpha'] } })

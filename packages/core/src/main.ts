@@ -42,11 +42,10 @@ import { randomBytes } from 'node:crypto'
 import { mkdir, realpath, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
-import { isPluginToolsServer, agentCallOpen, antumiToolsOff, handedOutItems, channelPlatform, isHome, isLocked, latestStartedAgent, mobileAccounts, coreUrl, untrustedSource, SOURCE_REPORT_LIMIT, isStartRef, AGENT_KINDS, agentReadiness, backendChoice, agentDescriptor, agentQuestionCallIds, agentResultCallIds, providerEndpoint, PLUGIN_INTERFACE_VERSION, PROTOCOL_VERSION, setConnectorManifests, sourceExecutors, quotaVerdict, DEFAULT_ACCOUNT, sameProjectColors, usageAccount, usageReadable, type AgentAuthentication, type AgentKind, type AgentUsage, type ChatItem, type ChatSettings, type Task, type SourceTaskProposal, isTaskOver } from '@antumi/protocol'
+import { AUTO_BACKEND, isPluginToolsServer, agentCallOpen, antumiToolsOff, handedOutItems, channelPlatform, isHome, isLocked, latestStartedAgent, mobileAccounts, coreUrl, untrustedSource, SOURCE_REPORT_LIMIT, isStartRef, AGENT_KINDS, agentReadiness, backendChoice, agentDescriptor, agentQuestionCallIds, agentResultCallIds, providerEndpoint, PLUGIN_INTERFACE_VERSION, PROTOCOL_VERSION, sourceExecutors, quotaVerdict, DEFAULT_ACCOUNT, sameProjectColors, usageAccount, usageReadable, type AgentAuthentication, type AgentKind, type AgentUsage, type ChatItem, type ChatSettings, type Task, type SourceTaskProposal, isTaskOver } from '@antumi/protocol'
 import packageJson from '../package.json' with { type: 'json' }
 import { removeCoreEndpoint, antumiPaths, writeCoreEndpoint } from '@antumi/protocol/node'
 import { adapterOf } from './agents'
-import { loadConnectorManifests } from './agents/connector/manifest-loader'
 import { EnvironmentService } from './environment-check'
 import { AgentRunStore } from './agent-run-store'
 import { ChatTurnStore } from './chat-turn-store'
@@ -995,12 +994,7 @@ const environment = new EnvironmentService({
   platform: process.platform,
   signedIn,
   authentication,
-  changed: (environment) => {
-    // The connector descriptor follows the installed manifests' declarations (docs/ADAPTERS.md).
-    const connector = environment.checks.find((check) => check.tool === 'connector')
-    setConnectorManifests(environment.connectors ?? [], connector?.runtime?.active ?? null)
-    server?.broadcast('system.environmentChanged', { environment })
-  }
+  changed: (environment) => server?.broadcast('system.environmentChanged', { environment })
 })
 conversations.setAgentCli((agent) => {
   const check = environment.current()?.checks.find((entry) => entry.tool === agent)
@@ -1086,11 +1080,10 @@ conversations.setOwnerAsked((id, requests) => channels?.requestsLeft(id, request
 const backendChoices = new Map<AgentKind, string>()
 function chooseBackends(settings: ChatSettings): void {
   let changed = false
-  // The connector kind's backends are the installed manifests: read them once for the pass.
-  const connectors = loadConnectorManifests().manifests.map(({ manifest }) => ({ id: manifest.id }))
   for (const agent of AGENT_KINDS) {
     const adapter = adapterOf(agent)
-    const choice = backendChoice(settings, agent, connectors)
+    // The user's connectors come and go: the adapter takes one no longer there as auto.
+    const choice = agentDescriptor(agent).dynamicBackends ? settings.agentBackends?.[agent] ?? AUTO_BACKEND : backendChoice(settings, agent)
     if (!adapter.chooseBackend || choice === null || backendChoices.get(agent) === choice) continue
     const starting = !backendChoices.has(agent)
     backendChoices.set(agent, choice)

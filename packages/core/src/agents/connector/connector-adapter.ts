@@ -1,157 +1,97 @@
-import { access, constants } from 'node:fs/promises'
-import path from 'node:path'
+import { AUTO_BACKEND, type LoadedAdapterManifest } from '@antumi/protocol'
 import type { AgentAdapter } from '../agent-adapter'
 import type { AcpDialect } from '../acp/acp-dialect'
 import { AcpDriver } from '../acp/acp-driver'
-import { probeChatCatalog } from '../../chat-catalog'
-import { findOnPath } from '../../find-on-path'
-import { Rejection } from '../../rejection'
 import type { AgentCommand } from '../../agent-command'
+import { probeChatCatalog } from '../../chat-catalog'
 import type { ChatStageOptions } from '../../chat-driver'
-import { AUTO_BACKEND, type LoadedAdapterManifest } from '@antumi/protocol'
-import { adaptersDir, loadConnectorManifests, manifestFor, resolveConnectorArgv } from './manifest-loader'
+import { Rejection } from '../../rejection'
+import { adaptersDir, findConnectorCommand, loadConnectorManifests, manifestFor, resolveConnectorArgv } from './manifest-loader'
 
-// The connector agent runs whatever an outside manifest describes (docs/ADAPTERS.md): one generic
-// dialect whose name and mode spellings come from the manifest, and a command resolved from it.
-// Manifests are a handful of small JSON files, so they are read when asked rather than watched.
 const connectorDialect = (loaded: LoadedAdapterManifest | null): AcpDialect => ({
   name: loaded?.manifest.label ?? '自定义智能体',
-  // One prefix for the kind: request ids are matched per session, and a connector's id can change
-  // under its folder, which a prefix may not.
   idPrefix: 'connector',
-  // Only the modes the manifest maps to its session's own mode ids (modeValues) are switched; a
-  // mode left without a mapping is the agent's own default and no switch is asked for it.
   modes: loaded?.manifest.modeValues ?? {},
-  signIn: { hint: loaded?.manifest.environment.signIn ?? '按接入自己的说明登录' }
+  signIn: { hint: loaded?.manifest.environment.signIn ?? '按它自己的说明登录' }
 })
 
-// A preferred permission mode the manifest maps no session mode id to is dropped: the agent's own
-// default stands. Asked to switch to an id it does not list (or to an agent that lists no modes at
-// all), the driver would fail the start instead.
+// 'ask' is every connector's start, and where it maps none, the name for leaving its own setting
+// alone. Any other mode it does not map is refused before this (permissionModesFor).
 function driverOptions(loaded: LoadedAdapterManifest | null, options: ChatStageOptions): ChatStageOptions {
-  const preferred = options.preferred
-  const mode = preferred?.permissionMode
-  if (!preferred || mode === undefined || Object.hasOwn(connectorDialect(loaded).modes, mode)) return options
-  return { ...options, preferred: { ...preferred, permissionMode: undefined } }
+  if (options.preferred?.permissionMode !== 'ask' || loaded?.manifest.modeValues.ask !== undefined) return options
+  return { ...options, preferred: { ...options.preferred, permissionMode: undefined } }
 }
 
-function requireManifest(backend: string | null | undefined): LoadedAdapterManifest {
-  const loaded = manifestFor(loadConnectorManifests().manifests, backend)
-  if (loaded) return loaded
-  throw new Rejection('connector-not-installed', backend
-    ? `找不到 id 为「${backend}」的接入：把它的文件夹放进 ${adaptersDir()} 后点「重新检测」`
-    : `还没有接入：把接入文件夹（manifest.json）放进 ${adaptersDir()} 后点「重新检测」`)
+const load = (backend: string | null | undefined): LoadedAdapterManifest | null => manifestFor(loadConnectorManifests().manifests, backend)
+
+function commandOf({ manifest, dir }: LoadedAdapterManifest): AgentCommand {
+  return { ...resolveConnectorArgv(manifest.command, dir), env: manifest.command.env, unsetEnv: manifest.command.unsetEnv }
 }
 
-// The command that means a manifest's agent is installed: its own `cli`, else any of its
-// `detect.commands`. A path-shaped name is checked inside the manifest's folder (as argv entries
-// are resolved); a bare one on the path.
-async function findConnectorCommand(loaded: LoadedAdapterManifest, pathEnv: string, platform: NodeJS.Platform): Promise<string | null> {
-  for (const name of [loaded.manifest.cli, ...(loaded.manifest.detect?.commands ?? [])]) {
-    if (name.includes('/') || name.includes('\\') || name.startsWith('.') || /^[A-Za-z]:/.test(name)) {
-      const resolved = path.resolve(loaded.dir, name)
-      if (await access(resolved, platform === 'win32' ? constants.F_OK : constants.X_OK).then(() => true, () => false)) return resolved
-      continue
-    }
-    const found = await findOnPath(name, pathEnv, platform)
-    if (found) return found
-  }
-  return null
-}
+// The user's choice in Settings → Agents, or null for auto; and those whose command the last check
+// of the machine found, which auto prefers.
+let chosen: string | null = null
+let foundIds: ReadonlySet<string> = new Set()
 
-// The manifest new conversations run on when the user picked one in Settings → Agents; null: auto,
-// the first manifest installed.
-let chosenBackend: string | null = null
-
-const resolveConnectorBackend = async (): Promise<string | null> => {
-  const { manifests } = loadConnectorManifests()
-  if (chosenBackend && manifests.some((each) => each.manifest.id === chosenBackend)) return chosenBackend
-  return manifests[0]?.manifest.id ?? null
+// The one new conversations run on. A choice since removed counts as auto.
+function active(manifests: readonly LoadedAdapterManifest[]): LoadedAdapterManifest | null {
+  return manifests.find((each) => each.manifest.id === chosen) ?? manifests.find((each) => foundIds.has(each.manifest.id)) ?? manifests[0] ?? null
 }
 
 export const connector: AgentAdapter = {
   kind: 'connector',
-  // Auto takes the first manifest installed (folder-name order); a chosen manifest still there
-  // wins, and one removed since falls back to auto.
-  chooseBackend: (choice) => { chosenBackend = choice === AUTO_BACKEND ? null : choice },
-  resolveBackend: resolveConnectorBackend,
+  chooseBackend: (choice) => { chosen = choice === AUTO_BACKEND ? null : choice },
+  resolveBackend: async () => active(loadConnectorManifests().manifests)?.manifest.id ?? null,
   createDriver: (stageId, options) => {
-    const loaded = manifestFor(loadConnectorManifests().manifests, options.backend)
+    const loaded = load(options.backend)
     return new AcpDriver(connectorDialect(loaded), stageId, driverOptions(loaded, options))
   },
-  // Lists the models the connector's ACP session offers, as an agent that reports them in its
-  // session config does. An agent that reports none has no list to pick from — null, not a failed
-  // probe: the picker then follows the agent's own default.
   catalog: async (cwd) => {
-    const backend = await resolveConnectorBackend()
-    const loaded = manifestFor(loadConnectorManifests().manifests, backend)
+    const loaded = active(loadConnectorManifests().manifests)
     if (!loaded) return null
-    const { command, args } = resolveConnectorArgv(loaded.manifest.command, loaded.dir)
     try {
       return await probeChatCatalog(
-        new AcpDriver(connectorDialect(loaded), 'catalog', { cwd, extraDirs: [], resume: null, ...(backend ? { backend } : {}) }, true),
-        { command, args, env: loaded.manifest.command.env, unsetEnv: loaded.manifest.command.unsetEnv },
-        cwd,
-        undefined,
-        'connector'
+        new AcpDriver(connectorDialect(loaded), 'catalog', { cwd, extraDirs: [], resume: null, backend: loaded.manifest.id }, true),
+        commandOf(loaded), cwd, undefined, 'connector'
       )
     } catch (error) {
+      // An agent that lists no models runs on its own default: nothing to pick from, not a failure.
       if (error instanceof Rejection && error.reason === 'chat-catalog-empty') return null
       throw error
     }
   },
+  // With no manifest nothing is started: prepare refuses first.
   command: (launch) => {
-    const loaded = manifestFor(loadConnectorManifests().manifests, launch.backend)
-    // Nothing to start yet: the launch's prepare refuses below before anything spawns, so this
-    // placeholder never runs (a registry probe asks for a command with no manifest installed).
-    if (!loaded) return { command: 'antumi-connector', args: [] }
-    const { command, args } = resolveConnectorArgv(loaded.manifest.command, loaded.dir)
-    return { command, args, env: loaded.manifest.command.env, unsetEnv: loaded.manifest.command.unsetEnv }
+    const loaded = load(launch.backend)
+    return loaded ? commandOf(loaded) : { command: 'antumi-connector', args: [] }
   },
   launch: {
-    // The connector's own tools are its own: Antumi's MCP server passes through untouched.
     mcp: (server) => server,
-    // The manifest must still be there by spawn time: without it a readable refusal, not the
-    // placeholder command.
-    prepare: async (_stage, _mcp, launch) => {
-      requireManifest(launch.backend)
+    prepare: async (_stage, _mcp, { backend }) => {
+      if (!load(backend)) throw new Rejection('connector-not-installed', `找不到接入${backend ? `「${backend}」` : ''}：把它的文件夹放回 ${adaptersDir()}，或在「设置 → 外部智能体」重新添加`)
       return {}
     },
     ready: async () => {}
   },
-  // The widest set any manifest may offer; permissionModesFor narrows it to what the connector
-  // it runs actually declares.
-  permissionModes: ['ask', 'auto', 'bypass'],
-  permissionModesFor: (backend) => {
-    const loaded = manifestFor(loadConnectorManifests().manifests, backend)
-    return loaded ? Object.keys(loaded.manifest.modes) : ['ask']
-  },
+  permissionModes: ['ask'],
+  permissionModesFor: (backend) => [...new Set(['ask', ...Object.keys(load(backend)?.manifest.modeValues ?? {})])],
   fallbackMode: 'ask',
   session: { preassignedId: false, folderBound: true, nativeFork: 'none' },
   startTimeoutMs: 60_000,
-  // Its approvals come over ACP like any agent's; Antumi's own tools are approved in the chat.
   mcpApproval: 'antumi',
+  // Ready when the one new conversations run on is there. Another being installed does not help it,
+  // but keeps the agent listed, where the user can pick that one instead.
   detect: async (pathEnv, platform) => {
     const { manifests } = loadConnectorManifests()
-    if (manifests.length === 0) return { status: 'missing' as const, version: null, path: null, signedIn: null }
-    const active = (chosenBackend && manifests.some((each) => each.manifest.id === chosenBackend) ? chosenBackend : null) ?? manifests[0]!.manifest.id
-    const runtime = { active, available: manifests.map((each) => each.manifest.id) }
-    // A manifest whose agent command is not installed yet cannot start: the check reads missing,
-    // and the missing card shows the manifest's own install words.
-    let command: string | null = null
-    for (const loaded of manifests) {
-      command = await findConnectorCommand(loaded, pathEnv, platform)
-      if (command) break
-    }
-    if (!command) return { status: 'missing' as const, version: String(manifests.length), path: null, signedIn: null, runtime }
+    const paths = new Map(await Promise.all(manifests.map(async (each) => [each.manifest.id, await findConnectorCommand(each, pathEnv, platform)] as const)))
+    foundIds = new Set([...paths].flatMap(([id, file]) => file ? [id] : []))
+    const id = active(manifests)?.manifest.id
+    const file = id ? paths.get(id) ?? null : null
+    const state = file ? { status: 'ok' as const } : foundIds.size ? { status: 'unknown' as const, problem: 'probe-failed' as const } : { status: 'missing' as const }
     return {
-      status: 'ok' as const,
-      version: String(manifests.length),
-      path: command,
-      signedIn: null,
-      runtime
+      ...state, version: null, path: file, signedIn: null,
+      ...(id ? { runtime: { active: id, available: [...foundIds] } } : {})
     }
   },
-  // There is nothing to install from a package manager: the folder is the installation.
   installation: () => null
 }

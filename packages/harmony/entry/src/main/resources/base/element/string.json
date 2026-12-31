@@ -982,15 +982,7 @@
     },
     {
       "name": "mode_connector_ask",
-      "value": "询问"
-    },
-    {
-      "name": "mode_connector_auto",
-      "value": "自动"
-    },
-    {
-      "name": "mode_connector_bypass",
-      "value": "全部放行"
+      "value": "默认"
     },
     {
       "name": "mode_codearts_ask",
@@ -2942,15 +2934,7 @@
     },
     {
       "name": "mode_desc_connector_ask",
-      "value": "运行工具前先询问"
-    },
-    {
-      "name": "mode_desc_connector_auto",
-      "value": "按接入自己的判断运行工具"
-    },
-    {
-      "name": "mode_desc_connector_bypass",
-      "value": "运行工具时跳过审批"
+      "value": "按它自己的设置运行，它请求批准时会问你"
     },
     {
       "name": "mode_desc_raccoon_ask",

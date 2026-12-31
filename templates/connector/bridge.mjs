@@ -1,18 +1,20 @@
 // A two-sided protocol bridge for a third-party agent (docs/ADAPTERS.md).
 //
-// Antumi side (stdin/stdout): stdio JSON-RPC, ACP + `antumi/*` extensions — the public protocol
-// Antumi speaks to every connector. Agent side: whatever private protocol the agent speaks.
+// Antumi side (stdin/stdout): ACP, JSON-RPC on stdio, one message a line. Agent side: whatever
+// private protocol the agent speaks.
 // Your job when connecting an agent is to fill in `toAgent` and `fromAgent` below: translate
 // Antumi's frames into the agent's protocol, and its answers back into ACP frames.
 //
 // Start it from the manifest, e.g. "argv": ["node", "./bridge.mjs", "my-agent", "chat"].
-// Everything after bridge.mjs is passed to the private agent as its argv; path-shaped entries
-// resolve inside the manifest's folder, bare names on PATH.
+// Everything after bridge.mjs is the private agent's own command; an entry starting with ./ is a
+// file in the manifest's folder.
 //
 // Example private protocol spoken by this template (newline-delimited JSON):
 //   bridge -> agent: { "type": "prompt", "text": "..." }
 //   agent -> bridge: { "type": "chunk", "text": "..." }  (repeatable)
-//                    { "type": "done" }
+//                    { "type": "permission", "id": "...", "title": "..." }
+//   bridge -> agent: { "type": "answer", "id": "...", "allow": true }
+//   agent -> bridge: { "type": "done" }  (also after { "type": "cancel" })
 // Replace those two functions and AGENT_ARGV for a real agent's protocol.
 import { spawn } from 'node:child_process'
 
@@ -33,6 +35,8 @@ const textOf = (frame) => (frame?.params?.prompt ?? []).map((part) => part.text 
 //    array when the bridge answers this frame itself.
 function toAgent(frame) {
   const { id, method } = frame
+  // No method: Antumi's answer to a permission this bridge asked for.
+  if (method === undefined) return [JSON.stringify({ type: 'answer', id, allow: frame.result?.outcome?.optionId === 'allow_once' }) + '\n']
   if (method === 'initialize') {
     // The handshake is ours: we tell Antumi which ACP version and capabilities the bridge speaks.
     result(id, { protocolVersion: 1, agentCapabilities: {}, authMethods: [] })
@@ -40,11 +44,6 @@ function toAgent(frame) {
   }
   if (method === 'session/new') {
     result(id, { sessionId })
-    return []
-  }
-  if (method === 'antumi/list_models') {
-    // Optional extension: if the agent has a model catalog, answer from it here.
-    result(id, { models: [] })
     return []
   }
   if (method === 'session/prompt') {
@@ -70,8 +69,7 @@ function fromAgent(line) {
   } else if (message.type === 'done') {
     if (promptId !== null) { result(promptId, { stopReason: 'end_turn' }); promptId = null }
   } else if (message.type === 'permission') {
-    // Bridge-side approval: Antumi shows the request in its chat and sends the user's answer back
-    // as a response to this id, which toAgent forwards to the agent as needed.
+    // Antumi asks the user in the chat, and answers under the same id: see toAgent.
     send({
       jsonrpc: '2.0', id: message.id, method: 'session/request_permission',
       params: {
@@ -87,8 +85,10 @@ const child = spawn(AGENT_ARGV[0], AGENT_ARGV.slice(1), { stdio: ['pipe', 'pipe'
 child.on('error', (error) => { process.stderr.write(`[bridge] failed to start ${AGENT_ARGV[0]}: ${error.message}\n`); process.exit(1) })
 
 let fromAntumi = ''
+// A character may be split between two chunks: the stream has to put it together.
+process.stdin.setEncoding('utf8')
 process.stdin.on('data', (chunk) => {
-  fromAntumi += chunk.toString('utf8')
+  fromAntumi += chunk
   let at
   while ((at = fromAntumi.indexOf('\n')) >= 0) {
     const line = fromAntumi.slice(0, at)
@@ -103,8 +103,9 @@ process.stdin.on('data', (chunk) => {
 process.stdin.on('end', () => { try { child.stdin.end() } catch {} })
 
 let fromAgentBuf = ''
+child.stdout.setEncoding('utf8')
 child.stdout.on('data', (chunk) => {
-  fromAgentBuf += chunk.toString('utf8')
+  fromAgentBuf += chunk
   let at
   while ((at = fromAgentBuf.indexOf('\n')) >= 0) {
     const line = fromAgentBuf.slice(0, at)
