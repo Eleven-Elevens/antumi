@@ -25,8 +25,10 @@ export function activeConnector(kind: AgentKind, environment: Environment | null
   return connectorIn(kind, environment, environment?.checks.find((check) => check.tool === kind)?.runtime?.active)
 }
 
-// How the agents a new conversation can run are shown: by the connector it would start, for that kind.
-export function useNewAgentNames(): { label: (kind: AgentKind) => string; icon: (kind: AgentKind) => string | undefined } {
+export type AgentNames = { label: (kind: AgentKind) => string; icon: (kind: AgentKind) => string | undefined }
+
+// How the agents new work can go to are shown: by the connector it would start, for that kind.
+export function useNewAgentNames(): AgentNames {
   const environment = useCore((s) => s.environment)
   return {
     label: (kind) => agentDisplayLabel(kind, activeConnector(kind, environment)),
