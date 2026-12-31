@@ -64,6 +64,7 @@ Antumi 没有内置的智能体，用户可以自己接进来，不改 Antumi �
 Antumi 把桥当成一个 ACP 智能体：从 stdin 收请求，向 stdout 写应答，每行一条 JSON-RPC。日志写到 stderr。
 
 - 要处理 `initialize`、`session/new`、`session/prompt` 和 `session/cancel`；边做边发 `session/update`，需要用户批准时发 `session/request_permission` 并等它的应答。
+- 会话的第一条消息前面带着 Antumi 给智能体的说明，后面才是用户写的话；用户的 MCP 服务和 Antumi 的工具在 `session/new` 的 `mcpServers` 里，用不上可以忽略。
 - 支持续聊时，在 `initialize` 里声明 `loadSession`，并处理 `session/load`。
 - stdin 关闭时，桥和它启动的进程都要退出。
 

@@ -12,15 +12,24 @@ export function agentDisplayLabel(kind: AgentKind, connector: ConnectorInfo | nu
   return connector ? connectorLabel(connector) : agentLabel(kind)
 }
 
-const connectorIn = (kind: AgentKind, environment: Environment | null, backend: string | null | undefined): ConnectorInfo | null =>
-  agentDescriptor(kind).dynamicBackends && backend ? environment?.connectors?.find((each) => each.id === backend) ?? null : null
+const connectorIn = (kind: AgentKind | null | undefined, environment: Environment | null, backend: string | null | undefined): ConnectorInfo | null =>
+  kind && backend && agentDescriptor(kind).dynamicBackends ? environment?.connectors?.find((each) => each.id === backend) ?? null : null
 
 // The connector a conversation or stage ran on; null for every other agent, and one since removed.
-export function useConnector(kind: AgentKind, backend: string | null | undefined): ConnectorInfo | null {
+export function useConnector(kind: AgentKind | null | undefined, backend: string | null | undefined): ConnectorInfo | null {
   return useCore((s) => connectorIn(kind, s.environment, backend))
 }
 
 // The one a new conversation would run on.
 export function activeConnector(kind: AgentKind, environment: Environment | null): ConnectorInfo | null {
   return connectorIn(kind, environment, environment?.checks.find((check) => check.tool === kind)?.runtime?.active)
+}
+
+// How the agents a new conversation can run are shown: by the connector it would start, for that kind.
+export function useNewAgentNames(): { label: (kind: AgentKind) => string; icon: (kind: AgentKind) => string | undefined } {
+  const environment = useCore((s) => s.environment)
+  return {
+    label: (kind) => agentDisplayLabel(kind, activeConnector(kind, environment)),
+    icon: (kind) => activeConnector(kind, environment)?.icon
+  }
 }
